@@ -238,10 +238,25 @@ $tc_duplicate_warning = false;
 $tc_old_input = null;
 
 if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
+    // Preserve submitted values even when a controller/session/storage guard
+    // rejects the write. Only scalar fields are rendered, always escaped.
+    if (($_POST['action'] ?? '') === 'save_customer') {
+        $tc_old_input = [];
+        foreach (['id', 'name', 'phone', 'email', 'personal_id', 'property_id'] as $tc_field) {
+            $tc_old_input[$tc_field] = is_string($_POST[$tc_field] ?? null) ? trim($_POST[$tc_field]) : '';
+        }
+        $tc_old_input['references'] = [];
+        foreach (is_array($_POST['references'] ?? null) ? array_slice($_POST['references'], 0, 20) : [] as $tc_value) {
+            if (is_string($tc_value)) $tc_old_input['references'][] = trim($tc_value);
+        }
+    }
     $tc_post_token = $_POST['csrf_token'] ?? '';
     if (!$tc_csrf_ready || !is_string($tc_post_token) || !hash_equals($tc_csrf_token, $tc_post_token)) {
         http_response_code(403);
-        $tc_post_error = 'Säkerhetskontrollen misslyckades. Ladda om sidan och försök igen.';
+        $tc_post_error = ($portalLanguage ?? 'sv') === 'en' ? 'The security check failed. Nothing was saved. Your entries are kept; review them and try again.' : 'Säkerhetskontrollen misslyckades. Inget har sparats. Dina uppgifter är kvar; kontrollera dem och försök igen.';
+    } elseif (($portalCustomerPostAllowed ?? false) !== true) {
+        http_response_code(403);
+        $tc_post_error = ($portalLanguage ?? 'sv') === 'en' ? 'Nothing was saved. Open the customer register and sign in, then try again.' : 'Inget har sparats. Öppna Kundregistret och logga in, och försök igen.';
     } elseif (!$tc_data_ready) {
         http_response_code(503);
         $tc_post_error = $tc_data_error !== '' ? $tc_data_error : 'Kundregistret är tillfälligt otillgängligt.';
@@ -367,6 +382,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
                 }
             }
 
+            if ($tc_form_errors !== []) http_response_code(422);
             if (empty($tc_form_errors)) {
                 try {
                     $tc_new_id = $tc_post_id !== '' ? $tc_post_id : bin2hex(random_bytes(16));
@@ -411,7 +427,8 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
                     }
                 } catch (Throwable $e) {
                     $tc_customers = $tc_original_customers;
-                    $tc_post_error = 'Kunden kunde inte sparas just nu. Försök igen.';
+                    http_response_code(503);
+                    $tc_post_error = ($portalLanguage ?? 'sv') === 'en' ? 'The customer could not be saved. Your entries are kept. Try again or ask an admin to check storage.' : 'Kunden kunde inte sparas just nu. Dina uppgifter är kvar i formuläret. Försök igen eller be admin kontrollera lagringen.';
                     error_log('Customer registry save failed.');
                 }
             }
@@ -462,7 +479,7 @@ $tc_messages = [
     'deleted' => ['success', 'Kunden har raderats.'],
 ];
 $tc_message_key = isset($_GET['msg']) && is_string($_GET['msg']) ? $_GET['msg'] : '';
-$tc_notice = $tc_messages[$tc_message_key] ?? null;
+$tc_notice = ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET' ? ($tc_messages[$tc_message_key] ?? null) : null;
 
 $tc_requested_edit_id = isset($_GET['edit_id']) && is_string($_GET['edit_id']) ? $_GET['edit_id'] : '';
 if ($tc_old_input !== null && isset($tc_old_input['id']) && $tc_old_input['id'] !== '') {
@@ -694,7 +711,7 @@ $tc_actions_ready = $tc_data_ready && $tc_csrf_ready;
             </div>
         </div>
 
-        <form class="tc-form" method="post" autocomplete="on">
+        <form class="tc-form" method="post" action="?tab=invoice&amp;invoice_view=customers" autocomplete="on">
             <input type="hidden" name="action" value="save_customer">
             <input type="hidden" name="id" value="<?= $tc_escape($tc_form_id) ?>">
             <?php if ($tc_csrf_ready): ?>
@@ -714,13 +731,17 @@ $tc_actions_ready = $tc_data_ready && $tc_csrf_ready;
                                     $tc_duplicate_fields = is_array($tc_duplicate_match['fields'] ?? null) ? $tc_duplicate_match['fields'] : [];
                                 ?>
                                 <li>
-                                    <a href="index.php?tab=invoice&amp;invoice_view=customers&amp;edit_id=<?= rawurlencode($tc_duplicate_match['id']) ?>#tc-customer-form" target="_blank" rel="noopener"><?= $tc_escape($tc_duplicate_name !== '' ? $tc_duplicate_name : 'Kund utan namn') ?></a>
+                                    <a href="?tab=invoice&amp;invoice_view=customers&amp;edit_id=<?= rawurlencode($tc_duplicate_match['id']) ?>#tc-customer-form" target="_blank" rel="noopener"><?= $tc_escape($tc_duplicate_name !== '' ? $tc_duplicate_name : 'Kund utan namn') ?></a>
                                     <span>— match på <?= $tc_escape(implode(', ', $tc_duplicate_fields)) ?></span>
                                 </li>
                             <?php endforeach; ?>
                         </ul>
                     </div>
                 </div>
+            <?php endif; ?>
+
+            <?php if ($tc_form_errors !== []): ?>
+                <div class="tc-alert tc-alert-error" id="tc-save-validation-error" role="alert"><?= ($portalLanguage ?? 'sv') === 'en' ? 'The customer has not been saved. Check the marked fields below. Your entries are kept.' : 'Kunden har inte sparats. Kontrollera de markerade fälten nedan. Dina uppgifter är kvar.' ?></div>
             <?php endif; ?>
 
             <?php if (isset($tc_form_errors['form'])): ?>
@@ -792,7 +813,7 @@ $tc_actions_ready = $tc_data_ready && $tc_csrf_ready;
                     <button class="tc-btn tc-btn-primary" type="submit" name="confirm_possible_duplicates" value="1" data-mobile-action-dock <?= !$tc_actions_ready ? 'disabled' : '' ?>><?= ($portalLanguage ?? 'sv') === 'en' ? 'Save anyway' : 'Spara ändå' ?></button>
                 <?php endif; ?>
                 <?php if ($tc_form_is_edit): ?>
-                    <a class="tc-btn tc-btn-secondary" href="index.php?tab=invoice&amp;invoice_view=customers"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Cancel' : 'Avbryt' ?></a>
+                    <a class="tc-btn tc-btn-secondary" href="?tab=invoice&amp;invoice_view=customers"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Cancel' : 'Avbryt' ?></a>
                 <?php endif; ?>
             </div>
         </form>
@@ -861,8 +882,8 @@ $tc_actions_ready = $tc_data_ready && $tc_csrf_ready;
                         <?php endif; ?>
                     </div>
                     <div class="tc-card-actions">
-                        <a class="tc-link-btn" href="index.php?tab=invoice&amp;invoice_view=customers&amp;edit_id=<?= rawurlencode($tc_customer['id']) ?>"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Edit' : 'Redigera' ?></a>
-                        <?php if ($tc_can_delete): ?><form class="tc-delete-form" method="post" onsubmit="return confirm('Vill du verkligen radera den här kunden?');">
+                        <a class="tc-link-btn" href="?tab=invoice&amp;invoice_view=customers&amp;edit_id=<?= rawurlencode($tc_customer['id']) ?>"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Edit' : 'Redigera' ?></a>
+                        <?php if ($tc_can_delete): ?><form class="tc-delete-form" method="post" action="?tab=invoice&amp;invoice_view=customers" onsubmit="return confirm('Vill du verkligen radera den här kunden?');">
                             <input type="hidden" name="action" value="delete_customer">
                             <input type="hidden" name="id" value="<?= $tc_escape($tc_customer['id']) ?>">
                             <?php if ($tc_csrf_ready): ?><input type="hidden" name="csrf_token" value="<?= $tc_escape($tc_csrf_token) ?>"><?php endif; ?>
@@ -898,6 +919,8 @@ $tc_actions_ready = $tc_data_ready && $tc_csrf_ready;
     var noResults = document.getElementById('tc-no-results');
     var clearButton = document.getElementById('tc-clear-search');
     var customerForm = document.querySelector('.tc-form');
+    var invalidCustomerField = customerForm && customerForm.querySelector('[aria-invalid="true"]');
+    if (invalidCustomerField) invalidCustomerField.focus();
     var customerSaveButton = customerForm ? customerForm.querySelector('.tc-form-actions .tc-btn-primary[type="submit"]') : null;
     var customerSaveMedia = typeof window.matchMedia === 'function' ? window.matchMedia('(max-width:560px), (max-width:900px) and (max-height:560px) and (orientation:landscape)') : null;
 

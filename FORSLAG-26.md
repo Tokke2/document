@@ -53,7 +53,7 @@ Listan är helt ny och återanvänder inga förslag från `FORSLAG-25.md`. Efter
 
 ### Reserverade batchar (visas vid rotation, ej ännu använda)
 
-**Batch 1 – reserverad för meddelande 10:**
+**Batch 1 – tio förslag, redovisade 2026-11-25:**
 
 1. **Svarstid per försäkringsbolag:** aggregerad statistik över hur lång tid svar brukar ta, som planeringsstöd – aldrig som bedömning av enskilda handläggare.
 2. **Återanvändbara mallar:** spara godkända texter och uppgifter per kund eller företag för snabb hantering av återkommande ärenden.
@@ -125,3 +125,4 @@ Användaren godkände punkt 2 och beställde dessutom talat Nästa för radbyte 
 | 4 | 2026-11-25 | Tre förenklingar: avancerad sortering vid behov, en huvudknapp per vy och enklare språk. Alla tre godkända. |
 | 5 | 2026-11-25 | Tre röstförbättringar: rätta ett värde, läs just förslaget och ljudsignaler. Alla tre godkända. |
 | 6 | 2026-11-25 | Tre förslag: telefonprov, ofärdigt utkast vid avbrott och tydlig målradsmarkering. Punkt 2 godkänd; Nästa beställdes separat. |
+| 1 | 2026-11-25 | Tio nya förslag enligt rotationsregeln: försäkringssvarstid, kundmallar, QR-ankomst, bokningskarta, reservdelsspårning, verkstadsöverlämning, företagsportal, säsongsstatistik, ångra-fönster och kundfrågor i ärendet. Endast förslag, inte beställda. |

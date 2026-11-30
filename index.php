@@ -330,12 +330,14 @@ function portal_redirect(string $tab, string $message = '', array $context = [])
     if (!in_array($tab, $allowed, true)) {
         $tab = 'protocol';
     }
-    $requestedInvoiceView = isset($_GET['invoice_view']) && is_string($_GET['invoice_view']) ? $_GET['invoice_view'] : '';
+    $isCustomerRedirect = $tab === 'customers';
+    if ($isCustomerRedirect) $tab = 'invoice';
+    $requestedInvoiceView = $isCustomerRedirect ? 'customers' : (isset($_GET['invoice_view']) && is_string($_GET['invoice_view']) ? $_GET['invoice_view'] : '');
     $viewSuffix = $tab === 'invoice' && in_array($requestedInvoiceView, ['admin', 'email', 'debug', 'articles', 'customers', 'processing', 'invoice_history'], true)
         ? '&invoice_view=' . rawurlencode($requestedInvoiceView)
         : '';
     $contextSuffix = '';
-    if ($tab === 'invoice') {
+    if ($tab === 'invoice' && $requestedInvoiceView !== 'customers') {
         foreach (['draft_id', 'edit_id', 'copy_id'] as $contextKey) {
             $contextValue = isset($context[$contextKey]) && is_string($context[$contextKey]) ? $context[$contextKey] : (isset($_GET[$contextKey]) && is_string($_GET[$contextKey]) ? $_GET[$contextKey] : '');
             if ($contextValue !== '' && preg_match('/\A[A-Za-z0-9_-]{1,128}\z/D', $contextValue)) {
@@ -2644,6 +2646,7 @@ $portalPostError = '';
 $portalSkadeTextFitConfirmationRequired = false;
 $portalSkadeTextFitMessage = '';
 $portalCsrfFailed = false;
+$portalCustomerPostAllowed = false; // The nested customer tab may mutate only after this controller's guards.
 $portalReleaseResult = null;
 if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
     $action = isset($_POST['action']) && is_string($_POST['action']) ? $_POST['action'] : '';
@@ -2651,7 +2654,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
         'protocol' => ['client_diagnostic', 'autosave_draft', 'delete_autosaved_draft', 'protocol_pin_login', 'protocol_pin_logout', 'save_protocol', 'protocol_catalog_quick_save'],
         'invoice' => [
             'client_diagnostic', 'autosave_draft', 'voice_learning', 'delete_autosaved_draft', 'invoice_first_admin_setup',
-            'invoice_pin_login', 'invoice_pin_logout', 'save_invoice', 'invoice_catalog_save_article',
+            'invoice_pin_login', 'invoice_pin_logout', 'save_invoice', 'save_customer', 'delete_customer', 'invoice_catalog_save_article',
             'invoice_catalog_delete_article', 'invoice_catalog_quick_save', 'invoice_shared_approve', 'retry_invoice_email',
             'invoice_admin_set_fortnox_number', 'invoice_admin_save_email_transport',
             'invoice_admin_lock_email_transport', 'invoice_admin_unlock_email_transport',
@@ -2949,7 +2952,6 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
             portal_redirect($draftType, ($deleted['ok'] ?? false) === true ? 'draft_deleted' : 'draft_delete_error');
         }
         $localActions = [
-            'save_customer' => 'customers', 'delete_customer' => 'customers',
             'upload_pdf_file' => 'files',
         ];
         if ($action === 'invoice_first_admin_setup') {
@@ -3412,6 +3414,15 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
                 }
                 header('Location: ?tab=files&sub=' . rawurlencode($archiveSub) . '&msg=' . ($deleted ? 'delete_ok' : 'delete_error'), true, 303);
                 exit;
+            }
+        } elseif (in_array($action, ['save_customer', 'delete_customer'], true)) {
+            // The register moved to an invoice sub-view. Redirecting to the old
+            // top-level tab here used to discard the POST before it was saved.
+            if ($activeTab !== 'invoice' || ($_GET['invoice_view'] ?? '') !== 'customers' || !is_array($invoiceAuthUser) || ($portalIsScopedPwa && $portalPwaApp !== 'invoice')) {
+                http_response_code(403);
+                $portalPostError = $portalLanguage === 'en' ? 'Open the customer register and sign in before changing customers.' : 'Öppna Kundregistret och logga in innan du ändrar kunder.';
+            } else {
+                $portalCustomerPostAllowed = true;
             }
         } elseif (isset($localActions[$action])) {
             if ($activeTab !== $localActions[$action]) {
@@ -4193,7 +4204,7 @@ $languageLink = static function (string $language): string {
         <?php endif; ?>
     <?php endif; ?>
     <div class="page-content">
-        <?php if ($portalCsrfFailed && $activeTab !== 'skadeblankett'): ?>
+        <?php if ($portalCsrfFailed && $activeTab !== 'skadeblankett' && !($activeTab === 'invoice' && ($_GET['invoice_view'] ?? '') === 'customers' && is_array($invoiceAuthUser))): ?>
             <?= portal_ui_alert('Gå tillbaka till formuläret, ladda om sidan och försök igen.', 'error', 'Begäran kunde inte verifieras') ?>
         <?php elseif ($activeTab === 'invoice' && $invoiceSetupState === 'unconfigured' && !is_array($invoiceAuthUser)): ?>
             <section class="invoice-auth-card" aria-labelledby="invoice-first-admin-title">
@@ -4268,7 +4279,7 @@ $languageLink = static function (string $language): string {
             </section>
         <?php else: ?>
             <?php if ($portalCsrfFailed && !$isSkadeCustomerMode): ?>
-                <?= portal_ui_alert('Säkerhetskontrollen misslyckades. Dina uppgifter är kvar i formuläret – tryck på Skicka igen. Om det inte går, be personalen om hjälp.', 'error', 'Begäran kunde inte verifieras') ?>
+                <?= portal_ui_alert($activeTab === 'invoice' && ($_GET['invoice_view'] ?? '') === 'customers' ? ($portalLanguage === 'en' ? 'The security check failed. Your entries are kept. Review them and try again.' : 'Säkerhetskontrollen misslyckades. Dina uppgifter är kvar i formuläret. Kontrollera dem och försök igen.') : 'Säkerhetskontrollen misslyckades. Dina uppgifter är kvar i formuläret – tryck på Skicka igen. Om det inte går, be personalen om hjälp.', 'error', 'Begäran kunde inte verifieras') ?>
             <?php endif; ?>
             <?php if (in_array($activeTab, ['invoice', 'customers', 'search'], true) && is_array($invoiceAuthUser)): ?>
                 <div class="invoice-session-bar">
