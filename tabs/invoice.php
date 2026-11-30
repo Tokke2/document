@@ -396,6 +396,7 @@ $activeDiagnosticErrors = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPr
         stroke-linejoin: round;
     }
     .invoice-voice [hidden] { display:none !important; }
+    .invoice-voice-recovery { margin:12px 0; padding:12px; border:1px solid #b98c30; border-radius:10px; }
     .invoice-mobile-voice-shortcut { display:inline-flex; min-height:48px; margin:8px 0; }
     @media (max-width: 720px) { .invoice-mobile-voice-shortcut { display:inline-flex; min-height:48px; width:100%; justify-content:center; margin:8px 0; } .invoice-voice button { min-height:44px; } }
     .invoice-article-picker { margin:0 0 14px; padding:12px 14px; border:1px solid var(--inv-line); border-radius:12px; background:#f8fbfc; }
@@ -1475,12 +1476,21 @@ $activeDiagnosticErrors = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPr
                         <label for="voice-target"><?= ($portalLanguage ?? 'sv') === 'en' ? 'What would you like to enter?' : 'Vad vill du ange?' ?></label>
                         <select id="voice-target"><option value="row"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Invoice line' : 'Fakturarad' ?></option><option value="customer"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Customer' : 'Kund' ?></option><option value="reference"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Reference' : 'Referens' ?></option><option value="catalog"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Search item' : 'Sök artikel' ?></option></select>
                         <p class="invoice-help" id="voice-finish-help"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Tap Start voice input once. Dictate in Swedish and finish by saying “slut” or “färdigt”. The final command is removed from the text. You can also use Stop and review. Microphone permission may be requested the first time.' : 'Tryck en gång på Starta röstinmatning. Diktera och avsluta med att säga ”slut” eller ”färdigt”. Avslutsordet tas bort från texten. Du kan också trycka Stoppa och granska. Första gången kan du behöva tillåta mikrofonen.' ?></p>
+                        <p class="invoice-help" id="voice-next-help"><?= ($portalLanguage ?? 'sv') === 'en' ? 'In Invoice line mode, say “nästa” to end dictation and move to the next row. Review and apply any pending proposal first. A row ending with “nästa” moves on after approval. In Customer mode “nästa” is ordinary text, never a row command.' : 'När Fakturarad är valt kan du säga ”nästa” för att avsluta dikteringen och gå till nästa rad. Ett oanvänt förslag måste först granskas och användas. En dikterad rad som avslutas med ”nästa” går vidare efter godkännande. I Kund är ”nästa” vanlig text, aldrig ett radkommando.' ?></p>
                         <p id="voice-heard" class="invoice-help" aria-live="off" hidden></p>
                         <button class="btn btn-outline" type="button" id="voice-start"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Start voice input' : 'Starta röstinmatning' ?></button>
                         <button class="btn btn-outline" type="button" id="voice-stop" hidden><?= ($portalLanguage ?? 'sv') === 'en' ? 'Stop and review' : 'Stoppa och granska' ?></button>
                         <button class="btn btn-outline" type="button" id="voice-cancel" hidden><?= ($portalLanguage ?? 'sv') === 'en' ? 'Cancel recording' : 'Avbryt inspelning' ?></button>
                         <label for="voice-transcript"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Recognized text (editable) · Ctrl+Enter applies it' : 'Uppfattad text (kan redigeras) · Ctrl+Enter använder förslaget' ?></label>
                         <textarea id="voice-transcript" maxlength="1000" placeholder="Exempel: 2st Glasreparationer 750 kr st"></textarea>
+                        <section id="voice-recovery" class="invoice-voice-recovery" aria-labelledby="voice-recovery-title" hidden>
+                            <strong id="voice-recovery-title"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Unfinished voice draft' : 'Ofärdigt röstutkast' ?></strong>
+                            <p class="invoice-help" id="voice-recovery-help"><?= ($portalLanguage ?? 'sv') === 'en' ? 'The voice service stopped. This text may be incomplete or preliminary. Your existing proposal is unchanged. Edit the draft, move it to voice text, then choose Interpret text and review before applying. Only the latest failed session is kept on this page; it is not saved.' : 'Rösttjänsten avbröts. Texten kan vara ofullständig eller preliminär. Ditt befintliga förslag är oförändrat. Rätta utkastet, flytta det till rösttext och välj sedan Tolka text och granska innan det används. Bara den senaste avbrutna sessionen behålls på den här sidan; den sparas inte.' ?></p>
+                            <label for="voice-recovery-text"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Recovered text (editable)' : 'Uppfattad text från avbrottet (kan rättas)' ?></label>
+                            <textarea id="voice-recovery-text" maxlength="1000" aria-describedby="voice-recovery-help"></textarea>
+                            <button type="button" class="btn btn-outline" id="voice-recovery-use"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Move to voice text' : 'Flytta till rösttext' ?></button>
+                            <button type="button" class="btn btn-outline" id="voice-recovery-discard"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Discard draft' : 'Kasta utkast' ?></button>
+                        </section>
                         <div class="invoice-form-grid" id="voice-row-preview">
                             <label><?= ($portalLanguage ?? 'sv') === 'en' ? 'Description' : 'Beskrivning' ?> <input id="voice-name" maxlength="200" aria-describedby="voice-uncertainty"></label>
                             <label><?= ($portalLanguage ?? 'sv') === 'en' ? 'Quantity' : 'Antal' ?> <input id="voice-qty" aria-describedby="voice-uncertainty" type="text" inputmode="decimal"></label>
@@ -3550,6 +3560,29 @@ $activeDiagnosticErrors = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPr
         var recognition = null;
         var recordingTimer = null;
         var voiceSessionGeneration = 0;
+        var recoveryPanel = document.getElementById('voice-recovery');
+        var recoveryText = document.getElementById('voice-recovery-text');
+        var recoveryContext = null, recoveryAwaitingReview = false;
+        function clearRecovery() {
+            recoveryContext = null;
+            if (recoveryText) recoveryText.value = '';
+            if (recoveryPanel) recoveryPanel.hidden = true;
+        }
+        document.getElementById('voice-recovery-discard').addEventListener('click', function () { clearRecovery(); });
+        document.getElementById('voice-recovery-use').addEventListener('click', function () {
+            if (recognition || !recoveryText || !recoveryText.value.trim()) return;
+            if (customerContext() !== recoveryContext) { clearRecovery(); return; }
+            if ((transcript.value.trim() || [name,qty,unit,price].some(function (field) { return field.value.trim(); })) && !window.confirm(voiceMessage('Ersätta rösttexten med det ofärdiga utkastet? Det tidigare förslaget måste tolkas om. Fakturaraderna ändras inte.', 'Replace the voice text with the unfinished draft? The previous proposal must be reinterpreted. Invoice lines are not changed.'))) return;
+            voiceSessionGeneration++; voiceObservation = null;
+            transcript.value = Array.from(recoveryText.value.trim()).slice(0,1000).join('');
+            transcript.dispatchEvent(new Event('input', { bubbles:true }));
+            recoveryAwaitingReview = true; transcriptNeedsParsing = true; advanceAfterApproval = false;
+            clearRecovery();
+            status.textContent = voiceMessage('Ofärdigt utkast flyttat till rösttext. Kontrollera texten och välj Tolka text innan förslaget används.', 'Unfinished draft moved to voice text. Check the text and choose Interpret text before applying the proposal.');
+            transcript.focus();
+        });
+        window.addEventListener('pagehide', clearRecovery);
+
         var cueContext = null, soundEnabled = true, microphoneStarted = false;
         var soundToggle = document.getElementById('voice-sound-toggle');
         function prepareSound() {
@@ -3593,6 +3626,7 @@ $activeDiagnosticErrors = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPr
         var customerContextChanged = false;
         function stopForContextChange(message) {
             customerContextChanged = true;
+            clearRecovery();
             stopReading(false);
             voiceObservation = null; lastApplied = null; lastRowFingerprint = null;
             var engine = recognition; recognition = null; setRecording(false);
@@ -3668,6 +3702,7 @@ $activeDiagnosticErrors = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPr
         }
         document.getElementById('voice-undo').addEventListener('click', function () { if (!undoApplied()) status.textContent = <?= json_encode(($portalLanguage ?? 'sv') === 'en' ? "There is nothing to undo." : "Det finns ingen användning att ångra.", JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>; });
         function parse() {
+            recoveryAwaitingReview = false;
             customerContextChanged = false; // Explicit interpretation or a fresh completed dictation.
             if (target.value !== 'row') return;
             var row = window.InvoiceVoice.parseRow(transcript.value);
@@ -3713,7 +3748,7 @@ $activeDiagnosticErrors = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPr
             status.textContent = <?= json_encode(($portalLanguage ?? 'sv') === 'en' ? "Review and edit the suggestion before applying it." : "Granska och ändra förslaget innan du använder det.", JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
         }
         function acceptSpeech(text) {
-            var normalized = text.trim().toLocaleLowerCase('sv-SE').replace(/[.!?]+$/, '');
+            var normalized = text.trim().toLocaleLowerCase('sv-SE').replace(/[.!?,;:]+$/, '').trim();
             if (normalized === 'läs förslaget') { document.getElementById('voice-read-proposal').click(); return true; }
             if (/^ändra\b/.test(normalized)) {
                 var correction = normalized.match(/^ändra\s+(antal(?:et)?|pris(?:et)?)\s+till\s+(.+)$/);
@@ -3770,13 +3805,15 @@ $activeDiagnosticErrors = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPr
                 target.dispatchEvent(new Event('change'));
                 status.textContent = 'Valt fält: ' + target.options[target.selectedIndex].textContent + '.'; return true;
             }
-            var ending = target.value === 'row' ? text.trim().replace(/[.!?]+$/, '').match(/^(.+?)\s+(?:punkt|nästa(?: rad)?)$/i) : null;
+            var ending = target.value === 'row' ? text.trim().replace(/[.!?,;:]+$/, '').trim().match(/^(.+?)[\s,;:.!?]+(?:punkt|nästa(?:\s+rad)?)$/i) : null;
             if (ending) {
-                var possible = window.InvoiceVoice.parseRow(ending[1]);
-                if (possible.name && possible.qty && possible.unit && (possible.price || quantityOnlyStrict(ending[1], possible))) {
-                    priorText = transcript.value; transcript.value = ending[1]; parse(); advanceAfterApproval = true;
+                var rowText = ending[1].replace(/[\s,;:.!?]+$/, '');
+                var possible = window.InvoiceVoice.parseRow(rowText);
+                var wantsNext = /nästa(?:\s+rad)?$/i.test(normalized);
+                if (wantsNext || (possible.name && possible.qty && possible.unit && (possible.price || quantityOnlyStrict(rowText, possible)))) {
+                    priorText = transcript.value; transcript.value = rowText; parse(); advanceAfterApproval = true;
                     status.textContent = voiceMessage('Granska och använd förslaget först. Därefter flyttas fokus till nästa rad.', 'Review and apply the proposal first. Focus will then move to the next row.');
-                    return 'dictated';
+                    return wantsNext ? 'dictated-next' : 'dictated';
                 }
             }
             var command = text.match(/^(ersätt med|lägg till)\s+(.+)$/i);
@@ -3787,6 +3824,7 @@ $activeDiagnosticErrors = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPr
             return 'dictated';
         }
         target.addEventListener('change', function () {
+            clearRecovery();
             stopReading(false);
             voiceObservation = null;
             if (numericSuggestions) numericSuggestions.hidden = true;
@@ -3828,6 +3866,7 @@ $activeDiagnosticErrors = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPr
         document.getElementById('voice-clear').addEventListener('click', function () {
             if (recognition) { status.textContent = voiceMessage(invMsg('Avsluta eller avbryt inspelningen först.', 'Finish or cancel the recording first.'), 'Stop or cancel recording first.'); return; }
             stopReading(false);
+            recoveryAwaitingReview = false;
             transcript.value = ''; name.value = ''; qty.value = ''; unit.value = ''; price.value = ''; voiceObservation = null;
             if (numericSuggestions) numericSuggestions.hidden = true;
             closeArticleChoices();
@@ -3865,10 +3904,20 @@ $activeDiagnosticErrors = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPr
                 }
                 recognition = engine;
                 var initialText = transcript.value, initialTarget = target.value;
-                var initialCustomer = customerInput ? customerInput.value : '';
+                var initialContext = customerContext();
                 var initialSuggestion = JSON.stringify([name.value, qty.value, unit.value, price.value]);
                 var initialDestination = destinationRow, initialActiveRow = activeVoiceRow;
-                var fragments = [], cancelled = false, failed = false, voiceFinished = false, finishedText = '';
+                var fragments = [], cancelled = false, failed = false, voiceFinished = false, finishedText = '', lastHeard = '';
+                function sessionUnchanged() {
+                    return customerContext() === initialContext && transcript.value === initialText && target.value === initialTarget && initialSuggestion === JSON.stringify([name.value, qty.value, unit.value, price.value]) && initialDestination === destinationRow && initialActiveRow === activeVoiceRow;
+                }
+                function recoverDraft() {
+                    var text = lastHeard || collectedSpeech();
+                    if (!text.trim() || !sessionUnchanged() || document.hidden || !recoveryPanel || !recoveryText) return false;
+                    recoveryText.value = Array.from(text.trim()).slice(0,1000).join('');
+                    recoveryContext = initialContext; recoveryPanel.hidden = false;
+                    return true;
+                }
                 function collectedSpeech() {
                     return fragments.filter(function (part) { return typeof part === 'string' && part.trim(); }).join(' ').trim();
                 }
@@ -3879,6 +3928,7 @@ $activeDiagnosticErrors = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPr
                 };
                 engine.onresult = function (event) {
                     if (cancelled || failed || voiceFinished || recognition !== engine || !event.results) return;
+                    lastHeard = Array.prototype.map.call(event.results, function (item) { return item && item[0] ? String(item[0].transcript || '') : ''; }).join(' ').trim();
                     var first = typeof event.resultIndex === 'number' ? event.resultIndex : 0;
                     for (var i = first; i < event.results.length; i++) {
                         var item = event.results[i];
@@ -3889,9 +3939,12 @@ $activeDiagnosticErrors = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPr
                     // words such as 'slutpris' and commands in the middle stay as text.
                     var completed = collectedSpeech();
                     var finish = completed.match(/(?:^|[\s.,!?;:]+)(?:slut|färdigt)[\s.!?,;:]*$/i);
-                    if (finish) {
+                    var nextLine = initialTarget === 'row' && /(?:^|[\s.,!?;:]+)nästa(?:\s+rad)?[\s.!?,;:]*$/i.test(completed);
+                    if (finish || nextLine) {
                         voiceFinished = true;
-                        finishedText = completed.slice(0, finish.index).trim();
+                        // Keep nästa for the existing guarded navigation parser. In
+                        // customer/reference modes it remains ordinary dictated text.
+                        finishedText = finish ? completed.slice(0, finish.index).trim() : completed;
                         if (heard) { heard.hidden = true; heard.textContent = ''; }
                         status.textContent = voiceMessage('Avslutar och väntar på resultat…', 'Stopping and waiting for the result…');
                         try { engine.stop(); }
@@ -3918,6 +3971,8 @@ $activeDiagnosticErrors = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPr
                         : code === 'network' ? voiceMessage('Rösttjänsten kunde inte nås. Kontrollera anslutningen eller skriv texten manuellt. Befintliga uppgifter är kvar.', 'The speech service could not be reached. Check your connection or type manually. Existing entries are kept.')
                         : code === 'audio-capture' ? voiceMessage('Ingen mikrofon kunde användas. Kontrollera att den är ansluten och inte upptagen av en annan app.', 'No microphone was available. Check that it is connected and not in use by another app.')
                         : voiceMessage(invMsg('Röstinmatningen misslyckades. Försök igen eller skriv manuellt.', 'Voice input failed. Try again or type manually.'), 'Voice input failed. Try again or type manually.');
+                    var recovered = recoverDraft();
+                    if (recovered) status.textContent += voiceMessage(' Text som hann uppfattas finns nedan som ett ofärdigt röstutkast. Inget har använts.', ' Text captured before the interruption is below as an unfinished voice draft. Nothing was applied.');
                     recognition = null; setRecording(false);
                     try { engine.abort(); } catch (ignored) {}
                 };
@@ -3925,16 +3980,20 @@ $activeDiagnosticErrors = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPr
                     if (recognition !== engine) return;
                     recognition = null; setRecording(false);
                     if (cancelled || failed) return;
+                    if (!voiceFinished && lastHeard && lastHeard !== collectedSpeech()) {
+                        if (recoverDraft()) status.textContent = voiceMessage('Rösttjänsten avslutades innan all text blev slutlig. Texten finns som ett ofärdigt röstutkast. Inget har använts.', 'The speech service ended before all text was final. The text is available as an unfinished voice draft. Nothing was applied.');
+                        return;
+                    }
                     var spoken = voiceFinished ? finishedText : collectedSpeech();
                     if (voiceFinished && !spoken) { status.textContent = voiceMessage('Inspelningen avslutades. Ingen ny text att tolka; tidigare uppgifter är kvar.', 'Recording finished. No new text to interpret; existing entries are kept.'); return; }
                     if (!spoken) { status.textContent = voiceMessage(invMsg('Inget tal uppfattades. Försök igen eller skriv manuellt.', 'No speech was detected. Try again or type manually.'), 'No speech was detected. Try again or type manually.'); return; }
                     if (Array.from(spoken).length > 1000) { status.textContent = voiceMessage(invMsg('Dikteringen blev för lång. Dela upp den i kortare förslag; inget har använts.', 'The dictation became too long. Split it into shorter suggestions; nothing was used.'), 'Dictation was too long. Split it into shorter suggestions; nothing was applied.'); return; }
-                    if ((customerInput && customerInput.value !== initialCustomer) || transcript.value !== initialText || target.value !== initialTarget || initialSuggestion !== JSON.stringify([name.value, qty.value, unit.value, price.value]) || initialDestination !== destinationRow || initialActiveRow !== activeVoiceRow) {
+                    if (!sessionUnchanged()) {
                         status.textContent = voiceMessage(invMsg('Förslaget ändrades under inspelningen. Dikteringen användes inte; försök igen.', 'The suggestion changed during recording. The dictation was not used; try again.'), 'The suggestion changed during recording. Dictation was not applied; try again.'); return;
                     }
                     var outcome = acceptSpeech(spoken);
                     if (initialTarget !== 'row' && outcome !== true) status.textContent = voiceMessage('Granska texten innan du använder den.', 'Review the text before applying it.');
-                    if (initialTarget === 'row' && outcome === 'dictated') {
+                    if (initialTarget === 'row' && (outcome === 'dictated' || outcome === 'dictated-next')) {
                         var original = window.InvoiceVoice.parseRow(transcript.value);
                         var id = observationId();
                         voiceObservation = id ? { id: id, heard: original.name && original.qty && original.unit ? original.name : '', qty: original.qty, price: original.price, unit: original.unit } : null;
@@ -3950,7 +4009,7 @@ $activeDiagnosticErrors = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPr
                                 if (showNumericSuggestions(original).length) { refreshUncertainty(); status.textContent = voiceMessage(invMsg('En tidigare rättning av antal eller pris finns. Granska förslaget manuellt.', 'A previous correction of quantity or price exists. Review the suggestion manually.'), 'A previous quantity or price correction exists. Review the proposal manually.'); }
                             }).catch(function () { voiceProfile = null; showLearningState(); status.textContent = voiceMessage(invMsg('Personliga rättningar kunde inte hämtas. Granska förslaget manuellt.', 'Personal corrections could not be fetched. Review the suggestion manually.'), 'Personal corrections could not be loaded. Review the proposal manually.'); });
                         }
-                        if (!matchingNumeric.length && !articleUncertain && !articleNeedsReview && voiceObservation && voiceProfile && voiceProfile.learning && voiceProfile.auto && voiceProfile.reviewed >= 50 && original.name && original.qty && original.unit && price.value) {
+                        if (outcome === 'dictated' && !matchingNumeric.length && !articleUncertain && !articleNeedsReview && voiceObservation && voiceProfile && voiceProfile.learning && voiceProfile.auto && voiceProfile.reviewed >= 50 && original.name && original.qty && original.unit && price.value) {
                             var observation = voiceObservation;
                             var automaticGeneration = voiceSessionGeneration;
                             var selectedDestination = destinationRow;
@@ -3998,6 +4057,7 @@ $activeDiagnosticErrors = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPr
             });
         }
         function applyVoiceSuggestion(isAuto, provenanceToken) {
+            if (recoveryAwaitingReview) { status.textContent = voiceMessage('Kontrollera det ofärdiga utkastet och välj Tolka text först. Inget har använts.', 'Check the unfinished draft and choose Interpret text first. Nothing was applied.'); return; }
             if (customerContextChanged) { status.textContent = voiceMessage('Kunden eller röstsessionen ändrades. Granska texten och välj Tolka text igen innan förslaget används.', 'The customer or voice session changed. Review the text and choose Interpret text again before applying it.'); return; }
             if (recognition) { status.textContent = voiceMessage(invMsg('Avsluta eller avbryt inspelningen först.', 'Finish or cancel the recording first.'), 'Stop or cancel recording first.'); return; }
             if (target.value === 'row') {

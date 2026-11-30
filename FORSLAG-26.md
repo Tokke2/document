@@ -107,6 +107,14 @@ Alla tre punkterna godkändes av användaren och genomförs i 0.0.31 i fakturaun
 2. **Läs upp just förslaget:** ”läs förslaget” läser de aktuella föreslagna radvärdena inför granskning.
 3. **Ljudsignal vid start och stopp:** korta skilda signaler visar när mikrofonen börjar respektive slutar lyssna, med möjlighet att stänga av dem.
 
+### Batch 6 – tre förslag för tillförlitlig röst, redovisade 2026-11-25
+
+Användaren godkände punkt 2 och beställde dessutom talat Nästa för radbyte utom i Kund. Dessa genomförs i 0.0.32. Verkligt telefonprov är fortfarande inte utfört; punkt 3 är inte beställd.
+
+1. **Prova på telefon i verkstaden:** kontrollera igenkänning och ljud med riktig mikrofon, bakgrundsljud och vanliga artikelnamn.
+2. **Behåll text när rösttjänsten bryts:** visa uppfattad text som ett tydligt ofärdigt utkast för rättning, utan automatisk användning.
+3. **Markera målraden nära Använd förslaget:** visa tydligt exempelvis ”Förslaget gäller rad 3”.
+
 ### Redovisade batchar
 
 | Batch | Visad i | Innehåll |
@@ -116,3 +124,4 @@ Alla tre punkterna godkändes av användaren och genomförs i 0.0.31 i fakturaun
 | 3 | 2026-11-25 | Fem sorteringsförslag: flersortering, minne per lista, mobilmeny, fällbara grupper, saknade värden sist. Punkterna 1, 3 och 4 godkända. |
 | 4 | 2026-11-25 | Tre förenklingar: avancerad sortering vid behov, en huvudknapp per vy och enklare språk. Alla tre godkända. |
 | 5 | 2026-11-25 | Tre röstförbättringar: rätta ett värde, läs just förslaget och ljudsignaler. Alla tre godkända. |
+| 6 | 2026-11-25 | Tre förslag: telefonprov, ofärdigt utkast vid avbrott och tydlig målradsmarkering. Punkt 2 godkänd; Nästa beställdes separat. |
