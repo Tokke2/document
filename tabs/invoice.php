@@ -1505,11 +1505,14 @@ $activeDiagnosticErrors = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPr
                         <button type="button" class="btn btn-main" id="voice-apply"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Apply suggestion' : 'Använd förslaget' ?></button>
                         <button type="button" class="btn btn-outline" id="voice-clear"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Clear proposal' : 'Rensa förslag' ?></button>
                         <button type="button" class="btn btn-outline" id="voice-undo"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Undo last application' : 'Ångra senaste användning' ?></button>
+                        <button type="button" class="btn btn-outline" id="voice-read-proposal"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Read proposal' : 'Läs förslaget' ?></button>
+                        <button type="button" class="btn btn-outline" id="voice-sound-toggle" aria-pressed="true"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Sound cues on' : 'Ljudsignaler på' ?></button>
                         <button type="button" class="btn btn-outline" id="voice-read"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Read record aloud' : 'Läs upp underlaget' ?></button>
                         <button type="button" class="btn btn-outline" id="voice-read-stop" hidden><?= ($portalLanguage ?? 'sv') === 'en' ? 'Stop reading' : 'Stoppa uppläsning' ?></button>
-                        <p class="invoice-help"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Reading includes the customer, reference, assignment and entered lines, not an unapplied voice proposal. Anyone nearby may hear it. The device speech service may process the text.' : 'Uppläsning omfattar kund, referens, uppdrag och inmatade rader, inte ett oanvänt röstförslag. Personer i närheten kan höra. Enhetens taltjänst kan behandla texten.' ?></p>
+                        <p class="invoice-help" id="voice-proposal-help"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Say “ändra antal till tre”, “ändra pris till 750” or “läs förslaget”, then finish with “slut” or “färdigt”. Corrections only change the unapplied proposal and require review. Fixed prices cannot be changed. Reading the proposal uses the device speech service; people nearby may hear it. Sound cues are quiet, can be switched off here and may be blocked by the device.' : 'Säg ”ändra antal till tre”, ”ändra pris till 750” eller ”läs förslaget” och avsluta med ”slut” eller ”färdigt”. Rättningar ändrar bara det oanvända förslaget och ska granskas. Fasta priser kan inte ändras. Uppläsning av förslaget använder enhetens taltjänst och kan höras av personer i närheten. Ljudsignalerna är svaga, kan stängas av här och kan blockeras av enheten.' ?></p>
+                        <p class="invoice-help"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Read record aloud includes the customer, reference, assignment and entered lines, not an unapplied voice proposal. Anyone nearby may hear it. The device speech service may process the text.' : 'Läs upp underlaget omfattar kund, referens, uppdrag och inmatade rader, inte ett oanvänt röstförslag. Personer i närheten kan höra. Enhetens taltjänst kan behandla texten.' ?></p>
                         <p id="voice-status" role="status" aria-live="polite"></p>
-                        <p id="voice-live-commands" class="invoice-help" hidden><?= ($portalLanguage ?? 'sv') === 'en' ? 'Finish recording by saying “slut” or “färdigt”. Other commands: ”ny rad” · ”nästa rad” · ”till kund” · ”till antal” · ”till pris” · ”rad 2” · ”läs upp underlaget” · ”ångra senaste” · ”rensa” · ”avbryt”.' : 'Avsluta inspelningen med ”slut” eller ”färdigt”. Andra kommandon: ”ny rad” · ”nästa rad” · ”till kund” · ”till antal” · ”till pris” · ”rad 2” · ”läs upp underlaget” · ”ångra senaste” · ”rensa” · ”avbryt”.' ?></p>
+                        <p id="voice-live-commands" class="invoice-help" hidden><?= ($portalLanguage ?? 'sv') === 'en' ? 'Finish recording by saying “slut” or “färdigt”. Other commands: ”ändra antal till tre” · ”ändra pris till 750” · ”läs förslaget” · ”ny rad” · ”nästa rad” · ”till kund” · ”till antal” · ”till pris” · ”rad 2” · ”läs upp underlaget” · ”ångra senaste” · ”rensa” · ”avbryt”.' : 'Avsluta inspelningen med ”slut” eller ”färdigt”. Andra kommandon: ”ändra antal till tre” · ”ändra pris till 750” · ”läs förslaget” · ”ny rad” · ”nästa rad” · ”till kund” · ”till antal” · ”till pris” · ”rad 2” · ”läs upp underlaget” · ”ångra senaste” · ”rensa” · ”avbryt”.' ?></p>
                     </div>
                 </details>
                 <section class="invoice-section" aria-labelledby="invoice-customer-heading" data-invoice-step="1">
@@ -3546,6 +3549,42 @@ $activeDiagnosticErrors = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPr
         var lastApplied = null;
         var recognition = null;
         var recordingTimer = null;
+        var voiceSessionGeneration = 0;
+        var cueContext = null, soundEnabled = true, microphoneStarted = false;
+        var soundToggle = document.getElementById('voice-sound-toggle');
+        function prepareSound() {
+            if (!soundEnabled) return;
+            try {
+                var Audio = window.AudioContext || window.webkitAudioContext;
+                if (!Audio) return;
+                if (!cueContext || cueContext.state === 'closed') cueContext = new Audio();
+                if (cueContext.state === 'suspended') {
+                    var resumed = cueContext.resume(); if (resumed && resumed.catch) resumed.catch(function () {});
+                }
+            } catch (ignored) { /* Audio is optional; never block dictation. */ }
+        }
+        function playCue(started) {
+            if (!soundEnabled || !cueContext || cueContext.state !== 'running' || document.hidden) return;
+            try {
+                var oscillator = cueContext.createOscillator(), gain = cueContext.createGain(), now = cueContext.currentTime;
+                oscillator.type = 'sine'; oscillator.frequency.setValueAtTime(started ? 880 : 440, now);
+                gain.gain.setValueAtTime(0, now); gain.gain.linearRampToValueAtTime(0.035, now + 0.01);
+                gain.gain.linearRampToValueAtTime(0, now + 0.07);
+                oscillator.connect(gain); gain.connect(cueContext.destination);
+                oscillator.onended = function () { oscillator.disconnect(); gain.disconnect(); };
+                oscillator.start(now); oscillator.stop(now + 0.08);
+            } catch (ignored) { /* Muted/unsupported audio must not affect the form. */ }
+        }
+        if (soundToggle) soundToggle.addEventListener('click', function () {
+            soundEnabled = !soundEnabled;
+            soundToggle.setAttribute('aria-pressed', String(soundEnabled));
+            soundToggle.textContent = soundEnabled ? voiceMessage('Ljudsignaler på', 'Sound cues on') : voiceMessage('Ljudsignaler av', 'Sound cues off');
+            if (soundEnabled) prepareSound();
+        });
+        window.addEventListener('pagehide', function () {
+            if (cueContext) { try { var closed = cueContext.close(); if (closed && closed.catch) closed.catch(function () {}); } catch (ignored) {} cueContext = null; }
+        });
+
         var heard = document.getElementById('voice-heard');
         var customerInput = document.getElementById('invoice-customer');
         var customerRegister = document.getElementById('invoice-customer-select');
@@ -3554,6 +3593,7 @@ $activeDiagnosticErrors = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPr
         var customerContextChanged = false;
         function stopForContextChange(message) {
             customerContextChanged = true;
+            stopReading(false);
             voiceObservation = null; lastApplied = null; lastRowFingerprint = null;
             var engine = recognition; recognition = null; setRecording(false);
             if (engine) { try { engine.abort(); } catch (error) { try { engine.stop(); } catch (ignored) {} } }
@@ -3569,6 +3609,7 @@ $activeDiagnosticErrors = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPr
         if (customerInput) ['input', 'change'].forEach(function (type) { customerInput.addEventListener(type, customerChanged); });
         form.addEventListener('change', customerChanged); // Includes the customer-register selector's programmatic fill.
         document.addEventListener('visibilitychange', function () {
+            if (document.hidden) stopReading(false);
             if (document.hidden && recognition) stopForContextChange(voiceMessage('Mikrofonen pausades när sidan doldes. Starta igen när du är redo.', 'The microphone was paused when the page was hidden. Start again when ready.'));
         });
         window.addEventListener('pagehide', function () { if (recognition) stopForContextChange(''); });
@@ -3673,6 +3714,26 @@ $activeDiagnosticErrors = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPr
         }
         function acceptSpeech(text) {
             var normalized = text.trim().toLocaleLowerCase('sv-SE').replace(/[.!?]+$/, '');
+            if (normalized === 'läs förslaget') { document.getElementById('voice-read-proposal').click(); return true; }
+            if (/^ändra\b/.test(normalized)) {
+                var correction = normalized.match(/^ändra\s+(antal(?:et)?|pris(?:et)?)\s+till\s+(.+)$/);
+                if (!correction) { status.textContent = voiceMessage('Säg ändra antal till ett tal, eller ändra pris till ett pris per enhet. Inget ändrades.', 'Say ändra antal till a number, or ändra pris till a unit price. Nothing changed.'); return true; }
+                if (target.value !== 'row' || !previewPending || transcriptNeedsParsing || customerContextChanged) { status.textContent = voiceMessage('Diktera eller tolka ett aktuellt radförslag först. Inget ändrades.', 'Dictate or interpret a current row proposal first. Nothing changed.'); return true; }
+                var changingPrice = correction[1].indexOf('pris') === 0;
+                if (changingPrice && (fixedArticle(name.value) || (articleExact && articleExact.fixed_price))) { status.textContent = voiceMessage('Artikeln har fast pris. Priset i förslaget ändrades inte.', 'The item has a fixed price. The proposal price was not changed.'); return true; }
+                var valueText = correction[2];
+                if (changingPrice) valueText = valueText.replace(/\s+(?:kronor|krona|kr)$/, '');
+                var corrected = window.InvoiceVoice.number(valueText);
+                var limit = changingPrice ? 10000000 : 100000;
+                if (corrected === null || !Number.isFinite(corrected) || corrected < 0 || corrected > limit || Math.abs(corrected * 100 - Math.round(corrected * 100)) > 0.000001) {
+                    status.textContent = voiceMessage('Talet kunde inte tolkas säkert eller är för stort. Använd högst två decimaler. Inget ändrades.', 'The number could not be interpreted safely or is too large. Use at most two decimals. Nothing changed.'); return true;
+                }
+                var field = changingPrice ? price : qty;
+                field.value = String(corrected); field.dispatchEvent(new Event('input', { bubbles: true }));
+                advanceAfterApproval = false;
+                status.textContent = voiceMessage('Bara ', 'Only ') + (changingPrice ? voiceMessage('priset per enhet', 'the unit price') : voiceMessage('antalet', 'the quantity')) + voiceMessage(' ändrades i förslaget. Granska och välj Använd förslaget.', ' was changed in the proposal. Review and choose Apply suggestion.');
+                return true;
+            }
             if (target.value === 'row' && (normalized === 'punkt' || normalized === 'nästa' || normalized === 'nästa rad' || /^\.+$/.test(text.trim()))) { nextVoiceRow(); return true; }
             if (normalized === 'ångra senaste') {
                 if (undoApplied()) return true;
@@ -3726,6 +3787,7 @@ $activeDiagnosticErrors = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPr
             return 'dictated';
         }
         target.addEventListener('change', function () {
+            stopReading(false);
             voiceObservation = null;
             if (numericSuggestions) numericSuggestions.hidden = true;
             closeArticleChoices();
@@ -3737,6 +3799,7 @@ $activeDiagnosticErrors = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPr
             } else status.textContent = '';
         });
         transcript.addEventListener('input', function () {
+            stopReading(false);
             voiceObservation = null;
             if (numericSuggestions) numericSuggestions.hidden = true;
             closeArticleChoices();
@@ -3751,6 +3814,7 @@ $activeDiagnosticErrors = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPr
         document.getElementById('voice-parse').addEventListener('click', parse);
         [name, qty, unit, price].forEach(function (field) {
             function onPreviewEdit() {
+                stopReading(false);
                 previewPending = true;
                 setArticleReason(voiceMessage(invMsg('Förslaget har ändrats manuellt. Kontrollera artikel, enhet och pris.', 'The suggestion was changed manually. Check item, unit and price.'), 'The proposal was edited manually. Check the item, unit and price.'));
                 refreshUncertainty();
@@ -3763,6 +3827,7 @@ $activeDiagnosticErrors = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPr
         });
         document.getElementById('voice-clear').addEventListener('click', function () {
             if (recognition) { status.textContent = voiceMessage(invMsg('Avsluta eller avbryt inspelningen först.', 'Finish or cancel the recording first.'), 'Stop or cancel recording first.'); return; }
+            stopReading(false);
             transcript.value = ''; name.value = ''; qty.value = ''; unit.value = ''; price.value = ''; voiceObservation = null;
             if (numericSuggestions) numericSuggestions.hidden = true;
             closeArticleChoices();
@@ -3771,6 +3836,7 @@ $activeDiagnosticErrors = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPr
         });
         function setRecording(recording) {
             if (!recording) {
+                if (microphoneStarted) { microphoneStarted = false; playCue(false); }
                 window.clearTimeout(recordingTimer); recordingTimer = null;
                 if (heard) { heard.hidden = true; heard.textContent = ''; }
             }
@@ -3790,6 +3856,8 @@ $activeDiagnosticErrors = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPr
                 if (recognition) return;
                 if (voicePanel) voicePanel.open = true;
                 if (readStop && !readStop.hidden) { status.textContent = voiceMessage('Stoppa uppläsningen innan du startar mikrofonen.', 'Stop reading before starting the microphone.'); return; }
+                voiceSessionGeneration++;
+                prepareSound();
                 var Engine = window.SpeechRecognition || window.webkitSpeechRecognition;
                 var engine;
                 try { engine = new Engine(); } catch (error) {
@@ -3805,6 +3873,10 @@ $activeDiagnosticErrors = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPr
                     return fragments.filter(function (part) { return typeof part === 'string' && part.trim(); }).join(' ').trim();
                 }
                 engine.lang = 'sv-SE'; engine.continuous = true; engine.interimResults = true; engine.maxAlternatives = 1;
+                engine.onstart = function () {
+                    if (recognition !== engine || cancelled || failed || microphoneStarted) return;
+                    microphoneStarted = true; playCue(true);
+                };
                 engine.onresult = function (event) {
                     if (cancelled || failed || voiceFinished || recognition !== engine || !event.results) return;
                     var first = typeof event.resultIndex === 'number' ? event.resultIndex : 0;
@@ -3860,7 +3932,6 @@ $activeDiagnosticErrors = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPr
                     if ((customerInput && customerInput.value !== initialCustomer) || transcript.value !== initialText || target.value !== initialTarget || initialSuggestion !== JSON.stringify([name.value, qty.value, unit.value, price.value]) || initialDestination !== destinationRow || initialActiveRow !== activeVoiceRow) {
                         status.textContent = voiceMessage(invMsg('Förslaget ändrades under inspelningen. Dikteringen användes inte; försök igen.', 'The suggestion changed during recording. The dictation was not used; try again.'), 'The suggestion changed during recording. Dictation was not applied; try again.'); return;
                     }
-                    customerContextChanged = false;
                     var outcome = acceptSpeech(spoken);
                     if (initialTarget !== 'row' && outcome !== true) status.textContent = voiceMessage('Granska texten innan du använder den.', 'Review the text before applying it.');
                     if (initialTarget === 'row' && outcome === 'dictated') {
@@ -3881,12 +3952,14 @@ $activeDiagnosticErrors = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPr
                         }
                         if (!matchingNumeric.length && !articleUncertain && !articleNeedsReview && voiceObservation && voiceProfile && voiceProfile.learning && voiceProfile.auto && voiceProfile.reviewed >= 50 && original.name && original.qty && original.unit && price.value) {
                             var observation = voiceObservation;
+                            var automaticGeneration = voiceSessionGeneration;
                             var selectedDestination = destinationRow;
                             var selectedActiveRow = activeVoiceRow;
                             var snapshot = JSON.stringify([transcript.value, name.value, qty.value, unit.value, price.value, target.value]);
                             var trackFields = { heard: original.name, approved: name.value.trim() };
                             if (voiceProfile.numeric_learning) { trackFields.numeric_qty = original.qty; if (original.price) trackFields.numeric_price = original.price; trackFields.numeric_unit = original.unit; }
                             profileRequest('track_auto', trackFields).then(function (current) {
+                                if (voiceSessionGeneration !== automaticGeneration) return;
                                 if (!articleExact && suggestionKey(learnedDescription(original.name)) !== suggestionKey(original.name) && snapshot === JSON.stringify([transcript.value, name.value, qty.value, unit.value, price.value, target.value]) && voiceObservation === observation && !recognition) {
                                     showArticleChoices(original, suggestArticles(original));
                                     status.textContent = voiceMessage(invMsg('En tidigare rättning finns. Välj själv och granska raden.', 'A previous correction exists. Choose yourself and review the row.'), 'A previous correction exists. Choose and review the line yourself.');
@@ -4024,17 +4097,53 @@ $activeDiagnosticErrors = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPr
         var speechGeneration = 0;
         function stopReading(showMessage) {
             speechGeneration++;
-            if (window.speechSynthesis) window.speechSynthesis.cancel();
+            if (window.speechSynthesis) { try { window.speechSynthesis.cancel(); } catch (ignored) {} }
             if (readStop) readStop.hidden = true;
             if (showMessage) status.textContent = voiceMessage(invMsg('Uppläsningen stoppades.', 'The read-out was stopped.'), 'Reading stopped.');
         }
         if (readStop) readStop.addEventListener('click', function () { stopReading(true); });
         window.addEventListener('pagehide', function () { stopReading(false); });
+        function speakPieces(pieces, message, language) {
+            stopReading(false);
+            var generation = speechGeneration, chunks = [];
+            pieces.forEach(function (piece) { var chars=Array.from(piece); while (chars.length) chunks.push(chars.splice(0, 220).join('')); });
+            if (readStop) readStop.hidden = false;
+            status.textContent = message;
+            var index = 0;
+            function speakNext() {
+                if (generation !== speechGeneration) return;
+                if (index >= chunks.length) { if (readStop) readStop.hidden = true; status.textContent = voiceMessage('Uppläsningen är klar.', 'Reading complete.'); return; }
+                var utterance;
+                try {
+                    utterance = new window.SpeechSynthesisUtterance(chunks[index++]); utterance.lang = language;
+                    utterance.onend = speakNext;
+                    utterance.onerror = function () { if (generation === speechGeneration) { stopReading(false); status.textContent = voiceMessage('Uppläsningen avbröts. Kontrollera uppgifterna på skärmen.', 'Reading was interrupted. Check the entries on screen.'); } };
+                    window.speechSynthesis.speak(utterance);
+                } catch (error) { if (generation === speechGeneration) { stopReading(false); status.textContent = voiceMessage('Uppläsningen kunde inte startas. Kontrollera uppgifterna på skärmen.', 'Reading could not start. Check the entries on screen.'); } }
+            }
+            speakNext();
+        }
+        document.getElementById('voice-read-proposal').addEventListener('click', function () {
+            if (recognition) { status.textContent = voiceMessage('Avsluta eller avbryt mikrofonen innan uppläsning.', 'Stop or cancel the microphone before reading.'); return; }
+            voiceSessionGeneration++; // Reading never authorizes a pending automatic insertion.
+            if (!window.speechSynthesis || !window.SpeechSynthesisUtterance) { status.textContent = voiceMessage('Uppläsning stöds inte i den här webbläsaren.', 'Reading aloud is not supported in this browser.'); return; }
+            if (target.value !== 'row' || !previewPending || transcriptNeedsParsing || customerContextChanged) { status.textContent = voiceMessage('Diktera eller tolka ett aktuellt radförslag först.', 'Dictate or interpret a current row proposal first.'); return; }
+            var quantity = window.InvoiceVoice.number(qty.value), amount = window.InvoiceVoice.number(price.value);
+            var spokenUnits = { st:voiceMessage('stycken', 'pieces'), tim:voiceMessage('timmar', 'hours'), km:voiceMessage('kilometer', 'kilometres'), dag:voiceMessage('dagar', 'days'), m:voiceMessage('meter', 'metres'), kg:voiceMessage('kilogram', 'kilograms') };
+            var unitName = unit.value ? (spokenUnits[unit.value] || unit.options[unit.selectedIndex].textContent) : voiceMessage('enhet saknas', 'unit missing');
+            var pieces = [
+                voiceMessage('Röstförslag, inte infört på fakturarad.', 'Voice proposal, not applied to an invoice line.'),
+                voiceMessage('Beskrivning: ', 'Description: ') + (name.value.trim() || voiceMessage('saknas', 'missing')) + '.',
+                voiceMessage('Antal: ', 'Quantity: ') + (quantity === null ? voiceMessage('saknas eller är ogiltigt', 'missing or invalid') : String(quantity).replace('.', voiceEnglish ? '.' : ',')) + '. ' + voiceMessage('Enhet: ', 'Unit: ') + unitName + '.',
+                voiceMessage('Pris per enhet: ', 'Unit price: ') + (amount === null ? voiceMessage('saknas eller är ogiltigt', 'missing or invalid') : String(amount).replace('.', voiceEnglish ? '.' : ',') + voiceMessage(' kronor', ' kronor')) + '.',
+                voiceMessage('Granska även uppgifterna på skärmen innan du använder förslaget.', 'Also review the entries on screen before applying the proposal.')
+            ];
+            speakPieces(pieces, voiceMessage('Läser bara förslaget, inte kunduppgifter eller införda rader.', 'Reading only the proposal, not customer details or applied lines.'), voiceEnglish ? 'en-GB' : 'sv-SE');
+        });
         document.getElementById('voice-read').addEventListener('click', function () {
             if (recognition) { status.textContent = voiceMessage('Avsluta eller avbryt mikrofonen innan uppläsning.', 'Stop or cancel the microphone before reading.'); return; }
+            voiceSessionGeneration++;
             if (!window.speechSynthesis || !window.SpeechSynthesisUtterance) { status.textContent = voiceMessage('Uppläsning stöds inte i den här webbläsaren.', 'Reading aloud is not supported in this browser.'); return; }
-            stopReading(false);
-            var generation = speechGeneration;
             function value(id) { var field=document.getElementById(id); return field ? (typeof field.value === 'string' ? field.value.trim() : field.textContent.trim()) : ''; }
             var pieces = [
                 invMsg('Fakturaunderlag. Datum: ', 'Invoice record. Date: ') + (value('invoice-date') || invMsg('saknas', 'missing')) + '.',
@@ -4058,22 +4167,7 @@ $activeDiagnosticErrors = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPr
             });
             if (previewPending) pieces.push('Det aktuella röstförslaget är inte infört och ingår inte i uppläsningen.');
             pieces.push(count ? (validSum ? 'Summa av inmatade rader: ' + sum.toFixed(2) + invMsg(' kronor. Kontrollera alltid underlaget före sparning.', ' kronor. Always check the record before saving.') : invMsg('Summan kan inte läsas upp eftersom en rad saknar antal eller pris.', 'The sum cannot be read aloud because a row lacks quantity or price.')) : 'Inga rader är ifyllda.');
-            // Chunk long assignment texts without dropping characters. Browsers
-            // often fail silently on one very long utterance.
-            var chunks = [];
-            pieces.forEach(function (piece) { var chars=Array.from(piece); while (chars.length) chunks.push(chars.splice(0, 220).join('')); });
-            if (readStop) readStop.hidden = false;
-            status.textContent = voiceMessage(invMsg('Läser upp underlaget. Kontrollera även de synliga uppgifterna.', 'Reading the record aloud. Also check the visible entries.'), 'Reading the record. Also check the visible details.');
-            var index = 0;
-            function speakNext() {
-                if (generation !== speechGeneration) return;
-                if (index >= chunks.length) { if (readStop) readStop.hidden = true; status.textContent = voiceMessage(invMsg('Uppläsningen är klar.', 'The read-out is complete.'), 'Reading complete.'); return; }
-                var utterance = new window.SpeechSynthesisUtterance(chunks[index++]); utterance.lang = 'sv-SE';
-                utterance.onend = speakNext;
-                utterance.onerror = function () { if (generation === speechGeneration) { if (readStop) readStop.hidden = true; status.textContent = voiceMessage(invMsg('Uppläsningen avbröts. Kontrollera underlaget visuellt.', 'The read-out was cancelled. Check the record visually.'), 'Reading was interrupted. Check the record visually.'); } };
-                try { window.speechSynthesis.speak(utterance); } catch (error) { utterance.onerror(); }
-            }
-            speakNext();
+            speakPieces(pieces, voiceMessage('Läser upp underlaget. Kontrollera även de synliga uppgifterna.', 'Reading the record aloud. Also check the visible entries.'), 'sv-SE');
         });
     }());
 

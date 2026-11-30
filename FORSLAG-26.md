@@ -99,6 +99,14 @@ Alla tre punkterna godkändes av användaren och genomförs i 0.0.30, med fokus 
 2. **En tydlig huvudknapp per vy:** lyft vanligaste nästa åtgärd; håll övriga knappar sekundära.
 3. **Enklare språk:** korta och konsekventa ord, med tekniska förklaringar som hjälp vid behov.
 
+### Batch 5 – tre röstförbättringar, redovisade 2026-11-25
+
+Alla tre punkterna godkändes av användaren och genomförs i 0.0.31 i fakturaunderlaget (portal + Faktura-PWA).
+
+1. **Rätta ett värde med rösten:** ”ändra antal till tre” eller ”ändra pris till 750” ändrar bara ett förslagsfält.
+2. **Läs upp just förslaget:** ”läs förslaget” läser de aktuella föreslagna radvärdena inför granskning.
+3. **Ljudsignal vid start och stopp:** korta skilda signaler visar när mikrofonen börjar respektive slutar lyssna, med möjlighet att stänga av dem.
+
 ### Redovisade batchar
 
 | Batch | Visad i | Innehåll |
@@ -107,3 +115,4 @@ Alla tre punkterna godkändes av användaren och genomförs i 0.0.30, med fokus 
 | 2 | 2026-11-25 | Tio förenklingar: datumetiketter, datumknappar, kopiera referens, Excel-inklistrning, radordning, röstpaus vid kundbyte, enhet intill antal, frivilliga fält, helskärmssignering, spara utan mejl. |
 | 3 | 2026-11-25 | Fem sorteringsförslag: flersortering, minne per lista, mobilmeny, fällbara grupper, saknade värden sist. Punkterna 1, 3 och 4 godkända. |
 | 4 | 2026-11-25 | Tre förenklingar: avancerad sortering vid behov, en huvudknapp per vy och enklare språk. Alla tre godkända. |
+| 5 | 2026-11-25 | Tre röstförbättringar: rätta ett värde, läs just förslaget och ljudsignaler. Alla tre godkända. |
