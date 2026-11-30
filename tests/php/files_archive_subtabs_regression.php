@@ -85,7 +85,7 @@ $assert(strpos($allHtml, 'id="file-registration-filter"') !== false, 'Alla filer
 $assert(strpos($allHtml, 'id="file-category-filter"') !== false, 'Alla filer-vyn erbjuder dokumenttypsfilter');
 $assert(strpos($allHtml, 'data-category="skade" data-date="2026-10-06" data-regnr="ABC123"') !== false, 'Filrader innehåller sanerade filtermetadata för kategori, datum och registreringsnummer');
 $assert(strpos($allHtml, 'Rensa filter') !== false && strpos($allHtml, 'file-filter-results') !== false, 'Filterpanelen har en återställningsknapp och tillgänglig träffräknare');
-$assert(strpos($allHtml, 'Resultaten ändrar inte eller flyttar några filer.') !== false, 'Sökningen förklarar att filerna inte ändras eller flyttas');
+$assert(strpos($allHtml, 'Filerna flyttas eller ändras inte.') !== false, 'Sökningen förklarar att filerna inte ändras eller flyttas');
 $adminHtml = render_archive_subtab('all', true);
 $assert(strpos($allHtml, 'name="action" value="delete_archive_file"') === false, 'Personal utan central admin ser inte raderingsknappar');
 $assert(strpos($adminHtml, 'name="action" value="delete_archive_file"') !== false, 'Central admin ser raderingsknappar');
@@ -94,7 +94,7 @@ $templateAdminHtml = render_archive_subtab('templates', true);
 $assert(strpos($templateAdminHtml, 'name="action" value="delete_archive_file"') === false, 'Originalmallen kan inte raderas från gränssnittet');
 
 $categoryHtml = render_archive_subtab('service');
-$assert(strpos($categoryHtml, 'id="file-category-filter"') === false && strpos($categoryHtml, 'Filtrera Service') !== false, 'En aktiv dokumenttypflik begränsar sökningen utan att visa ett missvisande tvärkategorifilter');
+$assert(strpos($categoryHtml, 'id="file-category-filter"') === false && strpos($categoryHtml, 'Sök bland filerna i den här vyn.') !== false, 'En aktiv dokumenttypflik begränsar sökningen utan att visa ett missvisande tvärkategorifilter');
 
 $ovrigtHtml = render_archive_subtab('ovrigt');
 $assert(strpos($ovrigtHtml, 'endast inloggade användare kan ladda upp') !== false, 'Övriga filer förklarar att endast inloggade användare kan ladda upp');

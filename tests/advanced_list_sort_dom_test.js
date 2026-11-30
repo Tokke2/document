@@ -10,11 +10,19 @@ function render(php, marker) {
     assert.ok(output.includes(marker), output.slice(-1000));
     return JSON.parse(Buffer.from(output.split(marker)[1], 'base64').toString());
 }
-const invoices = render(`require "tests/php/invoice_assistance_render_regression.php";
-$GLOBALS['TEST_INVOICES']=[];
-foreach ([['2','Anna','2026-02-02',100],['10','Anna','2026-02-02',500],['3','Anna','2026-01-03',50],['4','Bertil','2026-03-01',70],['5','<img src=x onerror=alert(1)>','',80]] as $r) $GLOBALS['TEST_INVOICES'][]=['id'=>'id'.$r[0],'nummer'=>$r[0],'customer'=>$r[1],'date'=>$r[2],'total_sum'=>$r[3],'fortnox_invoice_number'=>'F'.$r[0],'fortnox_invoice_date'=>$r[2]];
+const invoiceViews = render(`require "tests/php/invoice_assistance_render_regression.php";
+$GLOBALS['TEST_INVOICES']=[]; $GLOBALS['TEST_INVOICE_ADMIN']=true;
+foreach ([['2','Anna','2026-02-02',100],['10','Anna','2026-02-02',500],['3','Anna','2026-01-03',50],['4','Bertil','2026-03-01',70],['5','<img src=x onerror=alert(1)>','',80]] as $r) $GLOBALS['TEST_INVOICES'][]=['id'=>'id'.$r[0],'nummer'=>$r[0],'customer'=>$r[1],'date'=>$r[2],'total_sum'=>$r[3],'fortnox_invoice_number'=>'F'.$r[0],'fortnox_invoice_date'=>$r[2],'internal_email_status'=>['result'=>$r[0]==='2'?'failed':'accepted','attempts'=>1]];
 $out=[]; foreach([false,true] as $pwa) foreach(['sv','en'] as $lang) $out[]=render_invoice(false,$pwa,['invoice_view'=>'invoice_history'],$lang);
-echo 'LIST_HTML:'.base64_encode(json_encode($out));`, 'LIST_HTML:');
+$GLOBALS['TEST_INVOICES']=[]; $empty=[]; foreach([false,true] as $pwa) $empty[]=render_invoice(false,$pwa,['invoice_view'=>'invoice_history']);
+echo 'LIST_HTML:'.base64_encode(json_encode(['populated'=>$out,'empty'=>$empty]));`, 'LIST_HTML:');
+const invoices = invoiceViews.populated;
+for (const html of invoiceViews.empty) {
+    const document = new JSDOM(html).window.document;
+    assert.equal(document.querySelectorAll('.invoice-record-panel .btn-main').length, 1, 'An empty history still has one clear primary action');
+    assert.equal(document.querySelector('[data-list-primary-action]').getAttribute('href'), '?tab=invoice');
+    assert.equal(document.querySelector('[data-sort-advanced]'), null, 'Empty history has no unusable sort controls');
+}
 const archives = render(`require "tests/php/files_archive_subtabs_regression.php";
 $archiveFixtureFiles=[['rel'=>'service/Jobb2.pdf','name'=>'Jobb2.pdf','date'=>'2026-02-02 12:00','size'=>10],['rel'=>'service/Jobb10.pdf','name'=>'Jobb10.pdf','date'=>'2026-02-02 12:00','size'=>500],['rel'=>'service/Tidigare.pdf','name'=>'Tidigare.pdf','date'=>'2026-01-03 12:00','size'=>50],['rel'=>'fakturaunderlag/Faktura.pdf','name'=>'Faktura.pdf','date'=>'2026-03-01 12:00','size'=>70]];
 $out=[]; foreach(['sv','en'] as $portalLanguage) { $_GET=['sub'=>'all']; $_POST=[]; $_FILES=[]; ob_start(); include 'tabs/files.php'; $out[]=ob_get_clean(); }
@@ -38,9 +46,30 @@ function setup(html) {
 }
 for (const [i, html] of invoices.entries()) {
     const c = setup(html), { choose, table, rows, groups } = c;
-    assert.equal(c.controls.querySelector('label').textContent, i % 2 ? 'Sort first by' : 'Sortera först på');
+    assert.equal(c.controls.querySelector('label').textContent, i % 2 ? 'Sort' : 'Sortera');
+    const advanced = c.controls.querySelector('.portal-list-advanced');
+    assert.equal(advanced.open, false, 'Advanced settings start closed');
+    assert.deepEqual(Array.from(c.controls.querySelectorAll('select')).filter(select => !select.closest('details')).map(select => select.dataset.listControl), ['sort','group'], 'Only Sort and Group are visible at first');
+    assert.equal(c.controls.querySelector('[data-list-control="sort"]').selectedOptions[0].textContent, i % 2 ? 'Newest first' : 'Nyaste först');
+    assert.equal(c.d.querySelectorAll('.invoice-record-panel .btn-main').length, 1, 'One primary action per history view');
+    assert.equal(c.d.querySelector('[data-list-primary-action]').getAttribute('href'), '?tab=invoice', 'New record stays within current scoped entry');
+    const failed = rows().find(row => row.dataset.number === '2');
+    assert.equal(failed.querySelector('.portal-list-help').open, true, 'Failed email details stay visible');
+    assert.match(failed.textContent, i % 2 ? /Email could not be sent/ : /Mejlet kunde inte skickas/);
+    const accepted = rows().find(row => row.dataset.number === '10');
+    assert.equal(accepted.querySelector('.portal-list-help').open, false);
+    assert.match(accepted.textContent, i % 2 ? /does not confirm delivery/ : /bekräftar inte att det nått inkorgen/);
+    const retry = new c.w.FormData(accepted.querySelector('form'));
+    assert.equal(retry.get('action'), 'retry_invoice_email'); assert.equal(retry.get('invoice_id'), 'id10'); assert.equal(retry.get('csrf_token'), 'test');
+    assert.match(accepted.querySelector('form').getAttribute('onsubmit'), /dubblett/);
     const numbers = () => rows().map(row => row.dataset.number);
-    choose('primary', 'customer'); choose('primary-direction', 'ascending'); choose('secondary', 'date'); choose('secondary-direction', 'descending');
+    choose('sort', 'customer:ascending');
+    assert.equal(c.controls.querySelector('[data-list-control="primary"]').value, 'customer');
+    advanced.open = true;
+    choose('secondary', 'date'); choose('secondary-direction', 'descending');
+    advanced.open = false;
+    assert.match(advanced.querySelector('summary').textContent, i % 2 ? /extra sorting/ : /extra sortering/, 'Collapsed advanced summary shows active secondary sort');
+    assert.match(c.controls.querySelector('[role="status"]').textContent, i % 2 ? /then/ : /därefter/, 'Active hidden settings stay visible in the short summary');
     assert.deepEqual(numbers(), ['5','2','10','3','4'], 'Customer then date, stable ties');
     choose('secondary', 'total'); choose('secondary-direction', 'descending');
     assert.deepEqual(numbers(), ['5','10','2','3','4'], 'Second sort can use raw numeric totals');
@@ -50,6 +79,7 @@ for (const [i, html] of invoices.entries()) {
     table.querySelector('[data-sort-key="number"] button').click();
     assert.deepEqual(numbers(), ['10','5','4','3','2'], 'Header clicks synchronize mobile controls');
     assert.equal(c.controls.querySelector('[data-list-control="primary-direction"]').value, 'descending');
+    assert.equal(c.controls.querySelector('[data-list-control="sort"]').value, 'number:descending', 'Basic choice follows header clicks');
     choose('secondary', 'number');
     assert.equal(c.controls.querySelector('[data-list-control="secondary"]').value, '', 'No duplicate sorting rule');
     choose('primary', 'date'); choose('primary-direction', 'descending');
@@ -82,6 +112,16 @@ for (const [i, html] of invoices.entries()) {
 }
 for (const html of archives) {
     const c = setup(html), { choose, rows, groups } = c;
+    assert.equal(c.controls.querySelector('.portal-list-advanced').open, false);
+    assert.equal(c.d.querySelectorAll('.file-wrap .btn-main').length, 1, 'Upload is the archive primary action');
+    const upload = c.d.querySelector('[data-list-primary-action]').closest('form');
+    assert.equal(new c.w.FormData(upload).get('action'), 'upload_pdf_file');
+    assert.ok(upload.querySelector('input[type="file"][required][aria-label]'));
+    assert.equal(c.d.querySelector('.file-upload .portal-list-help').open, false);
+    assert.match(c.d.querySelector('.file-upload').textContent, /12 MB/);
+    choose('sort', 'size:descending');
+    assert.equal(rows()[0].dataset.name, 'Jobb10.pdf', 'Simple menu sorts numerically without advanced controls');
+
     choose('primary', 'folder'); choose('primary-direction', 'ascending'); choose('secondary', 'size'); choose('secondary-direction', 'descending');
     assert.deepEqual(rows().filter(row => row.dataset.folder === 'service').map(row => row.dataset.name), ['Jobb10.pdf','Tidigare.pdf','Jobb2.pdf']);
     choose('group', 'folder');
@@ -102,4 +142,4 @@ for (const html of archives) {
     assert.deepEqual(c.errors, []); c.dom.window.close();
 }
 assert.match(fs.readFileSync('assets/portal.css', 'utf8'), /tr\[data-sort-collapsed\]:not\(\[data-sort-filtered="1"\]\)/, 'Print reveals collapsed matches without exposing filtered records');
-console.log('PASS: multi-field sorting, synchronized mobile/header controls, collapsible customer/month/folder groups, filters/counts/actions, stable ties, safe labels and idempotence (real invoice portal/PWA and archive, sv/en).');
+console.log('PASS: simple Sort/Group controls, optional advanced multi-sort, synchronized headers, clear primary actions/help, visible email failures and preserved CSRF/warnings; customer/month/folder grouping/filtering (invoice portal/PWA and archive, sv/en).');

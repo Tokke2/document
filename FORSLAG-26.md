@@ -91,6 +91,14 @@ Punkterna 1, 3 och 4 godkändes av användaren och genomförs i 0.0.29 för fakt
 4. **Gruppera listan:** fällbara grupper per kund eller månad (arkivet använder mapp/månad eftersom kundkoppling saknas).
 5. **Saknade värden alltid sist:** placera poster utan datum eller referens längst ner oavsett sorteringsriktning.
 
+### Batch 4 – tre förenklingar, redovisade 2026-11-25
+
+Alla tre punkterna godkändes av användaren och genomförs i 0.0.30, med fokus på fakturahistoriken och arkivet.
+
+1. **Göm avancerad sortering:** visa Sortera/Gruppera först, med extra ordning och andrasortering under Avancerat.
+2. **En tydlig huvudknapp per vy:** lyft vanligaste nästa åtgärd; håll övriga knappar sekundära.
+3. **Enklare språk:** korta och konsekventa ord, med tekniska förklaringar som hjälp vid behov.
+
 ### Redovisade batchar
 
 | Batch | Visad i | Innehåll |
@@ -98,3 +106,4 @@ Punkterna 1, 3 och 4 godkändes av användaren och genomförs i 0.0.29 för fakt
 | 0 | 2026-11-25 | Huvudlistan, 25 förslag (ovan) |
 | 2 | 2026-11-25 | Tio förenklingar: datumetiketter, datumknappar, kopiera referens, Excel-inklistrning, radordning, röstpaus vid kundbyte, enhet intill antal, frivilliga fält, helskärmssignering, spara utan mejl. |
 | 3 | 2026-11-25 | Fem sorteringsförslag: flersortering, minne per lista, mobilmeny, fällbara grupper, saknade värden sist. Punkterna 1, 3 och 4 godkända. |
+| 4 | 2026-11-25 | Tre förenklingar: avancerad sortering vid behov, en huvudknapp per vy och enklare språk. Alla tre godkända. |

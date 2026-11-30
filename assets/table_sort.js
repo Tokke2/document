@@ -46,21 +46,41 @@
         var panel = document.createElement('div'); panel.className = 'portal-list-controls';
         panel.setAttribute('role', 'group'); panel.setAttribute('aria-label', msg('Sortera och gruppera', 'Sort and group'));
         var id = 'portal-list-' + (++controlSequence);
-        function selectControl(key, label, options) {
+        var basic = document.createElement('div'); basic.className = 'portal-list-basic'; panel.appendChild(basic);
+        var advanced = document.createElement('details'); advanced.className = 'portal-list-advanced';
+        var advancedSummary = document.createElement('summary'); advancedSummary.textContent = msg('Avancerat', 'Advanced');
+        var advancedFields = document.createElement('div'); advancedFields.className = 'portal-list-advanced-fields'; advanced.append(advancedSummary, advancedFields); panel.appendChild(advanced);
+        function selectControl(key, label, options, container) {
             var wrapper = document.createElement('div'), text = document.createElement('label'), select = document.createElement('select');
             text.htmlFor = id + '-' + key; text.textContent = label; select.id = text.htmlFor; select.dataset.listControl = key;
             options.forEach(function (item) { var option = document.createElement('option'); option.value = item.key; option.textContent = item.label; select.appendChild(option); });
-            wrapper.append(text, select); panel.appendChild(wrapper); return select;
+            wrapper.append(text, select); (container || advancedFields).appendChild(wrapper); return select;
         }
+        function orderLabel(field, direction) {
+            var ascending = direction === 'ascending';
+            if (field.type === 'date') return ascending ? msg('äldsta först', 'oldest first') : msg('nyaste först', 'newest first');
+            if (field.type === 'number' || field.key === 'number' || field.key === 'fortnox') return ascending ? msg('lägsta först', 'lowest first') : msg('högsta först', 'highest first');
+            return ascending ? 'A–' + (en ? 'Z' : 'Ö') : (en ? 'Z' : 'Ö') + '–A';
+        }
+        var presets = [];
+        fields.forEach(function (field) {
+            ['ascending', 'descending'].forEach(function (direction) {
+                var label = field.key === 'date'
+                    ? (direction === 'descending' ? msg('Nyaste först', 'Newest first') : msg('Äldsta först', 'Oldest first'))
+                    : field.label + ': ' + orderLabel(field, direction);
+                presets.push({ key:field.key + ':' + direction, label:label });
+            });
+        });
+        var preset = selectControl('sort', msg('Sortera', 'Sort'), presets, basic);
         var primary = selectControl('primary', msg('Sortera först på', 'Sort first by'), fields);
         var directions = [{ key:'ascending', label:msg('Stigande (A–Ö / äldsta / lägsta)', 'Ascending (A–Z / oldest / lowest)') }, { key:'descending', label:msg('Fallande (Ö–A / nyaste / högsta)', 'Descending (Z–A / newest / highest)') }];
-        var primaryDirection = selectControl('primary-direction', msg('Riktning', 'Direction'), directions);
+        var primaryDirection = selectControl('primary-direction', msg('Ordning', 'Order'), directions);
         var secondary = selectControl('secondary', msg('Därefter på', 'Then by'), [{ key:'', label:msg('Ingen andrasortering', 'No secondary sort') }].concat(fields));
-        var secondaryDirection = selectControl('secondary-direction', msg('Riktning för andrasortering', 'Secondary direction'), directions);
+        var secondaryDirection = selectControl('secondary-direction', msg('Ordning därefter', 'Then order'), directions);
         var groupLabels = { customer:msg('Kund', 'Customer'), folder:msg('Mapp', 'Folder'), month:msg('Månad', 'Month') };
         var groupOptions = [{ key:'', label:msg('Ingen gruppering', 'No grouping') }];
         (table.getAttribute('data-group-keys') || '').split(',').forEach(function (key) { if (groupLabels[key]) groupOptions.push({ key:key, label:groupLabels[key] }); });
-        var group = selectControl('group', msg('Gruppera efter', 'Group by'), groupOptions);
+        var group = selectControl('group', msg('Gruppera', 'Group'), groupOptions, basic);
         var status = document.createElement('p'); status.className = 'portal-list-sort-status'; status.setAttribute('role', 'status'); status.setAttribute('aria-live', 'polite'); panel.appendChild(status);
         var wrapper = table.closest('.file-table-wrap,.invoice-record-table-wrap') || table;
         wrapper.parentNode.insertBefore(panel, wrapper);
@@ -82,7 +102,16 @@
         }
         function render() {
             if (secondary.value === primary.value) secondary.value = '';
+            preset.value = primary.value + ':' + primaryDirection.value;
+            advancedSummary.textContent = secondary.value ? msg('Avancerat · extra sortering', 'Advanced · extra sorting') : msg('Avancerat', 'Advanced');
             secondaryDirection.disabled = !secondary.value;
+            [primaryDirection, secondaryDirection].forEach(function (control, index) {
+                var field = getField(index === 0 ? primary.value : secondary.value) || getField(primary.value);
+                Array.prototype.forEach.call(control.options, function (option) {
+                    var label = orderLabel(field, option.value); option.textContent = label.charAt(0).toLocaleUpperCase(en ? 'en' : 'sv-SE') + label.slice(1);
+                });
+            });
+
             headers.forEach(function (header) { header.setAttribute('aria-sort', header.dataset.sortKey === primary.value ? primaryDirection.value : 'none'); });
             var rules = [{ field:getField(primary.value), direction:primaryDirection.value }];
             if (secondary.value) rules.push({ field:getField(secondary.value), direction:secondaryDirection.value });
@@ -120,8 +149,13 @@
                 });
             }
             body.appendChild(fragment);
-            status.textContent = msg('Sortering: ', 'Sort: ') + rules.map(function (rule) { return rule.field.label + ' (' + (rule.direction === 'ascending' ? msg('stigande', 'ascending') : msg('fallande', 'descending')) + ')'; }).join(msg(', därefter ', ', then ')) + '. ' + msg('Gruppering: ', 'Grouping: ') + (groupLabels[group.value] || msg('ingen', 'none')) + '.';
+            status.textContent = preset.options[preset.selectedIndex].textContent;
+            if (secondary.value) status.textContent += msg(' · därefter ', ' · then ') + getField(secondary.value).label + ': ' + orderLabel(getField(secondary.value), secondaryDirection.value);
+            if (group.value) status.textContent += ' · ' + groupLabels[group.value];
         }
+        preset.addEventListener('change', function () {
+            var selection = preset.value.split(':'); primary.value = selection[0]; primaryDirection.value = selection[1];
+        });
         panel.addEventListener('change', render);
         var controller = { refresh:render, headerSort:function (header) {
             var key = header.dataset.sortKey, field = getField(key);

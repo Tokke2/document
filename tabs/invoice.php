@@ -1843,21 +1843,22 @@ $activeDiagnosticErrors = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPr
             <header class="invoice-admin-header">
                 <div>
                     <p class="invoice-admin-eyebrow"><?= ($portalLanguage ?? 'sv') === 'en' ? 'HISTORY' : 'HISTORIK' ?></p>
-                    <h2 id="invoice-history-heading"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Invoiced records' : 'Fakturerade underlag' ?></h2>
-                    <p><?= ($portalLanguage ?? 'sv') === 'en' ? 'Saved records with a Fortnox invoice number appear here. An administrator can change the number and invoice date via Open.' : 'Här samlas sparade underlag som har fått ett Fortnox-fakturanummer. Nummer och fakturadatum kan ändras av admin via Öppna.' ?></p>
+                    <h2 id="invoice-history-heading"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Invoice history' : 'Fakturahistorik' ?></h2>
+                    <p><?= ($portalLanguage ?? 'sv') === 'en' ? 'Records with a Fortnox invoice number.' : 'Underlag med fakturanummer från Fortnox.' ?></p>
+                    <details class="portal-list-help"><summary><?= ($portalLanguage ?? 'sv') === 'en' ? 'About history' : 'Om historiken' ?></summary><p><?= ($portalLanguage ?? 'sv') === 'en' ? 'An administrator can change the invoice number and date via Open. Records without an invoice number are under In progress.' : 'Admin kan ändra fakturanummer och fakturadatum via Öppna. Underlag utan fakturanummer finns under Under behandling.' ?></p></details>
                 </div>
-                <span class="invoice-admin-badge"><?= count($invoiceHistoryRecords) ?> underlag</span>
+                <div class="invoice-history-heading-actions"><span class="invoice-admin-badge"><?= count($invoiceHistoryRecords) ?> <?= ($portalLanguage ?? 'sv') === 'en' ? 'records' : 'underlag' ?></span><a class="btn btn-main" href="?tab=invoice" data-list-primary-action><?= ($portalLanguage ?? 'sv') === 'en' ? 'New record' : 'Nytt underlag' ?></a></div>
             </header>
             <?php if ($invoiceHistoryRecords): ?>
                 <div class="invoice-record-search">
-                    <label for="invoice-history-search"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Search customer, reference or text' : 'Sök på kund, referens eller fritext' ?></label>
-                    <input id="invoice-history-search" type="search" data-invoice-record-search aria-controls="invoice-history-table" data-count-id="invoice-history-search-count" placeholder="Kund, Fortnox-nr, beskrivning…" autocomplete="off">
+                    <label for="invoice-history-search"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Search records' : 'Sök underlag' ?></label>
+                    <input id="invoice-history-search" type="search" data-invoice-record-search aria-controls="invoice-history-table" data-count-id="invoice-history-search-count" placeholder="<?= ($portalLanguage ?? 'sv') === 'en' ? 'Customer, number or text…' : 'Kund, nummer eller text…' ?>" autocomplete="off">
                     <p id="invoice-history-search-count" class="invoice-record-search-count" role="status" aria-live="polite"></p>
                 </div>
-                <div class="invoice-record-table-wrap" role="region" aria-label="<?= ($portalLanguage ?? 'sv') === 'en' ? 'Invoiced records' : 'Fakturerade underlag' ?>" tabindex="0">
+                <div class="invoice-record-table-wrap" role="region" aria-label="<?= ($portalLanguage ?? 'sv') === 'en' ? 'Invoice history' : 'Fakturahistorik' ?>" tabindex="0">
                     <table class="invoice-record-table" id="invoice-history-table" data-sortable data-sort-advanced data-group-keys="customer,month" data-default-sort="date" data-sort-lang="<?= h($portalLanguage ?? 'sv') ?>">
                         <caption class="invoice-sr-only">Fakturerade underlag med Fortnox-fakturanummer</caption>
-                        <thead><tr><th scope="col" data-sort-key="number" data-sort-type="text" aria-sort="none"><button type="button" class="file-sort-button">Underlagsnr</button></th><th scope="col" data-sort-key="fortnox" data-sort-type="text" aria-sort="none"><button type="button" class="file-sort-button">Fortnox-nr</button></th><th scope="col" data-sort-key="date" data-sort-type="date" aria-sort="none"><button type="button" class="file-sort-button"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Record date' : 'Underlagsdatum' ?></button></th><th scope="col" data-sort-key="invoice-date" data-sort-type="date" aria-sort="none"><button type="button" class="file-sort-button"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Invoice date' : 'Fakturadatum' ?></button></th><th scope="col" data-sort-key="customer" data-sort-type="text" aria-sort="none"><button type="button" class="file-sort-button"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Customer and reference' : 'Kund och referens' ?></button></th><th scope="col" data-sort-key="total" data-sort-type="number" aria-sort="none"><button type="button" class="file-sort-button"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Saved total' : 'Sparad summa' ?></button></th><th scope="col"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Internal email notification' : 'Intern e-postavisering' ?></th><th scope="col"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Actions' : 'Åtgärder' ?></th></tr></thead>
+                        <thead><tr><th scope="col" data-sort-key="number" data-sort-type="text" aria-sort="none"><button type="button" class="file-sort-button">Underlagsnr</button></th><th scope="col" data-sort-key="fortnox" data-sort-type="text" aria-sort="none"><button type="button" class="file-sort-button">Fortnox-nr</button></th><th scope="col" data-sort-key="date" data-sort-type="date" aria-sort="none"><button type="button" class="file-sort-button"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Record date' : 'Underlagsdatum' ?></button></th><th scope="col" data-sort-key="invoice-date" data-sort-type="date" aria-sort="none"><button type="button" class="file-sort-button"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Invoice date' : 'Fakturadatum' ?></button></th><th scope="col" data-sort-key="customer" data-sort-type="text" aria-sort="none"><button type="button" class="file-sort-button"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Customer and reference' : 'Kund och referens' ?></button></th><th scope="col" data-sort-key="total" data-sort-type="number" aria-sort="none"><button type="button" class="file-sort-button"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Total' : 'Summa' ?></button></th><th scope="col"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Internal email' : 'Internt mejl' ?></th><th scope="col"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Actions' : 'Åtgärder' ?></th></tr></thead>
                         <tbody>
                             <?php foreach ($invoiceHistoryRecords as $invoiceRecord): ?>
                                 <?php
@@ -1867,10 +1868,16 @@ $activeDiagnosticErrors = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPr
                                 $invoiceEmailStatus = is_array($invoiceRecord['internal_email_status'] ?? null) ? $invoiceRecord['internal_email_status'] : [];
                                 $invoiceEmailResult = is_string($invoiceEmailStatus['result'] ?? null) ? $invoiceEmailStatus['result'] : 'untracked';
                                 $invoiceEmailStatusLabel = match ($invoiceEmailResult) {
-                                    'accepted' => 'E-posttransporten accepterade anropet; inkorgsleverans är inte bekräftad.',
-                                    'failed' => 'E-posttransporten kunde inte acceptera aviseringen.',
-                                    'not_configured' => 'Ingen giltig mottagaradress; inget utskick gjordes.',
-                                    default => 'Ingen status registrerad för detta underlag.',
+                                    'accepted' => ($portalLanguage ?? 'sv') === 'en' ? 'The email service accepted the request; inbox delivery is not confirmed.' : 'E-posttjänsten tog emot mejlet. Leverans till inkorgen är inte bekräftad.',
+                                    'failed' => ($portalLanguage ?? 'sv') === 'en' ? 'The email service could not accept the notification.' : 'E-posttjänsten kunde inte ta emot aviseringen.',
+                                    'not_configured' => ($portalLanguage ?? 'sv') === 'en' ? 'No valid recipient address; no email was sent.' : 'En giltig mottagaradress saknas. Inget mejl skickades.',
+                                    default => ($portalLanguage ?? 'sv') === 'en' ? 'No email status has been recorded for this record.' : 'Ingen mejlstatus har registrerats för underlaget.',
+                                };
+                                $invoiceEmailShortLabel = match ($invoiceEmailResult) {
+                                    'accepted' => ($portalLanguage ?? 'sv') === 'en' ? 'Accepted by email service' : 'Mottaget av e-posttjänsten',
+                                    'failed' => ($portalLanguage ?? 'sv') === 'en' ? 'Email could not be sent' : 'Mejlet kunde inte skickas',
+                                    'not_configured' => ($portalLanguage ?? 'sv') === 'en' ? 'No email recipient' : 'Mejlmottagare saknas',
+                                    default => ($portalLanguage ?? 'sv') === 'en' ? 'No email status' : 'Mejlstatus saknas',
                                 };
                                 $invoiceEmailAttempts = max(0, (int) ($invoiceEmailStatus['attempts'] ?? 0));
                                 $invoiceEmailLastAttempt = is_string($invoiceEmailStatus['last_attempt_at'] ?? null) ? substr($invoiceEmailStatus['last_attempt_at'], 0, 19) : '';
@@ -1886,16 +1893,20 @@ $activeDiagnosticErrors = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPr
                                     <td data-label="Kund och referens"><span class="invoice-record-primary"><?= h($invoiceRecordCustomer !== '' ? $invoiceRecordCustomer : 'Kund saknas') ?></span><?php if ($invoiceRecordReference !== ''): ?><span class="invoice-record-muted">Ref: <?= h($invoiceRecordReference) ?></span><?php endif; ?></td>
                                     <td class="invoice-record-total" data-label="Sparad summa"><?= number_format((float) ($invoiceRecord['total_sum'] ?? 0), 2, ',', ' ') ?> kr</td>
                                     <td class="invoice-record-email" data-label="Intern e-postavisering">
-                                        <span class="invoice-record-primary"><?= h($invoiceEmailStatusLabel) ?></span>
+                                        <span class="invoice-record-primary"><?= h($invoiceEmailShortLabel) ?></span>
+                                        <details class="portal-list-help"<?= $invoiceEmailResult === 'failed' ? ' open' : '' ?>><summary><?= ($portalLanguage ?? 'sv') === 'en' ? 'Email details' : 'Om mejlet' ?></summary>
+                                        <p><?= ($portalLanguage ?? 'sv') === 'en' ? 'The status concerns the internal notification, not a customer email. Acceptance by the email service does not confirm delivery to the inbox.' : 'Statusen gäller den interna aviseringen, inte ett kundmejl. Att e-posttjänsten accepterat mejlet bekräftar inte att det nått inkorgen.' ?></p>
+                                        <p><?= h($invoiceEmailStatusLabel) ?></p>
                                         <?php if ($invoiceEmailAttempts > 0): ?><span class="invoice-record-muted">Försök: <?= $invoiceEmailAttempts ?><?= $invoiceEmailLastAttempt !== '' ? ' · Senast ' . h($invoiceEmailLastAttempt) . ' UTC' : '' ?></span><?php endif; ?>
                                         <?php if ($isInvoiceAdmin): ?>
                                             <form method="post" action="?tab=invoice&amp;invoice_view=invoice_history" onsubmit="return confirm('Försöka skicka den interna aviseringen igen? Ett tidigare försök kan redan ha accepterats och ett nytt mejl kan bli en dubblett. Transportens svar bekräftar inte leverans till inkorgen.')">
                                                 <input type="hidden" name="action" value="retry_invoice_email">
                                                 <input type="hidden" name="invoice_id" value="<?= h($invoiceRecordId) ?>">
                                                 <?= csrf_field() ?>
-                                                <button class="btn btn-outline" type="submit"><?= $invoiceEmailAttempts > 0 ? 'Försök igen' : 'Skicka avisering' ?></button>
+                                                <button class="btn btn-outline" type="submit"><?= ($portalLanguage ?? 'sv') === 'en' ? ($invoiceEmailAttempts > 0 ? 'Try again' : 'Send internal email') : ($invoiceEmailAttempts > 0 ? 'Försök igen' : 'Skicka internt mejl') ?></button>
                                             </form>
                                         <?php endif; ?>
+                                        </details>
                                     </td>
                                     <td data-label="Åtgärder"><div class="invoice-record-actions"><a class="btn btn-outline" href="?tab=invoice&amp;edit_id=<?= rawurlencode($invoiceRecordId) ?>"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Open' : 'Öppna' ?></a><a class="btn btn-outline" href="?tab=invoice&amp;copy_id=<?= rawurlencode($invoiceRecordId) ?>"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Copy' : 'Kopiera' ?></a></div></td>
                                 </tr>

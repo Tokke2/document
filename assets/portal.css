@@ -850,11 +850,11 @@ html { -webkit-text-size-adjust:100%; text-size-adjust:100%; }
 }
 
 /* Opt-in list sorting/grouping: controls remain outside horizontally scrolling tables. */
-.portal-list-controls { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr)); gap:12px; margin:14px 0; padding:14px; border:1px solid var(--color-border,#ccdadd); border-radius:12px; background:var(--color-surface,#fff); color:var(--color-ink,#18343d); }
+.portal-list-controls { display:block; margin:14px 0; padding:14px; border:1px solid var(--color-border,#ccdadd); border-radius:12px; background:var(--color-surface,#fff); color:var(--color-ink,#18343d); }
 .portal-list-controls > div { min-width:0; }
 .portal-list-controls label { display:block; margin-bottom:6px; font-size:.8rem; font-weight:750; }
 .portal-list-controls select { width:100%; max-width:100%; min-height:46px; padding:8px; border:1px solid var(--color-border,#ccdadd); border-radius:8px; background:var(--color-surface,#fff); color:inherit; font:inherit; font-size:.85rem; }
-.portal-list-sort-status { grid-column:1/-1; margin:0; font-size:.8rem; overflow-wrap:anywhere; }
+.portal-list-sort-status { margin:10px 0 0; font-size:.8rem; overflow-wrap:anywhere; }
 [data-sort-advanced] [hidden] { display:none!important; }
 [data-sort-advanced] .portal-list-group > td { background:var(--color-surface,#f1f6f7); grid-column:1/-1; }
 [data-sort-advanced] .portal-list-group > td::before { display:none; }
@@ -867,4 +867,18 @@ html { -webkit-text-size-adjust:100%; text-size-adjust:100%; }
     .portal-list-controls { display:none!important; }
     [data-sort-advanced] tr[data-sort-collapsed]:not([data-sort-filtered="1"]) { display:table-row!important; }
     .portal-list-group-toggle::before { content:''; }
+}
+
+/* Simple list view: two everyday choices, advanced controls by explicit request. */
+.portal-list-basic,.portal-list-advanced-fields { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+.portal-list-basic > div,.portal-list-advanced-fields > div { min-width:0; }
+.portal-list-advanced { margin-top:10px; }
+.portal-list-advanced > summary,.portal-list-help > summary { cursor:pointer; padding:8px 0; font-size:.85rem; font-weight:700; }
+.portal-list-advanced-fields { margin-top:10px; }
+.portal-list-help { margin-top:6px; font-size:.82rem; }
+.portal-list-help p { margin:6px 0; }
+.invoice-history-heading-actions { display:flex; flex-wrap:wrap; align-items:center; gap:10px; }
+@media (max-width:520px) {
+    .portal-list-basic,.portal-list-advanced-fields { grid-template-columns:1fr; }
+    .portal-list-controls select { font-size:1rem; }
 }

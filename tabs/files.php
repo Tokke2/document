@@ -184,7 +184,9 @@ if ($sub !== 'all') {
     <?php if ($notice): ?><div class="file-alert <?= h($notice[0]) ?>" role="status"><?= h($notice[1]) ?></div><?php endif; ?>
     <div class="file-panel file-upload">
         <div>
-            <h2 class="file-panel-title"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Upload to PDF archive' : 'Ladda upp till PDF-arkivet' ?></h2>
+            <h2 class="file-panel-title"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Upload file' : 'Ladda upp fil' ?></h2>
+            <small><?= ($portalLanguage ?? 'sv') === 'en' ? 'PDF, JPG or PNG · up to 12 MB.' : 'PDF, JPG eller PNG · högst 12 MB.' ?></small>
+            <details class="portal-list-help"><summary><?= ($portalLanguage ?? 'sv') === 'en' ? 'About uploads' : 'Om uppladdning' ?></summary>
             <?php if ($sub === 'all'): ?>
                 <small><?= ($portalLanguage ?? 'sv') === 'en' ? 'Choose a document type to place the file in the right sub-tab. Valid PDF/JPG/PNG · max 12 MB · existing files are never overwritten.' : 'Välj dokumenttyp för att placera filen i rätt underflik. Giltiga PDF/JPG/PNG · max 12 MB · befintliga filer skrivs inte över.' ?></small>
             <?php elseif ($sub === 'templates'): ?>
@@ -194,6 +196,7 @@ if ($sub !== 'all') {
             <?php else: ?>
                 <small><?= ($portalLanguage ?? 'sv') === 'en' ? 'Files uploaded here are saved in the ' . h($archiveCategories[$sub]['label']) . ' sub-tab. Valid PDF/JPG/PNG · max 12 MB.' : 'Filer som laddas upp här sparas i underfliken ' . h($archiveCategories[$sub]['label']) . '. Giltiga PDF/JPG/PNG · max 12 MB.' ?></small>
             <?php endif; ?>
+            </details>
         </div>
         <form method="post" action="?tab=files&amp;sub=<?= h($sub) ?>" enctype="multipart/form-data">
             <input type="hidden" name="action" value="upload_pdf_file">
@@ -206,15 +209,15 @@ if ($sub !== 'all') {
                 <input type="hidden" name="upload_category" value="<?= h($sub) ?>">
             <?php endif; ?>
             <?= csrf_field() ?>
-            <input type="file" name="new_file" accept=".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg" required>
-            <button class="btn btn-main" type="submit"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Upload' : 'Ladda upp' ?></button>
+            <input type="file" name="new_file" aria-label="<?= ($portalLanguage ?? 'sv') === 'en' ? 'Choose file' : 'Välj fil' ?>" accept=".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg" required>
+            <button class="btn btn-main" type="submit" data-list-primary-action><?= ($portalLanguage ?? 'sv') === 'en' ? 'Upload' : 'Ladda upp' ?></button>
         </form>
     </div>
     <div class="file-panel file-filter-panel" aria-labelledby="file-filter-title">
         <div class="file-filter-heading">
             <div>
                 <h2 class="file-panel-title" id="file-filter-title"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Search and filter' : 'Sök och filtrera' ?></h2>
-                <p><?= $sub === 'all' ? 'Filtrera på filnamn, registreringsnummer, datum och dokumenttyp. Resultaten ändrar inte eller flyttar några filer.' : 'Filtrera ' . h($archiveCategories[$sub]['label']) . ' på filnamn, registreringsnummer och datum.' ?></p>
+                <p><?= ($portalLanguage ?? 'sv') === 'en' ? 'Search the files in this view. Your files are not moved or changed.' : 'Sök bland filerna i den här vyn. Filerna flyttas eller ändras inte.' ?></p>
             </div>
         </div>
         <div class="file-filter-grid">
