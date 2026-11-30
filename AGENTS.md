@@ -26,6 +26,8 @@ Läs denna fil **innan** du ändrar något i repot. Reglerna gäller varje sessi
 17. **Nya regler skrivs alltid till GitHub:** skriver användaren **"- hård regel"** eller **"- regel"** i chatten ska den nya regeln **omedelbart läggas in i denna fil (AGENTS.md), commitas och pushas** – och enligt regel 3 även publiceras som Latest-release. Glöm aldrig bort det.
 18. **Profiler i Inställningar:** underfliken *Profiler* (`?tab=settings&sub=profiler`) listar **endast appar med eget profilsystem** (Fakturaunderlag, Serviceprotokoll) och syns **endast för faktura-admin**. Den skapar profiler via de befintliga serveråtgärderna (`invoice_admin_create_user`, `protocol_admin_create_user`) – aldrig nya parallella lagringar.
 
+19. **Kund- och artikelregister skyddas alltid.** Kundregistret (`storage/customers.json`) och artikelregistren (`storage/invoice_articles.json`, `storage/protocol_articles.json`) ska säkerhetskopieras en gång per kalenderdag (Europe/Stockholm). Programuppdateringar, automatiska eller manuella, får **aldrig skriva över, nollställa eller radera** dessa register eller deras dagskopior, oavsett innehållet i releasepaketet. Endast uttryckliga behöriga verksamhetsåtgärder får ändra registren. Dagskopior är privata och befintliga kopior ersätts aldrig. Schemalagd CLI-körning krävs på webbhotellet för dagar utan apptrafik; påstå inte att ett serverjobb är aktiverat om det inte verifierats. Om dagens registerbackup inte kan verifieras ska uppdateringen stoppas före programfilbyte. Tester ska bevisa att data och tidigare dagskopior är oförändrade efter uppdatering.
+
 ## Per app
 
 | App | Entry | Särskilt |

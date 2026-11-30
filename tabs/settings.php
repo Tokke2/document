@@ -63,6 +63,13 @@ usort($backupFiles, static function (array $left, array $right): int {
     return ($right['modified'] ?? 0) <=> ($left['modified'] ?? 0);
 });
 
+$registerBackupStatus = function_exists('portal_register_backup_status') ? portal_register_backup_status(dirname(__DIR__)) : null;
+$registerBackupDates = function_exists('portal_register_backup_dates') ? portal_register_backup_dates(dirname(__DIR__)) : [];
+$registerBackupToday = (new DateTimeImmutable('now', new DateTimeZone('Europe/Stockholm')))->format('Y-m-d');
+$registerBackupCurrent = is_array($registerBackupStatus) && ($registerBackupStatus['ok'] ?? false)
+    && ($registerBackupStatus['date'] ?? '') === $registerBackupToday
+    && portal_register_backup_path(dirname(__DIR__), $registerBackupToday) !== null;
+
 $phpSupported = PHP_VERSION_ID >= 80500;
 $zipSupported = class_exists(ZipArchive::class);
 $csrfAvailable = csrf_token() !== '';
@@ -182,7 +189,7 @@ $csrfAvailable = csrf_token() !== '';
     <?php if ($settingsSub === 'allmant'): ?>
     <div class="settings-stats" aria-label="Inställningsöversikt">
         <div class="settings-stat"><span class="settings-stat-icon" aria-hidden="true">✉</span><div><span class="settings-stat-label"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Primary notification' : 'Primär avisering' ?></span><strong><?= h($notificationEmail !== '' ? $notificationEmail : 'Inte angiven') ?></strong></div></div>
-        <div class="settings-stat"><span class="settings-stat-icon" aria-hidden="true">◇</span><div><span class="settings-stat-label"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Sanitized SVG logos' : 'Sanerade SVG-logotyper' ?></span><strong><?= count($svgFiles) ?> tillgängliga</strong></div></div>
+        <div class="settings-stat"><span class="settings-stat-icon" aria-hidden="true">◇</span><div><span class="settings-stat-label"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Application logo' : 'Appens logotyp' ?></span><strong><?= ($portalLanguage ?? 'sv') === 'en' ? 'Locked original' : 'Låst original' ?></strong></div></div>
         <div class="settings-stat"><span class="settings-stat-icon" aria-hidden="true">▣</span><div><span class="settings-stat-label"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Private backups' : 'Privata säkerhetskopior' ?></span><strong><?= count($backupFiles) ?> sparade</strong></div></div>
     </div>
 
@@ -218,6 +225,21 @@ $csrfAvailable = csrf_token() !== '';
         <div class="settings-column">
             <section class="settings-card" aria-labelledby="settings-backup-title">
                 <div class="settings-card-head"><span class="settings-card-icon" aria-hidden="true">▣</span><div><h2 id="settings-backup-title"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Backups' : 'Säkerhetskopior' ?></h2><p><?= ($portalLanguage ?? 'sv') === 'en' ? 'Create a protected ZIP copy of the application\'s stored data and documents.' : 'Skapa en skyddad ZIP-kopia av applikationens lagrade data och dokument.' ?></p></div></div>
+                <div id="settings-register-backup" class="settings-profile-intro">
+                    <strong><?= ($portalLanguage ?? 'sv') === 'en' ? 'Daily customer and item registers' : 'Daglig backup av kunder och artiklar' ?></strong>
+                    <p id="settings-register-backup-status" role="status"><?= h($registerBackupCurrent ? (($portalLanguage ?? 'sv') === 'en' ? 'Today’s snapshot is verified: ' : 'Dagens kopia är verifierad: ') . $registerBackupToday : (($portalLanguage ?? 'sv') === 'en' ? 'Today’s register backup has not been verified. Check the server job and private storage.' : 'Dagens registerbackup är inte verifierad. Kontrollera serverjobbet och den privata lagringen.')) ?></p>
+                    <p class="settings-help"><?= ($portalLanguage ?? 'sv') === 'en' ? 'One new snapshot per Stockholm calendar day; previous copies are never replaced or automatically deleted. Includes the customer register and invoice/service-protocol item registers. Program updates cannot replace these files and stop if today’s backup cannot be verified.' : 'En ny kopia per kalenderdag i Stockholm; äldre kopior ersätts eller raderas aldrig automatiskt. Omfattar kunder samt faktura- och protokollartiklar. Programuppdateringar får inte ersätta dessa filer och stoppas om dagens backup inte kan verifieras.' ?></p>
+                    <p class="settings-help"><?= ($portalLanguage ?? 'sv') === 'en' ? 'A scheduled CLI server job is required even on days without visits. The portal cannot detect whether that schedule is enabled. Signed-in usage is a fallback, not a scheduler. Store copies outside this server too.' : 'Ett schemalagt CLI-jobb på webbhotellet krävs även dagar utan besök. Portalen kan inte se om schemat är aktiverat. Inloggad användning är en reservkontroll, inte en schemaläggare. Förvara även kopior utanför servern.' ?></p>
+                    <?php if (!empty($centralAdminCanAccess)): ?>
+                        <p class="settings-help"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Server command (replace with the real installation path; PHP 8.5):' : 'Serverkommando (ersätt med riktig installationssökväg; PHP 8.5):' ?> <code>php /sökväg/till/dokument/includes/register_backup_cron.php</code></p>
+                        <div class="settings-backup-list" id="settings-register-backup-list">
+                            <?php foreach (array_slice($registerBackupDates, 0, 7) as $registerBackupDate): ?>
+                                <?php if (portal_register_backup_path(dirname(__DIR__), $registerBackupDate) === null) continue; ?>
+                                <div class="settings-backup-row"><strong><?= h($registerBackupDate) ?></strong><a class="btn btn-outline" href="?download_register_backup=<?= rawurlencode($registerBackupDate) ?>"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Download register snapshot' : 'Ladda ner registerkopia' ?></a></div>
+                            <?php endforeach; ?>
+                        </div>
+                    <?php endif; ?>
+                </div>
                 <form method="post" action="?tab=settings">
                     <input type="hidden" name="action" value="trigger_backup">
                     <?= csrf_field() ?>

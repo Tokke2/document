@@ -296,6 +296,7 @@ if (is_array($releaseUpdateResult)) {
             'install_failed_no_changes' => 'Installationen stoppades innan någon programfil ändrades. Kontrollera serverns filrättigheter och försök igen efter manuell backup.',
             'install_failed_rolled_back' => 'Installationen misslyckades. Uppdateraren återställde och verifierade de filer den hunnit ersätta.',
             'rollback_failed' => 'KRITISKT: återställningen kunde inte verifieras. Sluta använda portalen och återställ från webbhotellets manuella säkerhetskopia innan fortsatt drift.',
+            'register_backup_failed' => 'Dagens säkerhetskopia av kunder och artiklar kunde inte verifieras. Uppdateringen stoppades före programfilbyte. Kontrollera Inställningar, lagring och schemalagt backupjobb.',
             'backup_failed' => 'Den privata tillfälliga återställningskopian kunde inte verifieras. Inga programfiler installerades.',
             'staging_failed' => 'Releasefilen kunde inte förberedas och hashkontrolleras. Inga programfiler installerades.',
         ];

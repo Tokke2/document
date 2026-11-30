@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 
+require_once __DIR__ . '/register_backup.php';
+
 /**
  * Transactional file installer shared by the signed legacy and unsigned GitHub source modes.
  *
@@ -38,6 +40,9 @@ function portal_release_path_is_allowed(string $relativePath): bool
             return false;
         }
     }
+
+    // A register filename may never be smuggled into a permitted code directory.
+    if (in_array(strtolower(end($segments)), portal_register_backup_sources(), true)) return false;
 
     $topLevel = $segments[0];
     if (in_array($topLevel, ['assets', 'includes', 'tabs'], true)) {
@@ -1366,6 +1371,9 @@ function portal_release_install_package(
         if ($comparison['changed'] === []) {
             return ['ok' => true, 'code' => 'already_current', 'version' => $comparison['version'], 'changed' => [], 'unchanged' => $comparison['unchanged']];
         }
+
+        $registerBackup = portal_register_backup_daily($applicationRootReal);
+        if (($registerBackup['ok'] ?? false) !== true) return $failure('register_backup_failed');
 
         $preflight = portal_release_preflight_install_targets($applicationRootReal, $comparison);
         if (($preflight['ok'] ?? false) !== true) {

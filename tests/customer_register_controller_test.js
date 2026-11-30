@@ -22,8 +22,9 @@ try{
  const admin=JSON.parse(setup).session;
  const staff=JSON.parse(php(`chdir(${q(sandbox)});$_SERVER['SCRIPT_NAME']='/dokument/index.php';session_save_path(${q(sandbox+'/storage/sessions')});session_id('CustomerRegisterStaffSetup00000001');session_start();require 'functions.php';require 'includes/invoice_auth.php';$r=portal_invoice_auth_login('staff','234567');if(!($r['ok']??false))throw new RuntimeException('Staff login failed');echo json_encode(['session'=>session_id()]);`)).session;
  const guest='CustomerRegisterGuestSession00000001';
- function run({actor=admin,entry='index.php',query={tab:'invoice',invoice_view:'customers'},post=null}={}){
-  const output=php(`chdir(${q(sandbox)});$_SERVER['SCRIPT_NAME']=${q('/dokument/'+entry)};$_SERVER['REQUEST_METHOD']=${q(post?'POST':'GET')};session_save_path(${q(sandbox+'/storage/sessions')});session_id(${q(actor)});session_start();http_response_code(200);register_shutdown_function(static function(){echo '\nCUSTOMER_RESPONSE:'.base64_encode(json_encode(['status'=>http_response_code(),'headers'=>headers_list()]));});$_GET=json_decode(base64_decode('${b64(query)}'),true);$_POST=json_decode(base64_decode('${b64(post||{})}'),true);require ${q(entry)};`);
+ let centralCookie=null;
+ function run({actor=admin,entry='index.php',query={tab:'invoice',invoice_view:'customers'},post=null,central=false}={}){
+  const output=php(`chdir(${q(sandbox)});$_SERVER['SCRIPT_NAME']=${q('/dokument/'+entry)};$_SERVER['REQUEST_METHOD']=${q(post?'POST':'GET')};session_save_path(${q(sandbox+'/storage/sessions')});session_id(${q(actor)});session_start();${central?`$_COOKIE=json_decode(base64_decode('${b64(centralCookie)}'),true);`:''}http_response_code(200);register_shutdown_function(static function(){echo '\nCUSTOMER_RESPONSE:'.base64_encode(json_encode(['status'=>http_response_code(),'headers'=>headers_list()]));});$_GET=json_decode(base64_decode('${b64(query)}'),true);$_POST=json_decode(base64_decode('${b64(post||{})}'),true);require ${q(entry)};`);
   const parts=output.split('CUSTOMER_RESPONSE:');assert.equal(parts.length,2);return {body:parts[0],...JSON.parse(Buffer.from(parts[1].trim(),'base64').toString())};
  }
  const page=run();let dom=new JSDOM(page.body);let form=dom.window.document.querySelector('.tc-form');assert(form);assert.equal(form.getAttribute('action'),'?tab=invoice&invoice_view=customers');
@@ -68,6 +69,22 @@ try{
  try{const failed=run({post:{...customer,name:'Lagringsfelkund',phone:'071 111 11 22',email:'failure@example.test'}});assert.equal(failed.status,503);assert.equal(JSON.stringify(records()),guardedBefore);const failureDom=new JSDOM(failed.body);assert.equal(failureDom.window.document.querySelector('#tc-name').value,'Lagringsfelkund');assert(failed.body.includes('Kunden kunde inte sparas'));failureDom.window.close();}finally{fs.unlinkSync(customerFile+'.lock');}
  // Admin deletion still works and persists on reload.
  const deleted=run({post:{action:'delete_customer',csrf_token:token,id}});assert.equal(deleted.status,303);assert(!records().some(row=>row.id===id));
+ // Daily copies and full ZIP: check real controller permissions and response.
+ const today=php(`require ${q(sandbox+'/includes/register_backup.php')};echo (new DateTimeImmutable('now',new DateTimeZone('Europe/Stockholm')))->format('Y-m-d');`).trim();
+ const snapshotFile=path.join(sandbox,'storage/register-backups','registers-'+today+'.json');
+ assert(fs.existsSync(snapshotFile),'Authenticated requests create a daily snapshot');
+ for(const actor of [admin,staff,guest])assert.equal(run({actor,query:{download_register_backup:today}}).status,403,'Invoice login alone cannot download all customer data');
+ centralCookie=JSON.parse(php(`chdir(${q(sandbox)});$_SERVER['SCRIPT_NAME']='/dokument/index.php';session_save_path(${q(sandbox+'/storage/sessions')});session_id(${q(admin)});session_start();require 'functions.php';require 'includes/invoice_auth.php';require 'includes/central_admin_auth.php';$r=portal_central_admin_auth_enroll('123456');if(!($r['ok']??false))throw new RuntimeException('Central setup');$sid=portal_central_admin_auth_with_session(static fn()=>session_id());echo json_encode([portal_central_admin_auth_session_name()=>$sid]);`));
+ const download=run({central:true,query:{download_register_backup:today}});assert.equal(download.status,200);assert.deepEqual(JSON.parse(download.body),JSON.parse(fs.readFileSync(snapshotFile,'utf8')),'Central admin download is the verified snapshot');
+ assert.equal(run({central:true,query:{download_register_backup:'../customers.json'}}).status,404);
+ const deniedPwa=run({central:true,entry:'pwa-underlag.php',query:{download_register_backup:today}});assert(!deniedPwa.body.includes('\"sha256\"') && deniedPwa.body!==download.body,'Scoped PWA strips the download query and cannot download register snapshots');
+ const settings=new JSDOM(run({central:true,query:{tab:'settings'}}).body);assert(settings.window.document.querySelector('#settings-register-backup-status').textContent.includes('verifierad'));assert(settings.window.document.querySelector('#settings-register-backup-list a'));settings.window.close();
+ const registryBefore=fs.readFileSync(customerFile,'utf8');
+ for(const name of ['invoice_articles.json','protocol_articles.json'])fs.writeFileSync(path.join(sandbox,'storage',name),'[{"id":"test","name":"Behåll"}]');
+ const zipCheck=JSON.parse(php(`chdir(${q(sandbox)});require 'functions.php';$p=create_backup();if(!is_string($p))throw new RuntimeException('ZIP backup');$z=new ZipArchive();$z->open($p);$files=[];foreach(['customers.json','invoice_articles.json','protocol_articles.json'] as $n)$files[$n]=$z->getFromName('storage/'.$n);$secret=$z->locateName('storage/central_admin_auth.json');$z->close();echo json_encode(['files'=>$files,'secret'=>$secret]);`));
+ assert.equal(zipCheck.files['customers.json'],registryBefore);for(const name of ['invoice_articles.json','protocol_articles.json'])assert.equal(zipCheck.files[name],fs.readFileSync(path.join(sandbox,'storage',name),'utf8'));assert.equal(zipCheck.secret,false);
+ const originalSnapshot=fs.readFileSync(snapshotFile);fs.writeFileSync(snapshotFile,'invalid archive');
+ const failedBackup=run({central:true,query:{tab:'settings'}});assert(failedBackup.body.includes('Dagens backup av kunder och artiklar misslyckades'));assert.equal(fs.readFileSync(customerFile,'utf8'),registryBefore);fs.writeFileSync(snapshotFile,originalSnapshot);
  dom.window.close();rejectedDom.window.close();staffDom.window.close();pwaDom.window.close();
  console.log('PASS: real customer register create/edit/reload, canonical and legacy routes, CSRF/validation retention, duplicates, staff/admin permissions, invoice PWA persistence, cross-app denial and atomic storage failure.');
 }finally{fs.rmSync(sandbox,{recursive:true,force:true});}

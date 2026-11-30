@@ -115,8 +115,18 @@ try {
     $writeFixture($appRoot, 'index.php', "old-index\n");
     $writeFixture($appRoot, 'includes/nested/release.php', "old-nested\n");
     $writeFixture($appRoot, 'tabs/admin.php', "same-admin\n");
+    $writeFixture($appRoot, 'storage/.htaccess', "Require all denied\n");
     $writeFixture($appRoot, 'storage/keep.json', "private-data\n");
     $writeFixture($appRoot, 'settings.json', "legacy-settings\n");
+
+    $registerBytes = [];
+    foreach (portal_register_backup_sources() as $registerName) {
+        $registerBytes[$registerName] = '[{"id":"retained","name":"Kund eller artikel ÅÄÖ","price":750}]';
+        $writeFixture($appRoot, 'storage/' . $registerName, $registerBytes[$registerName]);
+    }
+    $dailySnapshot = portal_register_backup_daily($appRoot);
+    $dailyPath = portal_register_backup_path($appRoot, $dailySnapshot['date']);
+    $dailyHash = hash_file('sha256', $dailyPath);
 
     $validFiles = [
         'assets/new.svg' => "<svg/>\n",
@@ -135,6 +145,10 @@ try {
     $assert(($comparison['before']['index.php'] ?? '') === hash('sha256', "old-index\n"), 'The plan should bind changed files to their pre-check hashes.');
     $assert(file_get_contents($appRoot . '/index.php') === "old-index\n", 'Comparison must not write application files.');
     $assert(file_get_contents($appRoot . '/storage/keep.json') === "private-data\n", 'Comparison must leave storage/ untouched.');
+    foreach ($registerBytes as $registerName => $originalBytes) {
+        $assert(file_get_contents($appRoot . '/storage/' . $registerName) === $originalBytes, 'Signed update preserves register bytes: ' . $registerName);
+    }
+    $assert(hash_file('sha256', $dailyPath) === $dailyHash, 'Signed update preserves the immutable daily register snapshot.');
     $assert(file_get_contents($appRoot . '/settings.json') === "legacy-settings\n", 'Non-allowlisted legacy data files must remain untouched.');
 
     $wrongVersion = portal_release_install_package($appRoot, $zipPath, $publicKeyPem, 'v1.0.0', '2.0.0', hash('sha256', $manifestJson));

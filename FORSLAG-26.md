@@ -115,6 +115,16 @@ Användaren godkände punkt 2 och beställde dessutom talat Nästa för radbyte 
 2. **Behåll text när rösttjänsten bryts:** visa uppfattad text som ett tydligt ofärdigt utkast för rättning, utan automatisk användning.
 3. **Markera målraden nära Använd förslaget:** visa tydligt exempelvis ”Förslaget gäller rad 3”.
 
+### Batch 7 – Fakturaunderlag och underflikar, förslag redovisade 2026-11-25
+
+Användaren valde genomgång av både utseende och funktioner, med konkret ändringsförslag före bygge. Följande fem punkter inväntar godkännande; inga appändringar ingår i denna genomgång. Fortnox-CSV ligger fortsatt på vänt.
+
+1. **Sektionerad appnavigering:** separera arbetsflödet (Nytt, Under behandling, Historik), register (Kunder, Artiklar) och adminverktyg visuellt. På mobil får sektionerna en samlad väljare där aktiv undersida alltid syns, så användaren inte behöver upptäcka dolda flikar genom sidledsskroll. Behörigheterna ändras inte.
+2. **Visa formulärets verkliga läge:** skilj Nytt underlag, Redigerar underlag med nummer och Kopia av underlag åt i sidrubrik/status; en redigering ska inte se ut som ett nytt tomt underlag.
+3. **Avgränsa arbetskön:** komplettera Under behandling med datumintervall och ett filter för misslyckad intern avisering. Visa hur många underlag den aktuella avgränsningen omfattar. Detta är inte sortering eller automatisk fakturering.
+4. **Skapa registerkund inifrån underlaget:** öppna ett separat litet kundformulär från kundsteget, spara med samma validering/dubblettskydd som Kundregistret och välj den sparade kunden utan att lämna eller tömma påbörjade arbetsrader. Vanlig fritextkund ska fortfarande fungera.
+5. **Kontroll före flytt till fakturerad historik:** visa kund, sparad summa, angivet Fortnox-nummer och fakturadatum för uttrycklig bekräftelse innan adminens Spara & flytta utförs. Ingen Fortnox-faktura skapas och ingen ny integration införs.
+
 ### Redovisade batchar
 
 | Batch | Visad i | Innehåll |
@@ -126,3 +136,4 @@ Användaren godkände punkt 2 och beställde dessutom talat Nästa för radbyte 
 | 5 | 2026-11-25 | Tre röstförbättringar: rätta ett värde, läs just förslaget och ljudsignaler. Alla tre godkända. |
 | 6 | 2026-11-25 | Tre förslag: telefonprov, ofärdigt utkast vid avbrott och tydlig målradsmarkering. Punkt 2 godkänd; Nästa beställdes separat. |
 | 1 | 2026-11-25 | Tio nya förslag enligt rotationsregeln: försäkringssvarstid, kundmallar, QR-ankomst, bokningskarta, reservdelsspårning, verkstadsöverlämning, företagsportal, säsongsstatistik, ångra-fönster och kundfrågor i ärendet. Endast förslag, inte beställda. |
+| 7 | 2026-11-25 | Fem förslag efter begärd genomgång av Fakturaunderlag + underflikar: sektionerad navigering, verkligt formulärläge, arbetsköfilter, skapa registerkund utan att lämna underlaget och kontroll före historikflytt. Väntar på godkännande. |

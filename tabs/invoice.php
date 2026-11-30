@@ -2370,6 +2370,7 @@ $activeDiagnosticErrors = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPr
                     'skade.pdf_generation_failed' => ['meaning' => 'PDF-skapandet misslyckades av en annan eller oväntad orsak.', 'next' => 'Använd felklass, källfil/rad och förfrågnings-ID för att kontrollera FPDF, PHP-stöd och mallar; råa undantagsmeddelanden sparas inte.'],
                     'skade.record_id_failed' => ['meaning' => 'Servern kunde inte skapa ett säkert ID för skadeblankettposten.', 'next' => 'Kontrollera PHP random_bytes och webbhotellets slumptalskälla.'],
                     'skade.record_save_failed' => ['meaning' => 'PDF-filen skapades men skadeblankettposten kunde inte sparas i arkivets JSON-lagring.', 'next' => 'Kontrollera storage-/arkivfilens skrivbehörighet, låsfiler och om lagringen är full eller ogiltig.'],
+                    'register.backup_failed' => ['meaning' => 'Dagens privata säkerhetskopia av kund- och artikelregister misslyckades.', 'next' => 'Kontrollera storage/register-backups, ledigt utrymme, filrättigheter och schemalagt CLI-jobb. Ändra eller nollställ aldrig registren för att lösa backupfelet.'],
                     'skade.unclassified_failure' => ['meaning' => 'Ett oväntat skadeblankettfel saknar en mer specifik klassificering.', 'next' => 'Sök på förfrågnings-ID och granska de sanerade tekniska uppgifterna; lägg sedan till en specifik allowlistad felkod.'],
                 ];
                 ?>

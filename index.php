@@ -274,6 +274,15 @@ if ($centralAdminCanAccess && !$isSkadeCustomerMode
         $portalAdminUpdateTag = $portalAdminAutoStatus['tag'];
     }
 }
+// Daily register backup is shared by the portal and staff PWAs. Cron covers
+// traffic-free days; an authenticated request is the fallback, before updates.
+$portalRegisterBackupResult = null;
+if (!$isSkadeCustomerMode && ($centralAdminCanAccess || is_array(portal_invoice_auth_current_user()) || is_array(portal_protocol_auth_current_user()))) {
+    $portalRegisterBackupResult = portal_register_backup_daily(__DIR__);
+    if (($portalRegisterBackupResult['ok'] ?? false) !== true && ($portalRegisterBackupResult['code'] ?? '') !== 'backup_busy') {
+        TadegaPrivacyLogger::diagnostic('app_error', null, __FILE__, __LINE__, '', 'settings', 0, 'register.backup_failed');
+    }
+}
 // Hard rule: at most once per hour, a full-portal GET re-checks the fixed
 // repository and installs a newer stable release through the same reviewed,
 // transactional path as the manual Adminpanel button. Never during form posts,
@@ -2622,6 +2631,20 @@ if ($portalIsScopedPwa && isset($_GET['download_backup'])) {
     exit;
 }
 
+// Daily register snapshots contain customer data: central admin, full portal only.
+if (isset($_GET['download_register_backup'])) {
+    if ($portalIsScopedPwa || !$centralAdminCanAccess || $centralAdminNeedsPinChange || !is_string($_GET['download_register_backup'])) { http_response_code(403); exit; }
+    $registerBackupPath = portal_register_backup_path(__DIR__, $_GET['download_register_backup']);
+    if ($registerBackupPath === null) { http_response_code(404); exit; }
+    header('Content-Type: application/json; charset=UTF-8');
+    header('X-Content-Type-Options: nosniff');
+    header('Cache-Control: private, no-store, max-age=0');
+    header('Content-Disposition: attachment; filename="' . basename($registerBackupPath) . '"');
+    header('Content-Length: ' . filesize($registerBackupPath));
+    readfile($registerBackupPath);
+    exit;
+}
+
 // Download private application-generated backups through this controller only.
 if (isset($_GET['download_backup']) && is_string($_GET['download_backup'])) {
     $name = $_GET['download_backup'];
@@ -4195,6 +4218,9 @@ $languageLink = static function (string $language): string {
         <?php endif; ?>
         <?php if ($notice !== ''): ?>
             <?= portal_ui_alert($notice, $noticeTone) ?>
+        <?php endif; ?>
+        <?php if (is_array($portalRegisterBackupResult) && !($portalRegisterBackupResult['ok'] ?? false) && ($portalRegisterBackupResult['code'] ?? '') !== 'backup_busy' && ($centralAdminCanAccess || ($invoiceAuthUser['role'] ?? '') === 'admin')): ?>
+            <?= portal_ui_alert($portalLanguage === 'en' ? 'The daily customer/item backup failed. The registers are unchanged. Check storage and the scheduled server job; program updates are blocked until today’s backup is valid.' : 'Dagens backup av kunder och artiklar misslyckades. Registren är oförändrade. Kontrollera lagring och schemalagt serverjobb; programuppdateringar stoppas tills dagens backup är giltig.', 'error', $portalLanguage === 'en' ? 'Register backup needs attention' : 'Registerbackup behöver åtgärdas') ?>
         <?php endif; ?>
         <?php if ($portalPostError !== ''): ?>
             <?= portal_ui_alert($portalPostError, 'error', 'Åtgärden kunde inte genomföras') ?>

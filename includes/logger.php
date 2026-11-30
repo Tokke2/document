@@ -49,7 +49,7 @@ if (!class_exists('TadegaPrivacyLogger', false)) {
             'skade.pdf_output_path_invalid', 'skade.pdf_output_unwritable', 'skade.pdf_library_missing',
             'skade.pdf_signature_temp_unavailable', 'skade.pdf_signature_write_failed', 'skade.pdf_signature_invalid',
             'skade.pdf_output_not_written', 'skade.pdf_generation_failed', 'skade.pdf_text_unfit', 'skade.record_id_failed',
-            'skade.record_save_failed', 'skade.unclassified_failure',
+            'skade.record_save_failed', 'skade.unclassified_failure', 'register.backup_failed',
         ];
 
         private const array ALLOWED_DIAGNOSTIC_FIELD_KEYS = [
@@ -1053,7 +1053,7 @@ if (!class_exists('TadegaPrivacyLogger', false)) {
                     }
                 }
                 $safeApplicationFields = array_values(array_unique($safeApplicationFields));
-                $page = 'skadeblankett';
+                $page = $applicationCode === 'register.backup_failed' ? 'settings' : 'skadeblankett';
             } else {
                 $applicationCode = '';
                 $safeApplicationFields = [];
