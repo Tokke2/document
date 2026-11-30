@@ -4081,8 +4081,26 @@ $languageLink = static function (string $language): string {
             <?php if ($centralAdminCanAccess): ?><a class="btn header-admin-btn<?= $portalAdminUpdateTag !== null ? ' is-update' : '' ?>" href="<?= $portalAdminUpdateTag !== null ? '?tab=admin#central-admin-release-title' : '?tab=admin' ?>"<?= $portalAdminUpdateTag !== null ? ' aria-label="' . h(($portalLanguage ?? 'sv') === 'en' ? 'Update to release ' . $portalAdminUpdateTag : 'Uppdatera till release ' . $portalAdminUpdateTag) . '"' : '' ?>><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3 5 6v5c0 4.6 2.8 7.7 7 10 4.2-2.3 7-5.4 7-10V6z"/><path d="m9.2 12.2 1.8 1.8 3.9-4"/></svg><span><?= $portalAdminUpdateTag !== null ? (($portalLanguage ?? 'sv') === 'en' ? 'Update ' : 'Uppdatera ') . h($portalAdminUpdateTag) : (($portalLanguage ?? 'sv') === 'en' ? 'Admin' : 'Adminpanel') ?></span></a><?php endif; ?>
             <?php if (!$portalIsScopedPwa && (is_array(portal_central_admin_auth_current_user()) || is_array(portal_invoice_auth_current_user()) || is_array(portal_protocol_auth_current_user()))): ?><form method="post" action="?tab=<?= h($activeTab) ?>" class="header-logout-form"><?= csrf_field() ?><input type="hidden" name="action" value="portal_logout_all" /><button class="btn header-logout-btn" type="submit"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Log out' : 'Logga ut' ?></button></form><?php endif; ?>
             <span class="header-language"><a href="<?= h($languageLink('sv')) ?>" onclick="return confirm(<?= h(json_encode($languageChangeWarning, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT)) ?>)" lang="sv" <?= $portalLanguage === 'sv' ? 'aria-current="true"' : '' ?>>Svenska</a> · <a href="<?= h($languageLink('en')) ?>" onclick="return confirm(<?= h(json_encode($languageChangeWarning, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT)) ?>)" lang="en" <?= $portalLanguage === 'en' ? 'aria-current="true"' : '' ?>>English</a></span>
-            <button class="btn pwa-install-btn" id="pwa-install-button" type="button" hidden><?= ($portalLanguage ?? 'sv') === 'en' ? 'Install app' : 'Installera app' ?></button>
+            <!-- App installation picker: only the full portal may link between apps. -->
+            <?php if (!$portalIsScopedPwa): ?>
+            <details class="pwa-app-picker" id="pwa-app-picker">
+                <summary class="btn pwa-install-btn" aria-controls="pwa-app-picker-panel"><?= $portalLanguage === 'en' ? 'Install app' : 'Installera app' ?></summary>
+                <div class="pwa-app-picker-panel" id="pwa-app-picker-panel">
+                    <strong><?= $portalLanguage === 'en' ? 'Which app would you like to install?' : 'Vilken app vill du installera?' ?></strong>
+                    <p><?= $portalLanguage === 'en' ? 'Open the app you want, then install it from that page. Each app has its own home screen icon. Unsaved entries stay on this page when you open an app in a new tab.' : 'Öppna önskad app och installera den från den sidan. Varje app får en egen ikon på hemskärmen. Inmatning som inte sparats ligger kvar här när appen öppnas i en ny flik.' ?></p>
+                    <a href="./pwa-underlag.php" target="_blank" rel="noopener"><?= $portalLanguage === 'en' ? 'Invoice records' : 'Fakturaunderlag' ?> ↗</a>
+                    <a href="./pwa-protokoll.php" target="_blank" rel="noopener"><?= $portalLanguage === 'en' ? 'Service protocols' : 'Serviceprotokoll' ?> ↗</a>
+                    <a href="./pwa-kalender.php" target="_blank" rel="noopener"><?= $portalLanguage === 'en' ? 'Calendar' : 'Kalender' ?> ↗</a>
+                    <a href="./skadeblankett-kund.php" target="_blank" rel="noopener"><?= $portalLanguage === 'en' ? 'Damage form (customer mode)' : 'Skadeblankett (kundläge)' ?> ↗</a>
+                    <p><?= $portalLanguage === 'en' ? 'The links open in a new tab. Or install the entire staff portal here:' : 'Länkarna öppnas i en ny flik. Eller installera hela personalportalen här:' ?></p>
+            <?php endif; ?>
+            <button class="btn pwa-install-btn" id="pwa-install-button" type="button"><?= h(($portalLanguage === 'en' ? 'Install ' : 'Installera ') . $portalPwaName) ?></button>
             <p class="pwa-install-help" id="pwa-install-help" role="status" aria-live="polite" hidden></p>
+            <?php if (!$portalIsScopedPwa): ?>
+                </div>
+            </details>
+            <?php endif; ?>
+            <!-- End app installation picker. -->
             <details class="ui-preferences" id="portal-ui-preferences">
                 <summary class="btn ui-preferences-toggle" aria-label="<?= ($portalLanguage ?? 'sv') === 'en' ? 'Display settings' : 'Visningsinställningar' ?>" aria-controls="portal-ui-preferences-panel">
                     <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1-1.8 3.1-.2-.1a1.7 1.7 0 0 0-1.9.1l-.2.1h-3.6l-.1-.2a1.7 1.7 0 0 0-1.7-1l-.2.1-3.1-1.8.1-.2a1.7 1.7 0 0 0-.1-1.9L7 15v-3.6l.2-.1a1.7 1.7 0 0 0 1-1.7l-.1-.2 1.8-3.1.2.1a1.7 1.7 0 0 0 1.9-.1l.2-.1h3.6l.1.2a1.7 1.7 0 0 0 1.7 1l.2-.1 3.1 1.8-.1.2a1.7 1.7 0 0 0 .1 1.9l.1.2V15z"/></svg>
@@ -4313,32 +4331,44 @@ $languageLink = static function (string $language): string {
             });
     }
 
-    if (!installButton || isStandalone) return;
-    if (isIOS) {
-        installButton.hidden = false;
-        installButton.textContent = 'Lägg till app';
+    var picker = document.getElementById('pwa-app-picker');
+    if (picker) {
+        picker.addEventListener('keydown', function (event) {
+            if (event.key === 'Escape') { picker.open = false; picker.querySelector('summary').focus(); }
+        });
+        document.addEventListener('click', function (event) {
+            if (!picker.contains(event.target)) picker.open = false;
+        });
     }
-
+    if (!installButton) return;
+    if (isStandalone) { installButton.hidden = true; return; }
+    var english = document.documentElement.lang === 'en';
+    function showInstallInstructions() {
+        if (!installHelp) return;
+        installHelp.textContent = isIOS
+            ? (english ? 'In Safari: tap Share, then Add to Home Screen. Install the app named on this page. Forms and saved data still require a network connection.' : 'I Safari: tryck på Dela och välj ”Lägg till på hemskärmen”. Installera appen som visas på den här sidan. Formulär och sparade uppgifter kräver fortfarande nätverksanslutning.')
+            : (english ? 'Open the browser menu and choose Install app or Add to Home Screen if available. Installation requires HTTPS and browser support; otherwise use the app in the browser. Forms and saved data require a network connection.' : 'Öppna webbläsarens meny och välj Installera app eller Lägg till på startskärmen om valet finns. Installation kräver HTTPS och webbläsarstöd; annars kan appen användas i webbläsaren. Formulär och sparade uppgifter kräver nätverksanslutning.');
+        installHelp.hidden = false;
+    }
     window.addEventListener('beforeinstallprompt', function (event) {
         event.preventDefault();
         deferredInstallPrompt = event;
         installButton.hidden = false;
-        installButton.textContent = 'Installera app';
     });
 
     installButton.addEventListener('click', function () {
-        if (deferredInstallPrompt) {
-            deferredInstallPrompt.prompt();
-            deferredInstallPrompt.userChoice.finally(function () {
-                deferredInstallPrompt = null;
-                installButton.hidden = true;
-            });
-            return;
-        }
-        if (isIOS && installHelp) {
-            installHelp.textContent = 'I Safari: tryck på Dela och välj ”Lägg till på hemskärmen”. Appens formulär och sparade uppgifter kräver fortfarande nätverksanslutning.';
-            installHelp.hidden = false;
-        }
+        if (!deferredInstallPrompt) { showInstallInstructions(); return; }
+        var prompt = deferredInstallPrompt;
+        deferredInstallPrompt = null;
+        installButton.disabled = true;
+        try {
+            Promise.resolve(prompt.prompt()).then(function () { return prompt.userChoice; }).then(function (choice) {
+                if (choice && choice.outcome === 'accepted') {
+                    installButton.hidden = true;
+                    if (installHelp) installHelp.hidden = true;
+                } else showInstallInstructions();
+            }).catch(showInstallInstructions).finally(function () { installButton.disabled = false; });
+        } catch (error) { installButton.disabled = false; showInstallInstructions(); }
     });
 
     window.addEventListener('appinstalled', function () {

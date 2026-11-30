@@ -882,3 +882,14 @@ html { -webkit-text-size-adjust:100%; text-size-adjust:100%; }
     .portal-list-basic,.portal-list-advanced-fields { grid-template-columns:1fr; }
     .portal-list-controls select { font-size:1rem; }
 }
+
+/* Installation choices belong only to the full portal, not the scoped apps. */
+.pwa-app-picker { position:relative; }
+.pwa-app-picker > summary { cursor:pointer; list-style:none; white-space:nowrap; }
+.pwa-app-picker > summary::-webkit-details-marker { display:none; }
+.pwa-app-picker-panel { position:absolute; top:calc(100% + 9px); right:0; z-index:40; width:min(340px,calc(100vw - 32px)); max-height:70vh; overflow-y:auto; padding:16px; border:1px solid #cbd9df; border-radius:12px; background:#fff; color:#14343b; box-shadow:0 8px 24px #10283a30; font-size:.85rem; }
+.pwa-app-picker-panel p { margin:8px 0; }
+.pwa-app-picker-panel > a { display:flex; align-items:center; min-height:48px; padding:10px; border-bottom:1px solid #dce8eb; color:#14343b; font-weight:700; text-decoration:underline; }
+.pwa-app-picker-panel > a:hover, .pwa-app-picker-panel > a:focus-visible { background:#eaf7f9; }
+.pwa-app-picker-panel .pwa-install-help { position:static; width:auto; box-shadow:none; margin-bottom:0; color:#14343b; }
+@media print { .pwa-app-picker { display:none!important; } }
