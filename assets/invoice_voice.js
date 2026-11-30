@@ -103,10 +103,55 @@
         if (!/\b(?:total|totalt|totalpris|summa)\b/i.test(rest) && (!tail || (suffixUnit && units[suffixUnit] === result.unit))) result.price = String(price.value);
         return result;
     }
+    // Explicit labels delimit fields; never let customer metadata become an item name.
+    function parseDictation(text) {
+        var raw = String(text || '').trim();
+        var party = { customer: '', reference: '', hasCustomer: false, hasReference: false, rowText: raw };
+        var customerStart = raw.match(/^kund(?:en)?\s*:?\s+/i);
+        var article = /(?:^|[\s,;])(?:artikel|beskrivning)\s*:?\s+/i.exec(raw);
+        if (customerStart && article && article.index >= customerStart[0].length) {
+            var header = raw.slice(customerStart[0].length, article.index).trim();
+            // Mobile recognition sometimes joins the label to the school name.
+            var reference = /(?:^|[\s,;])referens(?:nummer)?\s*:?\s*/i.exec(header);
+            party.hasCustomer = true;
+            party.customer = (reference ? header.slice(0, reference.index) : header).replace(/[\s,;:.]+$/, '').trim();
+            if (reference) {
+                party.hasReference = true;
+                party.reference = header.slice(reference.index + reference[0].length).replace(/[\s,;:.]+$/, '').trim();
+            }
+            party.rowText = raw.slice(article.index + article[0].length);
+        } else if (article && article.index === 0) party.rowText = raw.slice(article[0].length);
+        return party;
+    }
+    function parseLabeledRow(raw) {
+        var quantityLabel = /[\s,;]+antal(?:et)?\s*:?\s+/i.exec(raw);
+        if (!quantityLabel) return null;
+        var rest = raw.slice(quantityLabel.index + quantityLabel[0].length);
+        var priceLabel = /[\s,;]+(kostnad|pris(?:et)?(?:\s+per\s+enhet)?|styckpris)\s*:?\s+/i.exec(rest);
+        var quantityText = (priceLabel ? rest.slice(0, priceLabel.index) : rest).replace(/[\s,;:.]+$/, '').trim();
+        var quantity = quantityText.match(/^(.+?)\s*(timmar|timme|tim|stycken|styck|st|kilometer|km|dagar|dag|meter|m|kilogram|kilo|kg)$/i);
+        var result = { name: raw.slice(0, quantityLabel.index).replace(/[\s,;:.]+$/, '').trim(), qty: '', unit: '', price: '' };
+        if (quantity) {
+            var n = number(quantity[1]);
+            result.unit = units[quantity[2].toLocaleLowerCase('sv-SE')];
+            if (n !== null) result.qty = String(n);
+        }
+        if (!priceLabel) return result;
+        var priceText = rest.slice(priceLabel.index + priceLabel[0].length).trim();
+        var amount = priceText.match(/^(.+?)\s+(?:kronor|krona|kr)(?:\s*(?:(?:per|i)\s+|\/\s*)?(timme|timmen|tim|styck|stycken|st|kilometer|km|dag|meter|kg|kilo))?$/i);
+        if (amount && !/\b(?:total|totalt|totalpris|summa)\b/i.test(raw)) {
+            var p = number(amount[1]);
+            var suffix = amount[2] ? units[amount[2].toLocaleLowerCase('sv-SE').replace(/^timmen$/, 'timme')] : '';
+            if (p !== null && (!amount[2] || suffix === result.unit) && (priceLabel[1].toLocaleLowerCase('sv-SE') !== 'kostnad' || suffix)) result.price = String(p);
+        }
+        return result;
+    }
     function parseRow(text) {
         var result = { name: '', qty: '', unit: '', price: '' };
-        var raw = String(text || '').trim().replace(/[.!?]+\s*$/, '');
+        var raw = parseDictation(text).rowText.trim().replace(/[.!?]+\s*$/, '');
         if (!raw) return result;
+        var labeled = parseLabeledRow(raw);
+        if (labeled) return labeled;
         var quantityFirst = parseQuantityFirst(raw);
         if (quantityFirst) return quantityFirst;
         // Protect decimal commas, but keep separators between dictated fields.
@@ -116,7 +161,7 @@
         var matches = [], match;
         while ((match = unitPattern.exec(normalized))) matches.push({ index: match.index + (match[0].length - match[1].length), end: unitPattern.lastIndex, word: match[1].toLocaleLowerCase('sv-SE') });
         // Do not count the unit in a price suffix, such as "per timme".
-        matches = matches.filter(function (entry) { return !/(?:\bper|\bi)\s*$/i.test(normalized.slice(0, entry.index)); });
+        matches = matches.filter(function (entry) { return !/(?:\bper|\bi|\bkronor|\bkrona|\bkr|\/)\s*$/i.test(normalized.slice(0, entry.index)); });
         var moneyPattern = /(?:^|[\s,;])(kronor|krona|kr)(?=[\s,;]|$)/gi, money = [];
         while ((match = moneyPattern.exec(normalized))) money.push({ index: match.index + (match[0].length - match[1].length), end: moneyPattern.lastIndex });
         var quantity = matches.length === 1 ? matches[0] : null;
@@ -134,16 +179,18 @@
         // A total amount is not a unit price. Do not convert or guess it.
         if (amount && !/\b(?:total|totalt|totalpris|summa)\b/i.test(normalized)) {
             var priceStart = quantity ? quantity.end : 0;
-            var pricePrefix = normalized.slice(priceStart, amount.index).replace(/^[\s,;]+/, '').replace(/^(?:à|á|a|pris(?:et)?|styckpris|per\s+enhet)\s+/i, '');
+            var pricePrefix = normalized.slice(priceStart, amount.index).replace(/^[\s,;]+/, '').replace(/^(?:à|á|a|kostnad|pris(?:et)?|styckpris|per\s+enhet)\s+/i, '');
             var p = number(pricePrefix.trim());
             var tail = normalized.slice(amount.end).trim();
-            var perUnit = tail.match(/^(?:per|i)\s+(timme|tim|styck|st|kilometer|km|dag|meter|kg|kilo)(?:n)?$/i);
-            if (p !== null && (!tail || (perUnit && result.unit === units[perUnit[1].toLocaleLowerCase('sv-SE')]))) result.price = String(p);
+            var perUnit = tail.match(/^(?:(?:per|i)\s+|\/\s*)?(timme|tim|styck|stycken|st|kilometer|km|dag|meter|kg|kilo)(?:n)?$/i);
+            if (p !== null && (!tail || (perUnit && result.unit === units[perUnit[1].toLocaleLowerCase('sv-SE')]))) {
+                if (!/\bkostnad\b/i.test(normalized) || perUnit) result.price = String(p);
+            }
         }
         if (!result.name && !quantityParsed) result.name = raw.slice(0, (pieces[0] || '').length).trim();
         return result;
     }
-    var api = { parseRow: parseRow, number: number };
+    var api = { parseRow: parseRow, parseDictation: parseDictation, number: number };
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
     if (root) root.InvoiceVoice = api;
 })(typeof window !== 'undefined' ? window : null);

@@ -396,6 +396,10 @@ $activeDiagnosticErrors = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPr
         stroke-linejoin: round;
     }
     .invoice-voice [hidden] { display:none !important; }
+    .invoice-voice label { display:block; }
+    .invoice-voice textarea, .invoice-voice input, .invoice-voice select { display:block; width:100%; min-width:0; }
+    .invoice-voice textarea { min-height:120px; }
+    .invoice-voice-party { margin:12px 0; padding:12px; border:1px solid var(--inv-line); border-radius:10px; }
     .invoice-voice-recovery { margin:12px 0; padding:12px; border:1px solid #b98c30; border-radius:10px; }
     .invoice-mobile-voice-shortcut { display:inline-flex; min-height:48px; margin:8px 0; }
     @media (max-width: 720px) { .invoice-mobile-voice-shortcut { display:inline-flex; min-height:48px; width:100%; justify-content:center; margin:8px 0; } .invoice-voice button { min-height:44px; } }
@@ -1491,6 +1495,18 @@ $activeDiagnosticErrors = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPr
                             <button type="button" class="btn btn-outline" id="voice-recovery-use"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Move to voice text' : 'Flytta till rösttext' ?></button>
                             <button type="button" class="btn btn-outline" id="voice-recovery-discard"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Discard draft' : 'Kasta utkast' ?></button>
                         </section>
+                        <section id="voice-party-preview" class="invoice-voice-party" aria-labelledby="voice-party-title" hidden>
+                            <strong id="voice-party-title"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Customer and reference proposal – not applied' : 'Kund- och referensförslag – inte infört' ?></strong>
+                            <p class="invoice-help"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Apply suggestion will use these fields together with the line below. Correct the customer or choose a registered name. Unknown customers are allowed as free text. Reference matching only uses this customer’s saved references; numbers are never invented.' : 'Använd förslaget inför dessa fält tillsammans med raden nedan. Rätta kunden eller välj ett registrerat namn. Nya kunder kan anges som fritext. Referenser matchas bara mot den valda kundens sparade referenser; nummer hittas aldrig på.' ?></p>
+                            <label for="voice-party-customer"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Customer proposal' : 'Kundförslag' ?></label>
+                            <input id="voice-party-customer" maxlength="180" list="invoice-customer-options" autocomplete="off">
+                            <label for="voice-party-customer-choice"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Or select the correct registered customer' : 'Eller välj rätt kund från registret' ?></label>
+                            <select id="voice-party-customer-choice"><option value=""><?= ($portalLanguage ?? 'sv') === 'en' ? 'Use the name above (free text allowed)' : 'Använd namnet ovan (fritext tillåten)' ?></option></select>
+                            <label for="voice-party-reference"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Reference proposal (optional)' : 'Referensförslag (valfritt)' ?></label>
+                            <input id="voice-party-reference" maxlength="160" list="voice-party-references" autocomplete="off">
+                            <datalist id="voice-party-references"></datalist>
+                            <p id="voice-party-match" class="invoice-help" role="status" aria-live="polite"></p>
+                        </section>
                         <div class="invoice-form-grid" id="voice-row-preview">
                             <label><?= ($portalLanguage ?? 'sv') === 'en' ? 'Description' : 'Beskrivning' ?> <input id="voice-name" maxlength="200" aria-describedby="voice-uncertainty"></label>
                             <label><?= ($portalLanguage ?? 'sv') === 'en' ? 'Quantity' : 'Antal' ?> <input id="voice-qty" aria-describedby="voice-uncertainty" type="text" inputmode="decimal"></label>
@@ -1511,6 +1527,7 @@ $activeDiagnosticErrors = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPr
                         </div>
                         <p class="invoice-help"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Speak in Swedish, for example: windscreen replacement, one and a half hours, 850 kronor per hour. The price must be per unit, not a total. Review and complete every field before applying. Dictation and commands are in Swedish.' : 'Säg till exempel: byte av vindruta, en och en halv timme, 850 kronor per timme. Ange pris per enhet, inte totalsumma. Granska och komplettera alla fält innan du använder förslaget.' ?></p>
                         <details><summary><?= ($portalLanguage ?? 'sv') === 'en' ? 'Swedish voice commands' : 'Svenska röstkommandon' ?></summary><p class="invoice-help"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Say “nästa”, “punkt” or “nästa rad” to move to the next row. Apply or clear the current proposal first. Ending a dictated row with “punkt” moves to the next row after you approve the proposal. Say “till kund”, “till referens”, “till beskrivning”, “till antal”, “till enhet”, “till pris” or “rad 2” to navigate. Say “ny rad”, “läs upp underlaget”, “rensa” or “avbryt” to empty the current proposal. Commands never save or send the record. Say “ersätt med …” or “lägg till …” to edit the dictated proposal. “Ångra senaste” immediately undoes the last applied suggestion when it has not been edited since.' : 'Säg ”nästa”, ”punkt” eller ”nästa rad” för att gå till nästa rad. Använd eller rensa först det aktuella förslaget. Om du avslutar en dikterad rad med ordet ”punkt” går appen vidare när du har godkänt förslaget. Säg ”till kund”, ”till referens”, ”till beskrivning”, ”till antal”, ”till enhet”, ”till pris” eller ”rad 2” för att navigera. Säg ”ny rad”, ”läs upp underlaget”, ”rensa” eller ”avbryt” för att tömma det aktuella förslaget. Kommandon sparar eller skickar aldrig underlaget. Säg ”ersätt med …” eller ”lägg till …” för att ändra den dikterade texten. ”Ångra senaste” ångrar direkt senast använda förslaget om det inte har ändrats efteråt.' ?></p></details>
+                        <p id="voice-labeled-help" class="invoice-help"><?= ($portalLanguage ?? 'sv') === 'en' ? 'You can dictate several fields in Swedish: “Kund Laxå kommun, referens Centralskolan, artikel glasreparation, antal två stycken, kostnad 750 kr styck”. Customer and reference stay separate from the description and require review. Correct misheard names; the app cannot recover names the speech service misheard.' : 'Du kan säga flera fält: ”Kund Laxå kommun, referens Centralskolan, artikel glasreparation, antal två stycken, kostnad 750 kr styck”. Kund och referens hålls skilda från beskrivningen och ska granskas. Rätta felhörda namn; appen kan inte återskapa namn som rösttjänsten hört fel.' ?></p>
                         <button type="button" class="btn btn-outline" id="voice-parse"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Interpret text' : 'Tolka text' ?></button>
                         <button type="button" class="btn btn-main" id="voice-apply"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Apply suggestion' : 'Använd förslaget' ?></button>
                         <button type="button" class="btn btn-outline" id="voice-clear"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Clear proposal' : 'Rensa förslag' ?></button>
@@ -3200,6 +3217,67 @@ $activeDiagnosticErrors = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPr
         var qty = document.getElementById('voice-qty');
         var unit = document.getElementById('voice-unit');
         var price = document.getElementById('voice-price');
+        var partyPanel = document.getElementById('voice-party-preview');
+        var partyCustomer = document.getElementById('voice-party-customer');
+        var partyReference = document.getElementById('voice-party-reference');
+        var partyCustomerChoice = document.getElementById('voice-party-customer-choice');
+        var partyRegisterSource = document.getElementById('invoice-customer-select');
+        if (partyRegisterSource) Array.prototype.forEach.call(partyRegisterSource.options, function (item) {
+            if (!item.value) return;
+            var option = document.createElement('option'); option.value = item.value; option.textContent = item.getAttribute('data-name') || item.textContent; partyCustomerChoice.appendChild(option);
+        });
+        var partyMatch = document.getElementById('voice-party-match');
+        function clearParty() { partyPanel.hidden = true; partyCustomer.value = ''; partyCustomerChoice.value = ''; partyReference.value = ''; partyMatch.textContent = ''; document.getElementById('voice-party-references').textContent = ''; }
+        function partySignature() { return JSON.stringify([partyPanel.hidden, partyCustomer.value, partyCustomerChoice.value, partyReference.value]); }
+        function partyKey(value) { return String(value || '').normalize('NFC').toLocaleLowerCase('sv-SE').replace(/[.,;:!?]+$/g, '').trim().replace(/\s+/g, ' '); }
+        function resolveParty(customer, reference) {
+            var register = document.getElementById('invoice-customer-select');
+            var matches = register ? Array.prototype.filter.call(register.options, function (option) { return option.value && (!partyCustomerChoice.value || option.value === partyCustomerChoice.value) && partyKey(option.getAttribute('data-name')) === partyKey(customer); }) : [];
+            var option = matches.length === 1 ? matches[0] : null, refs = [];
+            if (option) { try { refs = JSON.parse(option.getAttribute('data-references') || '[]'); } catch (ignored) {} }
+            if (!Array.isArray(refs)) refs = [];
+            refs = refs.filter(function (ref) { return typeof ref === 'string'; });
+            var key = partyKey(reference);
+            var exact = key ? refs.filter(function (ref) { return partyKey(ref) === key; }) : [];
+            var similar = exact.length ? exact : (key ? refs.filter(function (ref) { return (' ' + partyKey(ref).replace(/[^a-zåäö0-9]+/g, ' ') + ' ').indexOf(' ' + key.replace(/[^a-zåäö0-9]+/g, ' ') + ' ') !== -1; }) : []);
+            return { customer: option ? option.getAttribute('data-name') : customer, id: option ? option.value : '', reference: similar.length === 1 ? similar[0] : reference, references: refs, ambiguous: matches.length > 1 || similar.length > 1 };
+        }
+        function refreshPartyMatch() {
+            var resolved = resolveParty(partyCustomer.value.trim(), partyReference.value.trim());
+            var options = document.getElementById('voice-party-references'); options.textContent = '';
+            resolved.references.forEach(function (reference) { var option = document.createElement('option'); option.value = reference; options.appendChild(option); });
+            partyMatch.textContent = resolved.ambiguous
+                ? voiceMessage('Flera träffar. Välj eller skriv exakt kund och referens innan förslaget används.', 'Multiple matches. Choose or enter an exact customer and reference before applying.')
+                : (resolved.id ? voiceMessage('Kundregister: ', 'Customer register: ') + resolved.customer : voiceMessage('Ingen exakt kundträff. Rätta namnet eller behåll som ny kund i fritext.', 'No exact customer match. Correct the name or keep it as a new free-text customer.'));
+            if (resolved.reference !== partyReference.value.trim()) partyMatch.textContent += voiceMessage(' Referens som kommer att användas: ', ' Reference to apply: ') + resolved.reference;
+        }
+        [partyCustomer,partyReference].forEach(function (field) { field.addEventListener('input', function () { if (field === partyCustomer) partyCustomerChoice.value = ''; voiceSessionGeneration++; voiceObservation = null; stopReading(false); refreshPartyMatch(); }); });
+        partyCustomerChoice.addEventListener('change', function () {
+            if (partyRegisterSource && partyCustomerChoice.value) {
+                var selected = Array.prototype.find.call(partyRegisterSource.options, function (option) { return option.value === partyCustomerChoice.value; });
+                if (selected) partyCustomer.value = selected.getAttribute('data-name') || selected.textContent;
+            }
+            voiceSessionGeneration++; voiceObservation = null; stopReading(false); refreshPartyMatch();
+        });
+        function prepareParty(text) {
+            clearParty();
+            var parsed = window.InvoiceVoice.parseDictation(text);
+            if (!parsed.hasCustomer) return;
+            partyPanel.hidden = false; partyCustomer.value = parsed.customer; partyReference.value = parsed.reference;
+            refreshPartyMatch();
+        }
+        function writeParty(values) {
+            var register = document.getElementById('invoice-customer-select');
+            var refSelect = document.getElementById('invoice-customer-reference-select');
+            if (register) { register.value = values.id; register.dispatchEvent(new Event('change', {bubbles:true})); }
+            document.getElementById('invoice-customer').value = values.customer;
+            document.getElementById('invoice-reference').value = values.reference;
+            if (refSelect) refSelect.value = values.reference;
+            document.getElementById('invoice-customer').dispatchEvent(new Event('input', {bubbles:true}));
+            document.getElementById('invoice-reference').dispatchEvent(new Event('input', {bubbles:true}));
+            customerSnapshot = customerContext();
+        }
+
         if (!transcript || !target || !status || !start || !window.InvoiceVoice) return;
         var voiceProfile = null;
         var voiceObservation = null;
@@ -3705,6 +3783,7 @@ $activeDiagnosticErrors = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPr
             recoveryAwaitingReview = false;
             customerContextChanged = false; // Explicit interpretation or a fresh completed dictation.
             if (target.value !== 'row') return;
+            prepareParty(transcript.value);
             var row = window.InvoiceVoice.parseRow(transcript.value);
             closeArticleChoices();
             var exact = fixedNameMatches(row.name);
@@ -3824,6 +3903,7 @@ $activeDiagnosticErrors = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPr
             return 'dictated';
         }
         target.addEventListener('change', function () {
+            clearParty();
             clearRecovery();
             stopReading(false);
             voiceObservation = null;
@@ -3867,6 +3947,7 @@ $activeDiagnosticErrors = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPr
             if (recognition) { status.textContent = voiceMessage(invMsg('Avsluta eller avbryt inspelningen först.', 'Finish or cancel the recording first.'), 'Stop or cancel recording first.'); return; }
             stopReading(false);
             recoveryAwaitingReview = false;
+            clearParty();
             transcript.value = ''; name.value = ''; qty.value = ''; unit.value = ''; price.value = ''; voiceObservation = null;
             if (numericSuggestions) numericSuggestions.hidden = true;
             closeArticleChoices();
@@ -3904,12 +3985,12 @@ $activeDiagnosticErrors = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPr
                 }
                 recognition = engine;
                 var initialText = transcript.value, initialTarget = target.value;
-                var initialContext = customerContext();
-                var initialSuggestion = JSON.stringify([name.value, qty.value, unit.value, price.value]);
+                var initialContext = customerContext(), initialReference = document.getElementById('invoice-reference').value;
+                var initialSuggestion = JSON.stringify([name.value, qty.value, unit.value, price.value, partySignature()]);
                 var initialDestination = destinationRow, initialActiveRow = activeVoiceRow;
                 var fragments = [], cancelled = false, failed = false, voiceFinished = false, finishedText = '', lastHeard = '';
                 function sessionUnchanged() {
-                    return customerContext() === initialContext && transcript.value === initialText && target.value === initialTarget && initialSuggestion === JSON.stringify([name.value, qty.value, unit.value, price.value]) && initialDestination === destinationRow && initialActiveRow === activeVoiceRow;
+                    return customerContext() === initialContext && document.getElementById('invoice-reference').value === initialReference && transcript.value === initialText && target.value === initialTarget && initialSuggestion === JSON.stringify([name.value, qty.value, unit.value, price.value, partySignature()]) && initialDestination === destinationRow && initialActiveRow === activeVoiceRow;
                 }
                 function recoverDraft() {
                     var text = lastHeard || collectedSpeech();
@@ -4009,7 +4090,7 @@ $activeDiagnosticErrors = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPr
                                 if (showNumericSuggestions(original).length) { refreshUncertainty(); status.textContent = voiceMessage(invMsg('En tidigare rättning av antal eller pris finns. Granska förslaget manuellt.', 'A previous correction of quantity or price exists. Review the suggestion manually.'), 'A previous quantity or price correction exists. Review the proposal manually.'); }
                             }).catch(function () { voiceProfile = null; showLearningState(); status.textContent = voiceMessage(invMsg('Personliga rättningar kunde inte hämtas. Granska förslaget manuellt.', 'Personal corrections could not be fetched. Review the suggestion manually.'), 'Personal corrections could not be loaded. Review the proposal manually.'); });
                         }
-                        if (outcome === 'dictated' && !matchingNumeric.length && !articleUncertain && !articleNeedsReview && voiceObservation && voiceProfile && voiceProfile.learning && voiceProfile.auto && voiceProfile.reviewed >= 50 && original.name && original.qty && original.unit && price.value) {
+                        if (outcome === 'dictated' && partyPanel.hidden && !matchingNumeric.length && !articleUncertain && !articleNeedsReview && voiceObservation && voiceProfile && voiceProfile.learning && voiceProfile.auto && voiceProfile.reviewed >= 50 && original.name && original.qty && original.unit && price.value) {
                             var observation = voiceObservation;
                             var automaticGeneration = voiceSessionGeneration;
                             var selectedDestination = destinationRow;
@@ -4061,6 +4142,8 @@ $activeDiagnosticErrors = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPr
             if (customerContextChanged) { status.textContent = voiceMessage('Kunden eller röstsessionen ändrades. Granska texten och välj Tolka text igen innan förslaget används.', 'The customer or voice session changed. Review the text and choose Interpret text again before applying it.'); return; }
             if (recognition) { status.textContent = voiceMessage(invMsg('Avsluta eller avbryt inspelningen först.', 'Finish or cancel the recording first.'), 'Stop or cancel recording first.'); return; }
             if (target.value === 'row') {
+                var party = partyPanel.hidden ? null : resolveParty(partyCustomer.value.trim(), partyReference.value.trim());
+                if (party && (isAuto || party.ambiguous || !party.customer || /[\x00-\x1f\x7f]/.test(party.customer + party.reference) || Array.from(party.customer).length > 180 || Array.from(party.reference).length > 160)) { status.textContent = voiceMessage('Kontrollera kund- och referensförslaget. Vid flera träffar krävs exakt val. Inget har använts.', 'Review the customer and reference proposal. Multiple matches require an exact choice. Nothing was applied.'); return; }
                 if (articleUncertain) { status.textContent = voiceMessage(invMsg('Välj artikel eller bekräfta fritext innan förslaget används.', 'Choose an item or confirm free text before the suggestion is used.'), 'Select an item or confirm free text before applying the proposal.'); return; }
                 if (transcriptNeedsParsing) { status.textContent = voiceMessage(invMsg('Texten har ändrats. Välj Tolka text först.', 'The text has changed. Choose Interpret text first.'), 'The text has changed. Select Interpret text first.'); return; }
                 if (!name.value.trim() || !unit.value || !Object.prototype.hasOwnProperty.call(invoiceUnitOptions || {}, unit.value) || !/^\d+(?:[.,]\d{1,2})?$/.test(qty.value.trim()) || !/^\d+(?:[.,]\d{1,2})?$/.test(price.value.trim()) || Number(qty.value.replace(',', '.')) > 100000 || Number(price.value.replace(',', '.')) > 10000000) {
@@ -4087,6 +4170,8 @@ $activeDiagnosticErrors = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPr
                 if (row && (row.querySelector('.invoice-item-name').value || row.querySelector('.invoice-item-qty').value || row.querySelector('.invoice-item-price').value)) {
                     if (isAuto || !window.confirm(voiceMessage('Den valda raden innehåller uppgifter. Vill du ersätta dem med det granskade förslaget?', 'The selected row contains data. Replace it with the reviewed proposal?'))) { if (isAuto) status.textContent = voiceMessage(invMsg('Vald rad innehåller uppgifter. Granska förslaget manuellt.', 'The selected row contains entries. Review the suggestion manually.'), 'The selected row contains data. Review the proposal manually.'); return; }
                 }
+                var previousParty = party ? { customer: customerInput.value, reference: document.getElementById('invoice-reference').value, id: customerRegister ? customerRegister.value : '' } : null;
+                if (party && ((previousParty.customer && previousParty.customer !== party.customer) || (previousParty.reference && previousParty.reference !== party.reference)) && !window.confirm(voiceMessage('Förslaget ändrar kund eller referens för hela underlaget. Vill du använda de granskade uppgifterna?', 'The proposal changes the customer or reference for the entire record. Apply the reviewed entries?'))) return;
                 if (!row) { row = addRow('', '', '', unit.value); created = true; }
                 if (!row) { status.textContent = 'Maximalt antal rader har nåtts.'; return; }
                 var controls = ['.invoice-item-name', '.invoice-item-qty', '.invoice-item-unit', '.invoice-item-price'].map(function (selector) { return row.querySelector(selector); });
@@ -4112,8 +4197,11 @@ $activeDiagnosticErrors = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPr
                         if (row.isConnected && autoRowObservations.get(row) === usedObservation && descriptionField.value.trim()) recordLearning('correction', usedObservation, descriptionField.value.trim());
                     });
                 }
+                if (party) { writeParty(party); customerContextChanged = false; transcriptNeedsParsing = false; }
                 lastApplied = { undo: function () {
                     if (!row.isConnected || controls.some(function (field, index) { return field.value !== after[index]; })) return false;
+                    if (party && (customerInput.value !== party.customer || document.getElementById('invoice-reference').value !== party.reference || (customerRegister && customerRegister.value !== party.id))) return false;
+                    if (party) writeParty(previousParty);
                     if (autoRowObservations.get(row) === usedObservation) autoRowObservations.delete(row);
                     if (!created) { controls.forEach(function (field, index) { field.value = before[index]; }); rowTokenField.value = previousToken; }
                     else row.remove();
@@ -4121,6 +4209,7 @@ $activeDiagnosticErrors = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPr
                     updateRowControls(); recalculate(); refreshPriceHistory(); form.dispatchEvent(new Event('input', { bubbles: true })); return true;
                 } };
                 row.querySelector('.invoice-item-name').dispatchEvent(new Event('input', { bubbles: true }));
+                if (party) clearParty();
                 recalculate(); activeVoiceRow = row; destinationRow = null; refreshVoiceDestination(); previewPending = false; lastRowFingerprint = fingerprint; status.textContent = <?= json_encode(($portalLanguage ?? 'sv') === 'en' ? "The line was added. Review it before saving." : "Raden är tillagd. Granska den innan du sparar.", JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
                 if (isAuto) status.textContent = voiceMessage(invMsg('Raden lades till automatiskt. Kontrollera antal, enhet och pris före sparning.', 'The row was added automatically. Check quantity, unit and price before saving.'), 'The row was added automatically. Check quantity, unit and price before saving.');
                 if (advanceAfterApproval) { advanceAfterApproval = false; nextVoiceRow(); status.textContent = voiceMessage(invMsg('Raden är tillagd. ', 'The row was added. '), 'The row was added. ') + status.textContent; }
