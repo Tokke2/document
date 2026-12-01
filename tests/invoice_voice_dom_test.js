@@ -175,3 +175,11 @@ function final(text) { const result = [{ transcript: text }]; result.isFinal = t
     c.dom.window.close();
 }
 console.log('PASS: invoice voice simulated DOM checks.');
+{
+    const c = setup(); c.get('#voice-start').click(); const engine = c.engine();
+    c.win.dispatchEvent(new c.win.Event('pagehide'));
+    engine.onresult({ resultIndex: 0, results: [final('Vindruta två stycken 500 kronor')] });
+    if (engine.onend) engine.onend();
+    assert.equal(c.get('#voice-transcript').value, '', 'A recording abandoned when leaving cannot apply late results');
+    c.dom.window.close();
+}

@@ -2561,13 +2561,14 @@ $portalSkadeTextFitConfirmationRequired = false;
 $portalSkadeTextFitMessage = '';
 $portalCsrfFailed = false;
 $portalReleaseResult = null;
+$invoiceCustomerSaveAllowed = false;
 if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
     $action = isset($_POST['action']) && is_string($_POST['action']) ? $_POST['action'] : '';
     $pwaAllowedActions = match ($portalPwaApp) {
         'protocol' => ['client_diagnostic', 'autosave_draft', 'delete_autosaved_draft', 'protocol_pin_login', 'protocol_pin_logout', 'save_protocol', 'protocol_catalog_quick_save'],
         'invoice' => [
             'client_diagnostic', 'autosave_draft', 'voice_learning', 'delete_autosaved_draft', 'invoice_first_admin_setup',
-            'invoice_pin_login', 'invoice_pin_logout', 'save_invoice', 'invoice_catalog_save_article',
+            'invoice_pin_login', 'invoice_pin_logout', 'save_invoice', 'save_customer', 'invoice_catalog_save_article',
             'invoice_catalog_delete_article', 'invoice_catalog_quick_save', 'invoice_shared_approve', 'retry_invoice_email',
             'invoice_admin_set_fortnox_number', 'invoice_admin_save_email_transport',
             'invoice_admin_lock_email_transport', 'invoice_admin_unlock_email_transport',
@@ -3274,6 +3275,13 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
                 }
                 header('Location: ?tab=files&sub=' . rawurlencode($archiveSub) . '&msg=' . ($deleted ? 'delete_ok' : 'delete_error'), true, 303);
                 exit;
+            }
+        } elseif ($action === 'save_customer' && $activeTab === 'invoice') {
+            if (($_GET['invoice_view'] ?? '') !== 'customers' || !is_array($invoiceAuthUser) || ($_POST['id'] ?? '') !== '') {
+                http_response_code(403);
+                $portalPostError = 'Åtkomst nekad. Kunden har inte sparats.';
+            } else {
+                $invoiceCustomerSaveAllowed = true;
             }
         } elseif (isset($localActions[$action])) {
             if ($activeTab !== $localActions[$action]) {

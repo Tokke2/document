@@ -793,3 +793,12 @@ html[data-theme="dark"] .skip-link { background:#182729; color:#e6efed; }
         body :is(a,button,input,select,textarea,summary,[tabindex]):focus-visible { outline:2px solid Highlight; outline-offset:2px; }
     }
 }
+
+.form-dictation { margin: 1rem 0; padding: 1rem; border: 1px solid #a6b9c9; border-radius: .75rem; background: #f4f8fb; color: #152d40; }
+.form-dictation summary { cursor: pointer; font-weight: 700; }
+.form-dictation p { margin: .55rem 0; line-height: 1.5; }
+.form-dictation label { display: block; font-weight: 700; margin: .6rem 0 .25rem; }
+.form-dictation select, .form-dictation textarea { display: block; width: 100%; max-width: 40rem; padding: .65rem; border: 1px solid #72899c; border-radius: .4rem; font: inherit; }
+.form-dictation button { min-height: 44px; padding: .55rem .85rem; border: 1px solid #38617d; border-radius: .45rem; background: #fff; color: #123d5b; font: inherit; font-weight: 700; cursor: pointer; }
+.form-dictation button:disabled { opacity: .55; cursor: not-allowed; }
+.form-dictation-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin: .5rem 0; }

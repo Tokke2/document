@@ -12,6 +12,8 @@ declare(strict_types=1);
  * PHP 8.5+. Strict typing is enabled.
  */
 
+$tc_embedded_invoice = !empty($tcEmbeddedInvoice);
+
 // Start the session before output so forms can use a per-session CSRF token.
 $tc_session_ready = session_status() === PHP_SESSION_ACTIVE;
 if (!$tc_session_ready && !headers_sent()) {
@@ -233,7 +235,7 @@ $tc_duplicate_matches = [];
 $tc_duplicate_warning = false;
 $tc_old_input = null;
 
-if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
+if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && (!$tc_embedded_invoice || !empty($invoiceCustomerSaveAllowed))) {
     $tc_post_token = $_POST['csrf_token'] ?? '';
     if (!$tc_csrf_ready || !is_string($tc_post_token) || !hash_equals($tc_csrf_token, $tc_post_token)) {
         http_response_code(403);
@@ -403,7 +405,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
                             throw new RuntimeException('Customer registry save failed.');
                         }
                         $tc_audit($tc_event);
-                        portal_redirect('customers', $tc_message);
+                        portal_redirect($tc_embedded_invoice ? 'invoice' : 'customers', $tc_message);
                     }
                 } catch (Throwable $e) {
                     $tc_customers = $tc_original_customers;
@@ -458,7 +460,7 @@ $tc_messages = [
 $tc_message_key = isset($_GET['msg']) && is_string($_GET['msg']) ? $_GET['msg'] : '';
 $tc_notice = $tc_messages[$tc_message_key] ?? null;
 
-$tc_requested_edit_id = isset($_GET['edit_id']) && is_string($_GET['edit_id']) ? $_GET['edit_id'] : '';
+$tc_requested_edit_id = !$tc_embedded_invoice && isset($_GET['edit_id']) && is_string($_GET['edit_id']) ? $_GET['edit_id'] : '';
 if ($tc_old_input !== null && isset($tc_old_input['id']) && $tc_old_input['id'] !== '') {
     $tc_requested_edit_id = $tc_old_input['id'];
 }
@@ -708,7 +710,7 @@ $tc_actions_ready = $tc_data_ready && $tc_csrf_ready;
                                     $tc_duplicate_fields = is_array($tc_duplicate_match['fields'] ?? null) ? $tc_duplicate_match['fields'] : [];
                                 ?>
                                 <li>
-                                    <a href="index.php?tab=customers&amp;edit_id=<?= rawurlencode($tc_duplicate_match['id']) ?>#tc-customer-form" target="_blank" rel="noopener"><?= $tc_escape($tc_duplicate_name !== '' ? $tc_duplicate_name : 'Kund utan namn') ?></a>
+                                    <?php if ($tc_embedded_invoice): ?><?= $tc_escape($tc_duplicate_name !== '' ? $tc_duplicate_name : 'Kund utan namn') ?><?php else: ?><a href="index.php?tab=customers&amp;edit_id=<?= rawurlencode($tc_duplicate_match['id']) ?>#tc-customer-form" target="_blank" rel="noopener"><?= $tc_escape($tc_duplicate_name !== '' ? $tc_duplicate_name : 'Kund utan namn') ?></a><?php endif; ?>
                                     <span>— match på <?= $tc_escape(implode(', ', $tc_duplicate_fields)) ?></span>
                                 </li>
                             <?php endforeach; ?>
@@ -721,6 +723,7 @@ $tc_actions_ready = $tc_data_ready && $tc_csrf_ready;
                 <div class="tc-alert tc-alert-error" role="alert"><?= $tc_escape($tc_form_errors['form']) ?></div>
             <?php endif; ?>
 
+            <?php if ($tc_actions_ready): $voiceFormKind = 'customer'; include __DIR__ . '/../includes/voice_form.php'; endif; ?>
             <div class="tc-fields">
                 <div class="tc-field">
                     <label class="tc-label" for="tc-name"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Company / name' : 'Företag / namn' ?> <span class="tc-required" aria-label="obligatoriskt">*</span></label>
@@ -792,6 +795,7 @@ $tc_actions_ready = $tc_data_ready && $tc_csrf_ready;
         </form>
     </section>
 
+    <?php if (!$tc_embedded_invoice): ?>
     <section aria-labelledby="tc-list-title">
         <div class="tc-list-head">
             <div>
@@ -880,8 +884,11 @@ $tc_actions_ready = $tc_data_ready && $tc_csrf_ready;
             <button class="tc-btn tc-btn-secondary" id="tc-clear-search" type="button"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Clear search' : 'Rensa sökning' ?></button>
         </div>
     </section>
+<?php endif; ?>
 </section>
-
+<?php if (!$tc_embedded_invoice): ?>
+<script src="<?= $tc_escape(($portalAssetEntry ?? './index.php') . '?view_file=assets/invoice_voice.js&v=' . (string) (@filemtime(__DIR__ . '/../assets/invoice_voice.js') ?: '1')) ?>"></script>
+<?php endif; ?>
 <script>
 (function () {
     'use strict';
@@ -913,8 +920,6 @@ $tc_actions_ready = $tc_data_ready && $tc_csrf_ready;
         updateMobileSaveDock();
     }
 
-    if (!search) return;
-
     function normalize(value) {
         var text = String(value || '').toLocaleLowerCase('sv-SE');
         if (typeof text.normalize === 'function') {
@@ -936,15 +941,15 @@ $tc_actions_ready = $tc_data_ready && $tc_csrf_ready;
         if (noResults) noResults.hidden = cards.length === 0 || visible !== 0;
     }
 
-    search.addEventListener('input', filterCustomers);
-    if (clearButton) {
+    if (search) search.addEventListener('input', filterCustomers);
+    if (search && clearButton) {
         clearButton.addEventListener('click', function () {
             search.value = '';
             filterCustomers();
             search.focus();
         });
     }
-    filterCustomers();
+    if (search) filterCustomers();
 
     var referenceList = document.getElementById('tc-reference-list');
     var addReferenceButton = document.getElementById('tc-add-reference');

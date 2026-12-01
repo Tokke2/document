@@ -1904,6 +1904,7 @@ $diagnosticEntries = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPrivacy
                         <input type="hidden" name="action" value="invoice_catalog_save_article">
                         <input type="hidden" name="article[id]" value="<?= h($invoiceEditingArticle['id'] ?? '') ?>">
                         <?= csrf_field() ?>
+                        <?php $voiceFormKind = 'article'; include __DIR__ . '/../includes/voice_form.php'; ?>
                         <div class="invoice-catalog-fields">
                             <div class="invoice-field">
                                 <label for="invoice-article-name"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Description' : 'Beskrivning' ?></label>
@@ -2053,12 +2054,13 @@ $diagnosticEntries = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPrivacy
                 <div>
                     <p class="invoice-admin-eyebrow"><?= ($portalLanguage ?? 'sv') === 'en' ? 'EXISTING CUSTOMER REGISTER' : 'BEFINTLIGT KUNDREGISTER' ?></p>
                     <h2 id="invoice-customers-heading"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Customers' : 'Kunder' ?></h2>
-                    <p><?= ($portalLanguage ?? 'sv') === 'en' ? 'Select a customer to fill into the invoice record. Customer details are managed in the customer register.' : 'Välj en kund att fylla in i fakturaunderlaget. Kunduppgifter hanteras i det vanliga Kundregistret.' ?></p>
+                    <p><?= ($portalLanguage ?? 'sv') === 'en' ? 'Select a customer to fill into the invoice record. You can also add a customer here to the shared customer register.' : 'Välj en kund att fylla in i fakturaunderlaget. Registrera även en ny kund här; den sparas i samma Kundregister.' ?></p>
                 </div>
                 <?php if (empty($portalIsScopedPwa)): ?><a class="btn btn-outline" href="?tab=customers"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Open customer register' : 'Öppna Kundregistret' ?></a><?php endif; ?>
             </header>
+            <?php $tcEmbeddedInvoice = true; include __DIR__ . '/customers.php'; unset($tcEmbeddedInvoice); ?>
             <?php if (!$invoiceCustomerOptions): ?>
-                <div class="invoice-catalog-empty"><strong><?= ($portalLanguage ?? 'sv') === 'en' ? 'No customers found.' : 'Inga kunder hittades.' ?></strong><p>Lägg till kunder i Kundregistret och kom sedan tillbaka hit.</p><?php if (empty($portalIsScopedPwa)): ?><a class="btn btn-main" href="?tab=customers"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Go to customer register' : 'Gå till Kundregistret' ?></a><?php endif; ?></div>
+                <div class="invoice-catalog-empty"><strong><?= ($portalLanguage ?? 'sv') === 'en' ? 'No customers found.' : 'Inga kunder hittades.' ?></strong><p>Lägg till en kund i formuläret ovan.</p><?php if (empty($portalIsScopedPwa)): ?><a class="btn btn-main" href="?tab=customers"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Go to customer register' : 'Gå till Kundregistret' ?></a><?php endif; ?></div>
             <?php else: ?>
                 <div class="invoice-catalog-toolbar">
                     <label for="invoice-customer-search"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Search customers' : 'Sök kunder' ?></label>
@@ -3641,6 +3643,11 @@ $diagnosticEntries = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPrivacy
             if (stop) stop.hidden = !recording;
             if (cancel) cancel.hidden = !recording;
         }
+        function cancelHiddenVoice() {
+            if (recognition && cancel && typeof cancel.onclick === 'function') cancel.onclick();
+        }
+        window.addEventListener('pagehide', cancelHiddenVoice);
+        document.addEventListener('visibilitychange', function () { if (document.hidden) cancelHiddenVoice(); });
         if (!window.SpeechRecognition && !window.webkitSpeechRecognition) {
             start.disabled = true;
             status.textContent = voiceMessage('Röstigenkänning stöds inte här. Du kan skriva och tolka texten i stället.', 'Speech recognition is not supported here. You can type and interpret the text instead.');

@@ -147,3 +147,110 @@
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
     if (root) root.InvoiceVoice = api;
 })(typeof window !== 'undefined' ? window : null);
+
+// Field dictation only proposes text. Saving and permission checks remain server-side.
+(function () {
+    'use strict';
+    if (typeof window === 'undefined' || !window.document) return;
+    function init() {
+        document.querySelectorAll('[data-form-dictation]').forEach(function (panel) {
+            var form = panel.closest('form');
+            var target = panel.querySelector('[data-dictation-target]');
+            var text = panel.querySelector('[data-dictation-text]');
+            var start = panel.querySelector('[data-dictation-start]');
+            var stop = panel.querySelector('[data-dictation-stop]');
+            var cancel = panel.querySelector('[data-dictation-cancel]');
+            var apply = panel.querySelector('[data-dictation-apply]');
+            var status = panel.querySelector('[data-dictation-status]');
+            var english = (document.documentElement.lang || '').toLowerCase().indexOf('en') === 0;
+            function message(sv, en) { status.textContent = english ? en : sv; }
+            function field() { var node = target.value === 'tc-reference-0' && form ? form.querySelector('[name="references[]"]') : document.getElementById(target.value); return node && form && form.contains(node) ? node : null; }
+            var engine = null, timer = null;
+            function recording(active) { start.disabled = active || !Engine; stop.hidden = !active; cancel.hidden = !active; apply.disabled = active; target.disabled = active; }
+            function abort() {
+                if (!engine) return;
+                var old = engine; engine = null; clearTimeout(timer); recording(false);
+                var stopped = false;
+                try { old.abort(); stopped = true; } catch (ignore) { try { old.stop(); stopped = true; } catch (error) {} }
+                if (stopped) message('Inspelningen avbröts. Inget fördes in.', 'Recording cancelled. Nothing was applied.');
+                else message('Mikrofonen kunde inte stoppas. Stäng sidan eller återkalla behörigheten. Inget fördes in.', 'Could not stop the microphone. Close the page or revoke permission. Nothing was applied.');
+            }
+            var Engine = window.SpeechRecognition || window.webkitSpeechRecognition;
+            if (!Engine) { start.disabled = true; message('Röstigenkänning stöds inte här. Du kan skriva texten i stället.', 'Speech recognition is unavailable. You can type instead.'); }
+            start.addEventListener('click', function () {
+                if (engine || !field()) return;
+                var current; try { current = new Engine(); } catch (error) { message('Mikrofonen kunde inte startas.', 'Microphone could not start.'); return; }
+                engine = current; var initialText = text.value, initialField = field(), initialValue = initialField.value, initialTarget = target.value;
+                var fragments = [], failed = false;
+                current.lang = 'sv-SE'; current.interimResults = false; current.maxAlternatives = 1;
+                current.onresult = function (event) {
+                    if (engine !== current || failed || !event.results) return;
+                    for (var i = event.resultIndex || 0; i < event.results.length; i++) {
+                        var result = event.results[i];
+                        if (result && result.isFinal !== false && result[0] && typeof result[0].transcript === 'string') fragments[i] = result[0].transcript;
+                    }
+                };
+                current.onerror = function (event) {
+                    if (engine !== current) return; failed = true;
+                    var code = event && event.error;
+                    if (code === 'not-allowed' || code === 'service-not-allowed') message('Mikrofonen eller taltjänsten är blockerad. Kontrollera webbläsarens behörighet.', 'Microphone or speech service blocked. Check browser permissions.');
+                    else if (code === 'no-speech') message('Inget tal uppfattades. Försök igen eller skriv.', 'No speech detected. Retry or type.');
+                    else message('Röstinmatningen misslyckades. Försök igen eller skriv.', 'Dictation failed. Retry or type.');
+                };
+                current.onend = function () {
+                    if (engine !== current) return;
+                    engine = null; clearTimeout(timer); recording(false);
+                    if (failed) return;
+                    var spoken = fragments.filter(function (part) { return typeof part === 'string' && part.trim(); }).join(' ').trim();
+                    if (!spoken) { message('Inget tal uppfattades. Försök igen eller skriv.', 'No speech detected. Retry or type.'); return; }
+                    if (Array.from(spoken).length > 1000 || text.value !== initialText || field() !== initialField || initialField.value !== initialValue || target.value !== initialTarget) {
+                        message('Texten är för lång eller ändrades under inspelningen. Inget fördes in.', 'Text was too long or changed during recording. Nothing was applied.'); return;
+                    }
+                    text.value = spoken;
+                    message('Granska och korrigera texten, och för in den i fältet.', 'Review and correct the text, then apply it to the field.');
+                };
+                try { current.start(); recording(true); message('Lyssnar… Stoppa eller avbryt när du är klar.', 'Listening… Stop or cancel when finished.'); timer = setTimeout(abort, 30000); }
+                catch (error) { engine = null; recording(false); message('Mikrofonen kunde inte startas. Kontrollera behörigheten.', 'Microphone could not start. Check permissions.'); }
+            });
+            stop.addEventListener('click', function () { if (engine) { try { engine.stop(); } catch (error) { abort(); } } });
+            cancel.addEventListener('click', abort);
+            window.addEventListener('pagehide', abort);
+            document.addEventListener('visibilitychange', function () { if (document.hidden) abort(); });
+            panel.addEventListener('toggle', function () { if (!panel.open) abort(); });
+            apply.addEventListener('click', function () {
+                if (engine) return;
+                var node = field(), value = text.value.trim(), opt = target.options[target.selectedIndex], kind = opt && opt.dataset.kind;
+                if (!node || node.disabled || node.readOnly || !value) { message('Välj ett tillgängligt fält och skriv eller diktera text.', 'Choose an available field and dictate or type text.'); return; }
+                if (kind === 'price') {
+                    var priceText = value.replace(/\s+(?:kr|kronor|krona)\.?$/i, '').trim();
+                    var num = window.InvoiceVoice.number(priceText);
+                    if (num === null || !Number.isFinite(num) || num < 0 || num > 10000000) { message('Priset kunde inte tolkas säkert. Skriv priset manuellt.', 'Price could not be interpreted safely. Enter it manually.'); return; }
+                    value = String(num);
+                } else if (kind === 'phone') {
+                    var digits = {noll:'0', en:'1', ett:'1', två:'2', tre:'3', fyra:'4', fem:'5', sex:'6', sju:'7', åtta:'8', nio:'9'};
+                    var parts = value.toLocaleLowerCase('sv-SE').trim().split(/\s+/), phone = '';
+                    for (var i = 0; i < parts.length; i++) {
+                        if (i === 0 && parts[i] === 'plus') phone += '+';
+                        else if (/^\+?\d+$/.test(parts[i]) && (i === 0 || parts[i][0] !== '+')) phone += parts[i];
+                        else if (Object.prototype.hasOwnProperty.call(digits, parts[i])) phone += digits[parts[i]];
+                        else { message('Telefonnumret är otydligt. Skriv siffrorna manuellt.', 'Phone number is unclear. Enter the digits manually.'); return; }
+                    }
+                    value = phone;
+                } else if (kind === 'unit') {
+                    var unitWords = {styck:'st', stycken:'st', st:'st', timme:'tim', timmar:'tim', tim:'tim', kilometer:'km', km:'km', dagar:'dag', dag:'dag', meter:'m', m:'m', kilogram:'kg', kilo:'kg', kg:'kg'};
+                    var normalized = value.toLocaleLowerCase('sv-SE').replace(/[.]$/, '').trim();
+                    var wanted = unitWords[normalized] || normalized;
+                    var options = Array.prototype.filter.call(node.options, function (o) { return o.value.toLocaleLowerCase('sv-SE') === wanted || o.textContent.trim().toLocaleLowerCase('sv-SE') === normalized; });
+                    if (options.length !== 1) { message('Enheten är otydlig. Välj den manuellt.', 'Unit is unclear. Choose it manually.'); return; }
+                    value = options[0].value;
+                }
+                if (node.maxLength > -1 && Array.from(value).length > node.maxLength) { message('Texten är för lång för fältet. Korta ned den.', 'Text is too long for this field. Shorten it.'); return; }
+                node.value = value;
+                node.dispatchEvent(new Event('input', {bubbles:true})); node.dispatchEvent(new Event('change', {bubbles:true}));
+                var details = node.closest('details'); if (details) details.open = true;
+                node.focus(); message('Texten är införd. Kontrollera uppgiften och spara själv.', 'Text applied. Check the field and save manually.');
+            });
+        });
+    }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init, {once:true}); else init();
+})();
