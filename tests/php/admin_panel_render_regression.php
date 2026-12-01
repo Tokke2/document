@@ -144,4 +144,68 @@ $legacyPolicyUser['pin_policy_update_required'] = true;
 $policyUpdate = render_admin_panel_for_test('configured', $legacyPolicyUser, null, 'configured');
 $assert(str_contains($policyUpdate, 'PIN-kod följer ett äldre format') && str_contains($policyUpdate, '6–10 siffror'), 'Legacy PIN users should be told why rotation is required and shown the new format.');
 
+$indexSource = (string) file_get_contents(__DIR__ . '/../../index.php');
+$assert(str_contains($indexSource, 'header-admin-btn') && str_contains($indexSource, "'?tab=admin'"), 'Central admin gets a permanent header shortcut to the Adminpanel.');
+$assert(str_contains($indexSource, 'portal_github_release_marker_differs') && str_contains($indexSource, '#central-admin-release-title'), 'The shortcut offers a direct update link when a newer release was checked.');
+$cssSource = (string) file_get_contents(__DIR__ . '/../../assets/portal.css');
+$assert(str_contains($cssSource, '.header-admin-btn') && str_contains($cssSource, '.header-admin-btn.is-update'), 'The admin shortcut has header styling and a distinct update state.');
+$assert(!str_contains($indexSource, 'portal_github_release_auto_update_if_due') && str_contains($indexSource, 'portal_github_release_auto_status'), 'Only the cached admin release check runs automatically; installation requires the button.');
+$assert(str_contains($indexSource, 'portal_logout_all') && str_contains($indexSource, 'header-logout-btn'), 'A header logout button ends all portal sessions.');
+
+// Version number under Inställningar (release constant + visible runtime strip).
+$versionSource = (string) file_get_contents(__DIR__ . '/../../includes/portal_version.php');
+$settingsSource = (string) file_get_contents(__DIR__ . '/../../tabs/settings.php');
+$assert(preg_match('/const TADEGA_PORTAL_VERSION = \'[0-9]+\.[0-9]+\.[0-9]+\';/', $versionSource) === 1, 'Release constant carries a semantic version.');
+$assert(str_contains($indexSource, 'TADEGA_PORTAL_VERSION') && str_contains($indexSource, 'portal_github_release_install_marker(__DIR__)'), 'Version label prefers the installed release marker.');
+$assert(str_contains($settingsSource, 'Version <?= h($portalVersionLabel') && str_contains($settingsSource, 'settings-runtime-version'), 'Inställningar always shows the portal version in the runtime strip.');
+
+// Central admin needs no second sign-in on staff pages (invoice + protocol
+// already fall back to the central admin session).
+$invoiceAuthSource = (string) file_get_contents(__DIR__ . '/../../includes/invoice_auth.php');
+$assert(str_contains($invoiceAuthSource, 'portal_central_admin_auth_portal_user'), 'Invoice session falls back to the signed-in central admin.');
+$assert(str_contains($indexSource, 'portal_central_admin_auth_portal_user'), 'Central admin sign-in covers search and staff tabs.');
+
+// Customer register: everyone may add, only the admin role may delete.
+$customersSource = (string) file_get_contents(__DIR__ . '/../../tabs/customers.php');
+$assert(str_contains($customersSource, '$tc_can_delete = ($invoiceAuthUser[\'role\'] ?? \'\') === \'admin\''), 'Customer deletion is restricted to the admin role.');
+$assert(str_contains($customersSource, 'Only admins can delete customers.') && str_contains($customersSource, 'if ($tc_can_delete):'), 'Delete guard blocks the action and hides the button for staff.');
+
+// Editable print logo: downloadable, live text, palette documented.
+$printLogoSource = (string) file_get_contents(__DIR__ . '/../../assets/tadega-logo-tryck.svg');
+$assert(str_contains($settingsSource, 'tadega-logo-tryck.svg'), 'Settings offers the editable print SVG for download.');
+$assert(str_contains($printLogoSource, '<text id="namn"') && str_contains($printLogoSource, 'Palett:'), 'Print original keeps editable text objects and a palette note.');
+$assert(str_contains($indexSource, '\'tadega-logo-tryck.svg\''), 'Print original passes the asset allowlist.');
+
+// Customer register is an invoice sub-view; the standalone tab is gone.
+$invoiceTabSource = (string) file_get_contents(__DIR__ . '/../../tabs/invoice.php');
+$assert(!str_contains($indexSource, "'customers' => ['Kundregister'"), 'Kundregister is no longer a top-level tab.');
+$assert(str_contains($indexSource, "if (\$activeTab === 'customers')") && str_contains($indexSource, "\$_GET['invoice_view'] = 'customers'"), 'Legacy ?tab=customers links rewrite to the invoice sub-view.');
+$assert(str_contains($invoiceTabSource, "require __DIR__ . '/customers.php';"), 'The Kunder sub-view renders the full customer register.');
+$assert(str_contains($invoiceTabSource, 'Customer register') && str_contains($invoiceTabSource, 'invoice_view=customers'), 'Invoice sub-tab is labelled Kundregister and links to itself.');
+
+// Service report item register: own sub-view, own storage file, admin-gated.
+$protocolSource = (string) file_get_contents(__DIR__ . '/../../tabs/protocol.php');
+$protocolArticlesSource = (string) file_get_contents(__DIR__ . '/../../tabs/protocol_articles.php');
+$protocolCatalogSource = (string) file_get_contents(__DIR__ . '/../../includes/protocol_catalog.php');
+$invoiceCatalogSource = (string) file_get_contents(__DIR__ . '/../../includes/invoice_catalog.php');
+$assert(str_contains($protocolSource, "requestedProtocolView === 'articles'") && str_contains($protocolSource, 'protocol_articles.php'), 'Service reports expose an Artikelregister sub-view.');
+$assert(substr_count($protocolSource, 'protocol_view=articles') >= 2, 'Both service report sub-navs link the item register.');
+$assert(str_contains($protocolArticlesSource, 'protocol_catalog_add') && str_contains($protocolArticlesSource, 'protocol_catalog_delete'), 'Item register uses the add and delete form actions.');
+$assert(str_contains($indexSource, '$action === \'protocol_catalog_add\'') && str_contains($indexSource, 'protocol_catalog_admin_required'), 'Item register writes require a service report administrator.');
+$assert(str_contains($protocolCatalogSource, 'protocol_articles.json') && str_contains($invoiceCatalogSource, 'invoice_articles.json'), 'The two item registers store articles separately.');
+$assert(str_contains($indexSource, 'protocol_catalog_saved') && str_contains($indexSource, 'protocol_catalog_deleted'), 'Item register notices exist in Swedish and English.');
+
+// One clear "update the app" button, with copy that matches hourly auto-update.
+$adminTabSource = (string) file_get_contents(__DIR__ . '/../../tabs/admin.php');
+$assert(str_contains($adminTabSource, 'Uppdatera appen nu') && str_contains($adminTabSource, 'Update the app now'), 'Adminpanel offers a clear update-the-app button.');
+$assert(str_contains($adminTabSource, 'högst en gång i timmen') && !str_contains($adminTabSource, 'Ingenting installeras automatiskt'), 'Updater copy matches the hourly auto-update rule.');
+
+// Simpler invoice records: register suggestions in the customer field, the
+// mobile wizard requires a customer in step 1, Enter continues, and the save
+// button appears from step 2 so review is optional.
+$assert(str_contains($invoiceTabSource, 'list="invoice-customer-options"') && str_contains($invoiceTabSource, '<datalist id="invoice-customer-options">'), 'Customer field offers register suggestions.');
+$assert(str_contains($invoiceTabSource, 'stepSaveButton.hidden = currentStep === 1'), 'Mobile wizard can save directly from step 2.');
+$assert(str_contains($invoiceTabSource, 'Ange kund eller företag innan du går vidare') && str_contains($invoiceTabSource, 'stepNextButton.click();'), 'Step 1 requires a customer and Enter continues.');
+$assert(str_contains($printLogoSource, 'id="windshield-frame"') && str_contains($printLogoSource, 'id="lightning"') && str_contains($printLogoSource, 'stroke="#ffffff"'), 'Brand mark shows the shared large windshield, lightning bolt and glass reflection.');
+
 fwrite(STDOUT, 'PASS: ' . $checks . ' Adminpanel render checks.' . PHP_EOL);

@@ -48,13 +48,13 @@ $skadeCustomerDone = $skadeCustomerMode && isset($_GET['done']) && is_string($_G
 $skadeCustomerError = '';
 if ($skadeCustomerMode) {
     if (!empty($portalCsrfFailed)) {
-        $skadeCustomerError = 'Säkerhetskontrollen misslyckades. Ladda om sidan eller be personalen om hjälp.';
+        $skadeCustomerError = 'Säkerhetskontrollen misslyckades. Dina uppgifter är kvar i formuläret – tryck på Skicka igen. Om det inte går, be personalen om hjälp.';
     } elseif (empty($csrfReady)) {
         $skadeCustomerError = 'Formuläret kan inte skickas just nu. Be personalen om hjälp.';
     } elseif (!$skadeTextFitConfirmationRequired && isset($portalPostError) && is_string($portalPostError) && $portalPostError !== '') {
         $skadeCustomerError = str_starts_with($portalPostError, 'Den här blanketten')
             ? 'Blanketten kan redan vara under behandling. Skicka inte in den igen; be personalen kontrollera statusen.'
-            : $portalPostError;
+            : $portalPostError . ' Dina övriga uppgifter är kvar i formuläret – rätta det markerade fältet och skicka igen.';
     }
 }
 $skadeSubmissionBlocked = $skadeCustomerMode && isset($portalPostError) && is_string($portalPostError) && str_starts_with($portalPostError, 'Den här blanketten');
@@ -75,6 +75,79 @@ $skadeText = static function (string $key, string $fallback = '') use ($skadeInp
 $skadeChecked = static function (string $key, string $value = '1') use ($skadeInput): bool {
     $current = $skadeInput[$key] ?? null;
     return is_string($current) ? $current === $value : (is_array($current) && in_array($value, $current, true));
+};
+$skadeFieldWhy = [
+    'sk-namn' => [
+        'sv' => '<strong>Vad:</strong> Kundens namn och adress som ska stå på blanketten. <strong>Varför:</strong> Identifierar vem skaden gäller.',
+        'en' => '<strong>What:</strong> The customer’s name and address as they should appear on the form. <strong>Why:</strong> Identifies who the damage concerns.',
+    ],
+    'sk-personnr' => [
+        'sv' => '<strong>Vad:</strong> Personnummer eller organisationsnummer. <strong>Varför:</strong> Används för att matcha rätt försäkring i ärendet. Företagskund skriver organisationsnumret.',
+        'en' => '<strong>What:</strong> Personal or company identification number. <strong>Why:</strong> Used to match the right insurance in the claim. Business customers enter the registration number.',
+    ],
+    'sk-telefon' => [
+        'sv' => '<strong>Vad:</strong> Ett telefonnummer där vi kan nå dig. <strong>Varför:</strong> Vi ringer om vi har frågor om skaden eller behöver kompletterande uppgifter.',
+        'en' => '<strong>What:</strong> A phone number where we can reach you. <strong>Why:</strong> We call if we have questions about the damage or need more details.',
+    ],
+    'sk-epost' => [
+        'sv' => '<strong>Vad:</strong> Din e-postadress. <strong>Varför:</strong> Adressen skrivs i blanketten om du anger den. Lämna fältet tomt om du inte vill ange någon.',
+        'en' => '<strong>What:</strong> Your email address. <strong>Why:</strong> The address is written on the form if you provide one. Leave the field empty if you do not want to give one.',
+    ],
+    'sk-regnr' => [
+        'sv' => '<strong>Vad:</strong> Fordonets registreringsnummer, till exempel ABC123. <strong>Varför:</strong> Identifierar fordonet och används för att spara blanketten och bilderna rätt i arkivet.',
+        'en' => '<strong>What:</strong> The vehicle’s registration number, for example ABC123. <strong>Why:</strong> Identifies the vehicle and is used to save the form and photos in the right place in the archive.',
+    ],
+    'sk-modell' => [
+        'sv' => '<strong>Vad:</strong> Bilens fabrikat och modell. <strong>Varför:</strong> Behövs för att fordonet ska bli rätt identifierat på blanketten.',
+        'en' => '<strong>What:</strong> The car’s make and model. <strong>Why:</strong> Needed so the vehicle is identified correctly on the form.',
+    ],
+    'sk-matarstallning' => [
+        'sv' => '<strong>Vad:</strong> Antalet kilometer bilen visar. <strong>Varför:</strong> Ange det om du vet det; fältet är frivilligt.',
+        'en' => '<strong>What:</strong> The number of kilometers the car shows. <strong>Why:</strong> Enter it if you know it; the field is optional.',
+    ],
+    'sk-forsakring' => [
+        'sv' => '<strong>Vad:</strong> Namnet på bilens försäkringsbolag. <strong>Varför:</strong> Behövs för att veta vilket bolag ärendet ska handläggas hos.',
+        'en' => '<strong>What:</strong> The name of the vehicle insurance company. <strong>Why:</strong> Needed to know which company should handle the claim.',
+    ],
+    'sk-datum' => [
+        'sv' => '<strong>Vad:</strong> När skadan skedde. <strong>Varför:</strong> Datumet behövs för ärendet. Skriv sex eller åtta siffror, eller välj i kalendern.',
+        'en' => '<strong>What:</strong> When the damage happened. <strong>Why:</strong> The date is needed for the claim. Enter six or eight digits, or pick a date in the calendar.',
+    ],
+    'sk-signature-date' => [
+        'sv' => '<strong>Vad:</strong> Datum när blanketten skrevs under. <strong>Varför:</strong> Hamnar i PDF:ens datumruta. Lämna tomt om blanketten inte är påskriven — rutan blir då tom; med en ritad signatur sätts dagens datum automatiskt.',
+        'en' => '<strong>What:</strong> The date the form was signed. <strong>Why:</strong> Appears in the PDF date box. Leave it empty if the form was not signed — the box then stays empty; a drawn signature auto-fills today\'s date.',
+    ],
+    'sk-plats' => [
+        'sv' => '<strong>Vad:</strong> Var skadan skedde, till exempel gata eller parkering. <strong>Varför:</strong> Ange det om du vet det; fältet är frivilligt.',
+        'en' => '<strong>What:</strong> Where the damage happened, for example a street or a car park. <strong>Why:</strong> Enter it if you know it; the field is optional.',
+    ],
+    'sk-skadenr' => [
+        'sv' => '<strong>Vad:</strong> Ärendenumret från ditt försäkringsbolag. <strong>Varför:</strong> Om du redan har ett nummer skriver du det här för att koppla ihop uppgifterna.',
+        'en' => '<strong>What:</strong> The claim number from your insurer. <strong>Why:</strong> If you already have one, enter it here so the records can be linked.',
+    ],
+    'sk-photo-damage' => [
+        'sv' => '<strong>Vad:</strong> En bild på skadan. <strong>Varför:</strong> Bilden sparas med blanketten och hjälper oss att se skadan. Du kan skicka in utan bild.',
+        'en' => '<strong>What:</strong> A photo of the damage. <strong>Why:</strong> The photo is saved with the form and helps us see the damage. You can submit without a photo.',
+    ],
+    'sk-photo-front' => [
+        'sv' => '<strong>Vad:</strong> En bild på fordonets front där registreringsnumret syns. <strong>Varför:</strong> Hjälper oss att styrka att rätt fordon avses. Bilden är frivillig.',
+        'en' => '<strong>What:</strong> A photo of the vehicle front with the registration number visible. <strong>Why:</strong> Helps confirm that the correct vehicle is involved. The photo is optional.',
+    ],
+];
+$skadeWhyBtn = static function (string $fieldId) use ($skadeFieldWhy, $skadeCustomerMode, $portalLanguage): string {
+    if (!$skadeCustomerMode || !isset($skadeFieldWhy[$fieldId])) {
+        return '';
+    }
+    $label = ($portalLanguage ?? 'sv') === 'en' ? 'Why this field' : 'Varför detta fält';
+    return '<button type="button" class="skade-help-btn" id="' . h($fieldId) . '-why-btn" aria-expanded="false" aria-controls="' . h($fieldId) . '-why" aria-label="' . h($label) . '">?</button>';
+};
+$skadeWhyPanel = static function (string $fieldId) use ($skadeFieldWhy, $skadeCustomerMode, $portalLanguage): string {
+    if (!$skadeCustomerMode || !isset($skadeFieldWhy[$fieldId])) {
+        return '';
+    }
+    $why = $skadeFieldWhy[$fieldId];
+    $text = ($portalLanguage ?? 'sv') === 'en' ? $why['en'] : $why['sv'];
+    return '<small class="skade-why" id="' . h($fieldId) . '-why" hidden>' . $text . '</small>';
 };
 $skadeTemplateName = 'Bilrutan Skadeblankett.pdf';
 $skadeTemplatePath = __DIR__ . '/../pdf/' . $skadeTemplateName;
@@ -111,6 +184,9 @@ if ($skadeMailStatus === '' && isset($_GET['email']) && is_string($_GET['email']
 $skadeSignatureStatus = isset($_GET['sig']) && is_string($_GET['sig']) ? $_GET['sig'] : '';
 $skadeWasUpdated = isset($_GET['updated']) && is_string($_GET['updated']) && $_GET['updated'] === '1';
 $skadePdfTextFitWarning = isset($_GET['text_fit_warning']) && is_string($_GET['text_fit_warning']) && $_GET['text_fit_warning'] === '1';
+$skadePdfTextFitFields = isset($_GET['text_fit_fields']) && is_string($_GET['text_fit_fields'])
+    ? array_slice(array_values(array_unique(array_filter(array_map('trim', explode(',', $_GET['text_fit_fields'])), static function (string $label): bool { return $label !== ''; }))), 0, 12)
+    : [];
 $skadeEmailRetryResult = isset($_GET['email_retry']) && is_string($_GET['email_retry']) && in_array($_GET['email_retry'], ['sent', 'failed', 'pending'], true) ? $_GET['email_retry'] : '';
 $skadeEmailRecordId = '';
 $skadeEmailSent = false;
@@ -176,6 +252,8 @@ if (!$skadeCustomerMode && $skadeMailStatus === 'failed' && $skadeEmailRecordId 
     body.skade-kiosk-mode .skade-card-head p { font-size:1rem; line-height:1.5; }
     body.skade-kiosk-mode .skade-label { margin-bottom:8px; font-size:1rem; line-height:1.4; }
     body.skade-kiosk-mode .skade-label small { color:#526774; font-size:.95rem; font-weight:650; }
+    body.skade-kiosk-mode .skade-help-btn { width:36px; height:36px; font-size:1.05rem; }
+    body.skade-kiosk-mode .skade-why { font-size:.95rem; line-height:1.55; padding:11px 13px; }
     body.skade-kiosk-mode .skade-field input:not([type=checkbox]):not([type=radio]), body.skade-kiosk-mode .skade-field select, body.skade-kiosk-mode .skade-field textarea { min-height:60px; padding:14px 15px; font-size:1.15rem!important; line-height:1.4; }
     body.skade-kiosk-mode .skade-field textarea { min-height:145px; }
     body.skade-kiosk-mode [data-skade-step][hidden], body.skade-kiosk-mode #skade-review-open[hidden], body.skade-kiosk-mode .skade-customer-tools[hidden], body.skade-kiosk-mode #skade-speech-stop[hidden], body.skade-kiosk-mode #skade-speech-note[hidden], body.skade-kiosk-mode #skade-sign-back[hidden] { display:none!important; }
@@ -194,7 +272,7 @@ if (!$skadeCustomerMode && $skadeMailStatus === 'failed' && $skadeEmailRecordId 
     body.skade-kiosk-mode .skade-review-actions .btn { min-height:54px; }
     body.skade-kiosk-mode :is(button,input,select,textarea,a,summary,canvas,#skade-review-heading,#skade-sign-heading):focus-visible { outline:3px solid #075c59; outline-offset:3px; }
     body.skade-kiosk-mode.skade-large-text .skade-page { font-size:1.25rem; line-height:1.65; }
-    body.skade-kiosk-mode.skade-large-text :is(.skade-label,.skade-help,.skade-choice,.skade-card-head p,.skade-signature-copy,.skade-signature-disclaimer,.skade-customer-declaration,.skade-speech-note,.skade-read-field,.skade-review-list,.skade-form-actions p) { font-size:1.2rem; line-height:1.6; }
+    body.skade-kiosk-mode.skade-large-text :is(.skade-label,.skade-why,.skade-help,.skade-choice,.skade-card-head p,.skade-signature-copy,.skade-signature-disclaimer,.skade-customer-declaration,.skade-speech-note,.skade-read-field,.skade-review-list,.skade-form-actions p) { font-size:1.2rem; line-height:1.6; }
     body.skade-kiosk-mode.skade-large-text .skade-field :is(input:not([type=checkbox]):not([type=radio]),select,textarea) { font-size:1.3rem!important; }
     body.skade-kiosk-mode.skade-large-text :is(.skade-card-head h3,.skade-review-item dt) { font-size:1.35rem; }
     body.skade-kiosk-mode.skade-large-text :is(.skade-review-actions .btn,.skade-customer-tools button,.skade-submit,#skade-review-open) { font-size:1.15rem; }
@@ -213,7 +291,7 @@ if (!$skadeCustomerMode && $skadeMailStatus === 'failed' && $skadeEmailRecordId 
     body.skade-kiosk-mode .skade-signature { margin-top:20px; padding:18px; }
     body.skade-kiosk-mode .skade-signature-title { font-size:1.05rem; }
     body.skade-kiosk-mode .skade-signature-copy { font-size:1rem; line-height:1.5; }
-    body.skade-kiosk-mode .skade-signature-canvas { height:190px; min-height:190px; }
+    body.skade-kiosk-mode .skade-signature-canvas { height:240px; min-height:240px; }
     body.skade-kiosk-mode .skade-signature-tools .btn { min-height:58px; font-size:1rem; }
     body.skade-kiosk-mode .skade-signature-status { font-size:.95rem; line-height:1.4; }
     body.skade-kiosk-mode .skade-signature-disclaimer, body.skade-kiosk-mode .skade-sign-note { font-size:.9rem; line-height:1.5; }
@@ -235,6 +313,7 @@ if (!$skadeCustomerMode && $skadeMailStatus === 'failed' && $skadeEmailRecordId 
     }
     <?php endif; ?>
     .skade-hero { display:flex; align-items:flex-start; justify-content:space-between; gap:24px; margin:0 0 20px; padding:24px 26px; border:1px solid #d4e8ed; border-radius:20px; background:linear-gradient(125deg,#f2fbfd 0%,#fff 62%,#edf6f8 100%); box-shadow:0 12px 28px rgba(16,57,73,.06); }
+    .skade-brand-mark { display:block; width:64px; height:64px; flex:0 0 64px; border-radius:14px; }
     .skade-hero-kicker { display:flex; align-items:center; gap:8px; margin:0 0 9px; color:#0f6d85; font-size:.72rem; font-weight:850; letter-spacing:.12em; text-transform:uppercase; }
     .skade-hero h2 { max-width:720px; margin:0; color:#163343; font-size:clamp(1.35rem,2.7vw,2rem); letter-spacing:-.035em; line-height:1.16; }
     .skade-hero p { max-width:730px; margin:10px 0 0; color:#5f7180; font-size:.93rem; }
@@ -268,7 +347,28 @@ if (!$skadeCustomerMode && $skadeMailStatus === 'failed' && $skadeEmailRecordId 
     .skade-help { display:block; margin:6px 0 0; color:#75838c; font-size:.73rem; }
     .skade-field-error { display:block; margin:6px 0 0; color:#b42318; font-size:.74rem; font-weight:680; line-height:1.35; }
     .skade-field-error[hidden] { display:none!important; }
+    .skade-label-row { display:flex; align-items:center; justify-content:space-between; gap:8px; margin:0 0 6px; }
+    .skade-label-row .skade-label { margin:0; }
+    .skade-help-btn { flex:0 0 auto; width:26px; height:26px; border:1px solid #b5d8e0; border-radius:50%; background:#f0f8fa; color:#0f6d84; font-size:.8rem; font-weight:800; line-height:1; padding:0; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; }
+    .skade-help-btn:hover { background:#dff1f6; border-color:#8fc7d4; }
+    .skade-help-btn:focus-visible { outline:3px solid rgba(17,113,138,.28); outline-offset:2px; }
+    .skade-help-btn[aria-expanded="true"] { background:#0f6d84; border-color:#0f6d84; color:#fff; }
+    .skade-why { display:block; margin:-1px 0 7px; padding:9px 11px; border:1px solid #d5e7ec; border-radius:9px; background:#f6fbfc; color:#3d5661; font-size:.76rem; line-height:1.5; }
+    .skade-why[hidden] { display:none!important; }
+    .skade-why strong { color:#172d3a; font-weight:760; }
     .skade-field input[aria-invalid="true"], .skade-field select[aria-invalid="true"], .skade-field textarea[aria-invalid="true"] { border-color:#d92d20!important; background:#fff8f7!important; box-shadow:0 0 0 3px rgba(217,45,32,.1)!important; }
+    /* A missing or invalid field gets a red frame around the whole field
+       (label + control) so it is easy to spot, and focus moves the marker
+       into the field. Entered values are never cleared by validation. */
+    .skade-field.has-error { outline:2px solid #d92d20; outline-offset:3px; border-radius:12px; }
+    .skade-field.has-error .skade-label { color:#b42318; }
+    .skade-field input[type=file] { padding:8px 10px; cursor:pointer; }
+    .skade-field input[type=file]::file-selector-button { margin-right:10px; padding:7px 12px; border:1px solid #ccd8de; border-radius:8px; background:#f4f8fa; color:#172d3a; font:inherit; font-size:.8rem; font-weight:650; cursor:pointer; }
+    .skade-field input[type=file]::file-selector-button:hover { background:#eaf2f6; border-color:#b5d8e0; }
+    .skade-photo-preview { display:flex; align-items:center; gap:10px; margin-top:9px; }
+    .skade-photo-preview[hidden] { display:none; }
+    .skade-photo-preview img { max-width:150px; max-height:90px; border:1px solid #d6e5e9; border-radius:9px; background:#fff; object-fit:contain; }
+    .skade-photo-preview .btn { flex:0 0 auto; font-size:.78rem; padding:7px 11px; }
     .skade-choice input[aria-invalid="true"] { outline:2px solid #d92d20; outline-offset:2px; }
     .skade-signature.has-error { border-color:#d92d20; box-shadow:0 0 0 3px rgba(217,45,32,.1); }
     .skade-signature-canvas[aria-invalid="true"] { border-color:#d92d20; box-shadow:0 0 0 3px rgba(217,45,32,.12); }
@@ -292,8 +392,19 @@ if (!$skadeCustomerMode && $skadeMailStatus === 'failed' && $skadeEmailRecordId 
     .skade-signature { margin-top:16px; padding:15px; border:1px solid #d6e5e9; border-radius:12px; background:#fbfdfe; }
     .skade-signature-title { display:block; margin:0 0 4px; color:#344957; font-size:.83rem; font-weight:780; }
     .skade-signature-copy { margin:0 0 10px; color:#687985; font-size:.75rem; }
-    .skade-signature-canvas { display:block; width:100%; height:auto; min-height:70px; border:1px solid #bdcbd1; border-radius:9px; background:#fff; cursor:crosshair; touch-action:none; user-select:none; }
+    .skade-signature-canvas { display:block; width:100%; height:auto; min-height:180px; border:1px solid #bdcbd1; border-radius:9px; background-color:#fff; background-image:linear-gradient(to bottom, transparent calc(100% - 44px), #c6d4da calc(100% - 43px), #c6d4da calc(100% - 41px), transparent calc(100% - 40px)); background-repeat:no-repeat; cursor:crosshair; touch-action:none; user-select:none; }
     .skade-signature-canvas:focus-visible { outline:3px solid rgba(17,113,138,.2); outline-offset:2px; }
+    .skade-more-fields { grid-column:1 / -1; min-width:0; padding:12px; border:1px solid var(--sk-line); border-radius:10px; }
+    .skade-more-fields > summary { cursor:pointer; padding:8px 0; font-weight:750; }
+    .skade-more-fields > .skade-grid { margin-top:12px; }
+    body.skade-signing-expanded { overflow:hidden!important; }
+    body .skade-signature.is-expanded { position:fixed; inset:0; z-index:10000; margin:0; padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left)); border-radius:0; background:#fff; overflow:auto; display:flex; flex-direction:column; align-items:center; }
+    .skade-signature.is-expanded > * { flex-shrink:0; }
+    .skade-signature.is-expanded .skade-signature-canvas { min-height:0!important; max-width:100%; }
+    .skade-signature.is-expanded :is(.skade-signature-copy,.skade-customer-declaration,.skade-signature-confirm,.skade-signature-disclaimer) { display:none!important; }
+    .skade-signature.is-expanded .skade-signature-tools { width:100%; justify-content:center; flex-wrap:wrap; }
+    @media print { .skade-more-fields > summary { display:none; } .skade-more-fields > .skade-grid { display:grid!important; } }
+
     .skade-signature-tools { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-top:8px; }
     .skade-signature-status { color:#687985; font-size:.73rem; }
     .skade-signature-status[data-state="error"] { color:#b42318; font-weight:700; }
@@ -393,7 +504,7 @@ if (!$skadeCustomerMode && $skadeMailStatus === 'failed' && $skadeEmailRecordId 
     body.skade-kiosk-mode .skade-kiosk-notice .btn { margin-top:16px; min-height:54px; }
     @media (display-mode:standalone) { body.skade-kiosk-mode .skade-install { display:none; } }
     <?php endif; ?>
-    @media print { .skade-hero-actions,.skade-progress,.skade-form-actions,.skade-preview,.skade-page form { display:none!important; } .skade-page { display:none!important; } }
+    @media print { .skade-hero,.skade-hero-actions,.skade-progress,.skade-form-actions,.skade-main,.skade-page form,.skade-kiosk-notice { display:none!important; } .skade-preview-head,.skade-preview-links { display:none!important; } .skade-preview { position:static; width:100%; margin:0; padding:0; border:0; box-shadow:none; } .skade-pdf-frame { height:auto; min-height:0; border:0; border-radius:0; } @page { margin:10mm; } }
     /* Shared Tadega mobile design system for staff and customer PWA modes. */
     .skade-page { --sk-ink:var(--ink); --sk-muted:var(--muted); --sk-line:var(--line); --sk-brand:var(--brand); --sk-bg:var(--canvas); }
     .skade-hero { border-color:#cfe3dc; background:linear-gradient(125deg,#eaf6f0 0%,#fff 58%,#f2f8f5 100%); box-shadow:0 12px 30px rgba(18,54,58,.065); }
@@ -416,7 +527,7 @@ if (!$skadeCustomerMode && $skadeMailStatus === 'failed' && $skadeEmailRecordId 
     .skade-original-note { background:#f0f6f3; }
     body.skade-kiosk-mode { background:linear-gradient(180deg,#f6faf7,#edf5f1); }
     body.skade-kiosk-mode .skade-hero { border-color:#cfe3dc; }
-    body.skade-kiosk-mode .skade-signature-canvas { min-height:190px; }
+    body.skade-kiosk-mode .skade-signature-canvas { min-height:240px; }
     @media(max-width:680px) {
         .skade-hero { border-radius:18px; }
         .skade-card { border-radius:16px; }
@@ -429,7 +540,7 @@ if (!$skadeCustomerMode && $skadeMailStatus === 'failed' && $skadeEmailRecordId 
     <section class="skade-hero" aria-labelledby="skade-title">
         <div>
             <?php if ($skadeCustomerMode): ?>
-                <p class="skade-hero-kicker"><span aria-hidden="true">◈</span> <?= ($portalLanguage ?? 'sv') === 'en' ? 'Auto glass · customer form' : 'Bilglas · kundformulär' ?></p>
+                <p class="skade-hero-kicker"><img class="skade-brand-mark" src="./skadeblankett-kund.php?view_file=assets/tadega-icon.svg&amp;v=windshield-1" width="64" height="64" alt=""> <?= ($portalLanguage ?? 'sv') === 'en' ? 'Auto glass · customer form' : 'Bilglas · kundformulär' ?></p>
                 <h2 id="skade-title"><?= $skadeCustomerDone ? (($portalLanguage ?? 'sv') === 'en' ? 'Thank you!' : 'Tack!') : (($portalLanguage ?? 'sv') === 'en' ? 'Complete the damage form' : 'Fyll i skadeblanketten') ?></h2>
                 <?php if (!$skadeCustomerDone): ?>
                 <p><?= ($portalLanguage ?? 'sv') === 'en' ? 'Fields marked * are required. Other fields are optional. In the final step, draw your signature.' : 'Fält märkta med * är obligatoriska. Övriga fält är frivilliga. I sista steget ritar du din signatur.' ?></p>
@@ -498,6 +609,7 @@ if (!$skadeCustomerMode && $skadeMailStatus === 'failed' && $skadeEmailRecordId 
                     <div class="skade-text-fit-warning" role="alert">
                         <strong>Kontrollera PDF:en — text under 5 pt</strong>
                         <p>Ett eller flera fält behövde mindre text för att rymmas. Kontrollera läsbarheten innan PDF:en används. Vid behov kan underlaget redigeras från Historik och en ny version skapas.</p>
+                        <?php if ($skadePdfTextFitFields): ?><p>Kontrollera dessa textrutor: <strong><?= h(implode(', ', $skadePdfTextFitFields)) ?></strong>.</p><?php endif; ?>
                     </div>
                 <?php endif; ?>
                 <?php if ($skadeSignatureStatus === 'drawn'): ?>
@@ -510,6 +622,7 @@ if (!$skadeCustomerMode && $skadeMailStatus === 'failed' && $skadeEmailRecordId 
                 <div class="skade-success-actions">
                     <a class="btn btn-main" href="?view_file=<?= rawurlencode($skadePdf) ?>" target="_blank" rel="noopener"><?= ($portalLanguage ?? 'sv') === 'en' ? 'View completed PDF' : 'Visa ifylld PDF' ?></a>
                     <a class="btn btn-outline" href="?download_file=<?= rawurlencode($skadePdf) ?>"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Download PDF' : 'Ladda ned PDF' ?></a>
+                    <button type="button" class="btn btn-outline" id="skade-print-pdf"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Print' : 'Skriv ut' ?></button>
                 </div>
                 <?php if ($skadeMailStatus === 'sent'): ?>
                     <?php if ($skadeEmailRetryResult === 'sent'): ?>
@@ -558,9 +671,9 @@ if (!$skadeCustomerMode && $skadeMailStatus === 'failed' && $skadeEmailRecordId 
                 <?php if ($skadeCustomerMode): ?><small class="skade-help"><?= ($portalLanguage ?? 'sv') === 'en' ? '100% means required fields are filled in; the form is not sent until you press Send.' : '100 % betyder att de obligatoriska fälten är ifyllda. Blanketten skickas först när du trycker på Skicka.' ?></small><?php endif; ?>
             </div>
 
-            <form id="skade-form" data-validation-error="<?= $skadeValidationError ? '1' : '0' ?>" data-signature-required="<?= $skadeCustomerMode ? '1' : '0' ?>" method="post" action="<?= h($skadeCustomerMode ? './skadeblankett-kund.php' : '?tab=skadeblankett') ?>" autocomplete="<?= $skadeCustomerMode ? 'off' : 'on' ?>">
+            <form id="skade-form" data-validation-error="<?= $skadeValidationError ? '1' : '0' ?>" data-invalid-photos="<?= h(implode(' ', $portalSkadeInvalidPhotos ?? [])) ?>" data-signature-required="<?= $skadeCustomerMode ? '1' : '0' ?>" method="post" action="<?= h($skadeCustomerMode ? './skadeblankett-kund.php' : '?tab=skadeblankett') ?>" autocomplete="<?= $skadeCustomerMode ? 'off' : 'on' ?>">
                 <input type="hidden" name="action" value="generate_skadeblankett">
-                <input type="hidden" name="form_version" value="skade-customer-v3-signature">
+                <input type="hidden" name="form_version" value="skade-customer-v4-photos">
                 <input type="hidden" name="skade_submission_token" value="<?= h($skadeSubmissionToken) ?>">
                 <?php if ($skadeEditMode): ?>
                     <input type="hidden" name="edit_id" value="<?= h($skadeEditId) ?>">
@@ -578,22 +691,22 @@ if (!$skadeCustomerMode && $skadeMailStatus === 'failed' && $skadeEmailRecordId 
                             <label class="skade-choice skade-company-choice" style="width:100%"><input id="sk-foretag" type="checkbox" name="s[foretag]" value="1" <?= $skadeChecked('foretag') ? 'checked' : '' ?>><span><strong><?= ($portalLanguage ?? 'sv') === 'en' ? 'Business customer' : 'Företagskund' ?></strong><br><small><?= ($portalLanguage ?? 'sv') === 'en' ? 'Select if the customer is a business.' : 'Markera om kunden är ett företag.' ?></small></span></label>
                         </div>
                         <div class="skade-field skade-field-wide">
-                            <label class="skade-label" for="sk-namn"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Name, address, postal code and city' : 'Namn, adress, postnummer och ort' ?> <span class="skade-required">*</span></label>
+                            <div class="skade-label-row"><label class="skade-label" for="sk-namn"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Name, address, postal code and city' : 'Namn, adress, postnummer och ort' ?> <span class="skade-required">*</span></label><?= $skadeWhyBtn('sk-namn') ?></div><?= $skadeWhyPanel('sk-namn') ?>
                             <textarea id="sk-namn" name="s[namn_adress]"<?= $skadeCustomerMode ? ' aria-describedby="sk-namn-help"' : '' ?> maxlength="250" autocomplete="<?= $skadeCustomerMode ? 'off' : 'street-address' ?>" required><?= $skadeText('namn_adress') ?></textarea>
                             <?php if ($skadeCustomerMode): ?><small class="skade-help" id="sk-namn-help"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Enter your full name, street address, postal code and city.' : 'Skriv för- och efternamn, gatuadress, postnummer och ort.' ?></small><?php endif; ?>
                         </div>
                         <div class="skade-field">
-                            <label class="skade-label" for="sk-personnr"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Personal / company identification number' : 'Personnummer / organisationsnummer' ?> <span class="skade-required">*</span></label>
-                            <input id="sk-personnr" name="s[person_orgnr]" inputmode="text" maxlength="40" autocomplete="off" required value="<?= $skadeText('person_orgnr') ?>">
+                            <div class="skade-label-row"><label class="skade-label" for="sk-personnr"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Personal / company identification number' : 'Personnummer / organisationsnummer' ?> <span class="skade-required">*</span></label><?= $skadeWhyBtn('sk-personnr') ?></div><?= $skadeWhyPanel('sk-personnr') ?>
+                            <input id="sk-personnr" name="s[person_orgnr]" inputmode="numeric" maxlength="40" autocomplete="off" required value="<?= $skadeText('person_orgnr') ?>">
                             <small class="skade-help"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Enter the customer\'s personal identification number or the company\'s registration number.' : 'Ange kundens personnummer eller företagets organisationsnummer.' ?></small>
                         </div>
                         <div class="skade-field">
-                            <label class="skade-label" for="sk-telefon">Telefonnummer <?php if ($skadeCustomerMode): ?><span class="skade-required">*</span><?php else: ?><small><?= ($portalLanguage ?? 'sv') === 'en' ? '(optional)' : '(frivilligt)' ?></small><?php endif; ?></label>
+                            <div class="skade-label-row"><label class="skade-label" for="sk-telefon">Telefonnummer <?php if ($skadeCustomerMode): ?><span class="skade-required">*</span><?php else: ?><small><?= ($portalLanguage ?? 'sv') === 'en' ? '(optional)' : '(frivilligt)' ?></small><?php endif; ?></label><?= $skadeWhyBtn('sk-telefon') ?></div><?= $skadeWhyPanel('sk-telefon') ?>
                             <input id="sk-telefon" name="s[telefon]" type="tel" inputmode="numeric" maxlength="40" autocomplete="<?= $skadeCustomerMode ? 'off' : 'tel' ?>" <?= $skadeCustomerMode ? 'required' : '' ?> value="<?= $skadeText('telefon') ?>">
                             <?php if ($skadeCustomerMode): ?><small class="skade-help"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Enter a phone number where we can reach you.' : 'Skriv ett telefonnummer där vi kan nå dig.' ?></small><?php endif; ?>
                         </div>
                         <div class="skade-field skade-field-wide">
-                            <label class="skade-label" for="sk-epost"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Email address' : 'E-postadress' ?> <small><?= ($portalLanguage ?? 'sv') === 'en' ? '(optional)' : '(frivillig)' ?></small></label>
+                            <div class="skade-label-row"><label class="skade-label" for="sk-epost"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Email address' : 'E-postadress' ?> <small><?= ($portalLanguage ?? 'sv') === 'en' ? '(optional)' : '(frivillig)' ?></small></label><?= $skadeWhyBtn('sk-epost') ?></div><?= $skadeWhyPanel('sk-epost') ?>
                             <input id="sk-epost" name="s[epost]" type="email" inputmode="email" maxlength="254" autocomplete="<?= $skadeCustomerMode ? 'off' : 'email' ?>" value="<?= $skadeText('epost') ?>">
                             <?php if ($skadeCustomerMode): ?>
                                 <small class="skade-help"><?= ($portalLanguage ?? 'sv') === 'en' ? 'If you enter an email address, it is included on the form.' : 'Om du anger e-postadress skrivs den i blanketten.' ?></small>
@@ -608,19 +721,19 @@ if (!$skadeCustomerMode && $skadeMailStatus === 'failed' && $skadeEmailRecordId 
                     <div class="skade-card-head"><span class="skade-step">2</span><div><h3 id="skade-fordon-heading"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Vehicle and insurance' : 'Fordon och försäkring' ?></h3><p><?= ($portalLanguage ?? 'sv') === 'en' ? 'The details are copied to the vehicle fields on the Bilrutan form.' : 'Uppgifterna förs över till fordonets fält på Bilrutan-blanketten.' ?></p></div></div>
                     <div class="skade-grid">
                         <div class="skade-field">
-                            <label class="skade-label" for="sk-regnr"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Registration number' : 'Registreringsnummer' ?> <span class="skade-required">*</span></label>
+                            <div class="skade-label-row"><label class="skade-label" for="sk-regnr"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Registration number' : 'Registreringsnummer' ?> <span class="skade-required">*</span></label><?= $skadeWhyBtn('sk-regnr') ?></div><?= $skadeWhyPanel('sk-regnr') ?>
                             <input id="sk-regnr" name="s[regnr]" type="text" maxlength="12" pattern="[A-Za-z0-9 -]{2,12}" inputmode="text" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" aria-describedby="sk-regnr-help" required value="<?= $skadeText('regnr') ?>">
                             <small class="skade-help" id="sk-regnr-help"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Example: ABC123. Letters are capitalized and spaces are removed automatically.' : 'Exempel: ABC123. Bokstäver blir versaler och mellanslag tas bort automatiskt.' ?></small>
                         </div>
                         <div class="skade-field">
-                            <label class="skade-label" for="sk-modell"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Make and model' : 'Fabrikat och modell' ?> <span class="skade-required">*</span></label>
+                            <div class="skade-label-row"><label class="skade-label" for="sk-modell"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Make and model' : 'Fabrikat och modell' ?> <span class="skade-required">*</span></label><?= $skadeWhyBtn('sk-modell') ?></div><?= $skadeWhyPanel('sk-modell') ?>
                             <input id="sk-modell" name="s[modell]" maxlength="70" required value="<?= $skadeText('modell') ?>">
                             <small class="skade-help"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Enter the vehicle\'s make and model.' : 'Ange bilens märke och modell.' ?></small>
                         </div>
-                        <div class="skade-field"><label class="skade-label" for="sk-matarstallning"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Current odometer reading in kilometers' : 'Aktuell mätarställning i kilometer' ?> <small><?= ($portalLanguage ?? 'sv') === 'en' ? '(optional)' : '(valfritt)' ?></small></label><input id="sk-matarstallning" name="s[matarstallning]" type="number" inputmode="numeric" min="0" max="99999999" step="1" value="<?= $skadeText('matarstallning') ?>"><?php if ($skadeCustomerMode): ?><small class="skade-help"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Enter the whole number of kilometers shown in the car, if known.' : 'Skriv antalet kilometer som bilen visar, om du vet.' ?></small><?php endif; ?></div>
-                        <div class="skade-field"><label class="skade-label" for="sk-forsakring"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Insurance company' : 'Försäkringsbolag' ?> <span class="skade-required">*</span></label><input id="sk-forsakring" name="s[forsakringsbolag]" maxlength="70" required value="<?= $skadeText('forsakringsbolag') ?>"><?php if ($skadeCustomerMode): ?><small class="skade-help"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Enter the name of the vehicle insurance company.' : 'Skriv namnet på bilens försäkringsbolag.' ?></small><?php endif; ?></div>
+                        <div class="skade-field"><div class="skade-label-row"><label class="skade-label" for="sk-matarstallning"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Current odometer reading in kilometers' : 'Aktuell mätarställning i kilometer' ?> <small><?= ($portalLanguage ?? 'sv') === 'en' ? '(optional)' : '(valfritt)' ?></small></label><?= $skadeWhyBtn('sk-matarstallning') ?></div><?= $skadeWhyPanel('sk-matarstallning') ?><input id="sk-matarstallning" name="s[matarstallning]" type="number" inputmode="numeric" min="0" max="99999999" step="1" value="<?= $skadeText('matarstallning') ?>"><?php if ($skadeCustomerMode): ?><small class="skade-help"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Enter the whole number of kilometers shown in the car, if known.' : 'Skriv antalet kilometer som bilen visar, om du vet.' ?></small><?php endif; ?></div>
+                        <div class="skade-field"><div class="skade-label-row"><label class="skade-label" for="sk-forsakring"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Insurance company' : 'Försäkringsbolag' ?> <span class="skade-required">*</span></label><?= $skadeWhyBtn('sk-forsakring') ?></div><?= $skadeWhyPanel('sk-forsakring') ?><input id="sk-forsakring" name="s[forsakringsbolag]" maxlength="70" required value="<?= $skadeText('forsakringsbolag') ?>"><?php if ($skadeCustomerMode): ?><small class="skade-help"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Enter the name of the vehicle insurance company.' : 'Skriv namnet på bilens försäkringsbolag.' ?></small><?php endif; ?></div>
                         <div class="skade-field">
-                            <label class="skade-label" for="sk-datum">Skadedatum <?php if ($skadeAdminCanOmitAccidentDate): ?><small>(frivilligt för admin)</small><?php else: ?><span class="skade-required">*</span><?php endif; ?></label>
+                            <div class="skade-label-row"><label class="skade-label" for="sk-datum">Skadedatum <?php if ($skadeAdminCanOmitAccidentDate): ?><small>(frivilligt för admin)</small><?php else: ?><span class="skade-required">*</span><?php endif; ?></label><?= $skadeWhyBtn('sk-datum') ?></div><?= $skadeWhyPanel('sk-datum') ?>
                             <div class="skade-date-control">
                                 <input id="sk-datum" name="s[skadedatum]" type="text" inputmode="<?= $skadeCustomerMode ? 'numeric' : 'text' ?>" maxlength="32" autocomplete="off" placeholder="2026-03-21, 21.03.2026 eller 260321" aria-describedby="sk-datum-help" <?= $skadeAdminCanOmitAccidentDate ? '' : 'required' ?> value="<?= $skadeText('skadedatum') ?>">
                                 <div class="skade-calendar-trigger">
@@ -630,9 +743,29 @@ if (!$skadeCustomerMode && $skadeMailStatus === 'failed' && $skadeEmailRecordId 
                             </div>
                             <small class="skade-help" id="sk-datum-help"><?php if ($skadeAdminCanOmitAccidentDate): ?>Skriv t.ex. 2026-03-21 eller 21.03.2026. Admin kan lämna fältet tomt när skadedatum saknas; PDF:en sparas och skickas som vanligt. Om datum anges måste det vara giltigt.<?php elseif ($skadeCustomerMode): ?>Skriv sex siffror, till exempel 260321 för 21 mars 2026, eller åtta siffror som 20260321. Du kan också välja i kalendern. År 00–49 tolkas som 2000–2049 och 50–99 som 1950–1999.<?php else: ?>Skriv t.ex. 2026-03-21 eller 21.03.2026. Sex siffror tolkas som ÅÅMMDD: 260321 blir 2026-03-21 (00–49 = 2000–2049, 50–99 = 1950–1999). Du kan även välja datum i kalendern.<?php endif; ?></small>
                         </div>
-                        <div class="skade-field"><label class="skade-label" for="sk-plats"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Place of damage' : 'Skadeplats' ?> <small><?= ($portalLanguage ?? 'sv') === 'en' ? '(optional)' : '(frivillig)' ?></small></label><input id="sk-plats" name="s[skadeplats]" maxlength="80" value="<?= $skadeText('skadeplats') ?>"><?php if ($skadeCustomerMode): ?><small class="skade-help"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Enter where the damage happened, if known.' : 'Skriv var skadan inträffade, om du vet.' ?></small><?php endif; ?></div>
-                        <div class="skade-field"><label class="skade-label" for="sk-skadenr"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Insurance / claim number' : 'Försäkrings- / skadenummer' ?> <small><?= ($portalLanguage ?? 'sv') === 'en' ? '(optional)' : '(valfritt)' ?></small></label><input id="sk-skadenr" name="s[skadenummer]" maxlength="80" value="<?= $skadeText('skadenummer') ?>"><?php if ($skadeCustomerMode): ?><small class="skade-help"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Enter the claim number from your insurer, if you have one.' : 'Skriv skadenumret från försäkringsbolaget om du har ett.' ?></small><?php endif; ?></div>
+                        <div class="skade-field"><div class="skade-label-row"><label class="skade-label" for="sk-plats"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Place of damage' : 'Skadeplats' ?> <small><?= ($portalLanguage ?? 'sv') === 'en' ? '(optional)' : '(frivillig)' ?></small></label><?= $skadeWhyBtn('sk-plats') ?></div><?= $skadeWhyPanel('sk-plats') ?><input id="sk-plats" name="s[skadeplats]" maxlength="80" value="<?= $skadeText('skadeplats') ?>"><?php if ($skadeCustomerMode): ?><small class="skade-help"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Enter where the damage happened, if known.' : 'Skriv var skadan inträffade, om du vet.' ?></small><?php endif; ?></div>
+                        <div class="skade-field"><div class="skade-label-row"><label class="skade-label" for="sk-skadenr"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Insurance / claim number' : 'Försäkrings- / skadenummer' ?> <small><?= ($portalLanguage ?? 'sv') === 'en' ? '(optional)' : '(valfritt)' ?></small></label><?= $skadeWhyBtn('sk-skadenr') ?></div><?= $skadeWhyPanel('sk-skadenr') ?><input id="sk-skadenr" name="s[skadenummer]" maxlength="80" value="<?= $skadeText('skadenummer') ?>"><?php if ($skadeCustomerMode): ?><small class="skade-help"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Enter the claim number from your insurer, if you have one.' : 'Skriv skadenumret från försäkringsbolaget om du har ett.' ?></small><?php endif; ?></div>
                         <div class="skade-field" style="display:flex;align-items:end;padding-bottom:3px"><label class="skade-choice" style="width:100%"><input id="sk-wiper-request" type="checkbox" name="s[nya_torkarblad_bestalls]" value="1" <?= $skadeChecked('nya_torkarblad_bestalls') ? 'checked' : '' ?>><span><strong><?= ($portalLanguage ?? 'sv') === 'en' ? 'Order new wiper blades' : 'Beställ nya torkarblad' ?></strong><br><small><?= ($portalLanguage ?? 'sv') === 'en' ? 'An additional charge applies if selected.' : 'Kostnad tillkommer om rutan markeras.' ?></small></span></label></div>
+                    </div>
+                </section>
+
+                <section class="skade-card" aria-labelledby="skade-photos-heading"<?= $skadeCustomerMode ? ' data-skade-step="entry"' : '' ?>>
+                    <div class="skade-card-head"><span class="skade-step">3</span><div><h3 id="skade-photos-heading"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Photos (optional)' : 'Bilder (frivilligt)' ?></h3><p><?= ($portalLanguage ?? 'sv') === 'en' ? 'Add a photo of the damage and a photo of the front of the vehicle where the registration plate is visible. Sending without photos works too.' : 'Lägg till en bild på skadan och en bild på fordonets front där regnr syns. Det går även att skicka in utan bilder.' ?></p></div></div>
+                    <div class="skade-grid">
+                        <div class="skade-field">
+                            <div class="skade-label-row"><label class="skade-label" for="sk-photo-damage"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Damage photo' : 'Bild på skada' ?> <small>(<?= ($portalLanguage ?? 'sv') === 'en' ? 'optional' : 'frivillig' ?>)</small></label><?= $skadeWhyBtn('sk-photo-damage') ?></div><?= $skadeWhyPanel('sk-photo-damage') ?>
+                            <input type="file" id="sk-photo-damage" accept="image/jpeg,image/png" data-photo-target="sk-photo-damage-value" data-photo-key="photo_damage">
+                            <input type="hidden" name="s[photo_damage]" id="sk-photo-damage-value" value="<?= $skadeText('photo_damage') ?>">
+                            <div class="skade-photo-preview" id="sk-photo-damage-preview" hidden><img alt="<?= h(($portalLanguage ?? 'sv') === 'en' ? 'Preview of the damage photo' : 'Förhandsvisning av bilden på skadan') ?>"><button class="btn btn-outline" type="button" data-photo-remove="sk-photo-damage"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Remove photo' : 'Ta bort bild' ?></button></div>
+                            <small class="skade-help" id="sk-photo-damage-help"><?= ($portalLanguage ?? 'sv') === 'en' ? 'JPG or PNG, max 20 MB. The image is scaled down and stored with the form.' : 'JPG eller PNG, högst 20 MB. Bilden skalas ner och sparas med blanketten.' ?></small>
+                        </div>
+                        <div class="skade-field">
+                            <div class="skade-label-row"><label class="skade-label" for="sk-photo-front"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Photo of the vehicle front where the registration number is visible' : 'Bild på fordonets front där regnr syns' ?> <small>(<?= ($portalLanguage ?? 'sv') === 'en' ? 'optional' : 'frivillig' ?>)</small></label><?= $skadeWhyBtn('sk-photo-front') ?></div><?= $skadeWhyPanel('sk-photo-front') ?>
+                            <input type="file" id="sk-photo-front" accept="image/jpeg,image/png" data-photo-target="sk-photo-front-value" data-photo-key="photo_front">
+                            <input type="hidden" name="s[photo_front]" id="sk-photo-front-value" value="<?= $skadeText('photo_front') ?>">
+                            <div class="skade-photo-preview" id="sk-photo-front-preview" hidden><img alt="<?= h(($portalLanguage ?? 'sv') === 'en' ? 'Preview of the vehicle front photo' : 'Förhandsvisning av bilden på fordonets front') ?>"><button class="btn btn-outline" type="button" data-photo-remove="sk-photo-front"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Remove photo' : 'Ta bort bild' ?></button></div>
+                            <small class="skade-help" id="sk-photo-front-help"><?= ($portalLanguage ?? 'sv') === 'en' ? 'JPG or PNG, max 20 MB. The registration number must be visible in the photo.' : 'JPG eller PNG, högst 20 MB. Registreringsnumret ska synas på bilden.' ?></small>
+                        </div>
                     </div>
                 </section>
 
@@ -651,11 +784,12 @@ if (!$skadeCustomerMode && $skadeMailStatus === 'failed' && $skadeEmailRecordId 
                     <?php if ($skadeCustomerMode): ?><button class="btn btn-outline" type="button" id="skade-sign-back" hidden><?= ($portalLanguage ?? 'sv') === 'en' ? 'Back to review' : 'Tillbaka till granskning' ?></button><?php endif; ?>
                     <div class="skade-signature" aria-labelledby="skade-signature-title">
                         <p class="skade-signature-title" id="skade-signature-title"><?= $skadeCustomerMode ? 'Din digitala signatur' : 'Kundens digitala signatur' ?> <?php if ($skadeCustomerMode): ?><span class="skade-required">*</span><?php else: ?><small><?= ($portalLanguage ?? 'sv') === 'en' ? '(optional)' : '(frivillig)' ?></small><?php endif; ?></p>
-                        <p class="skade-signature-copy" id="skade-signature-help"><?= $skadeCustomerMode ? 'Skriv din namnteckning med finger eller Apple Pencil och lämna lite luft till rutans kanter. Tryck på Rensa signatur om du vill börja om.' : 'Låt kunden skriva sin signatur med finger eller penna och lämna lite luft till rutans kanter. Ritytan jämnar ut små ryck och ger blått bläck med diskret breddvariation; signaturen anpassas till originalrutans storlek i PDF:en. Lämna rutan tom för utskrift och handskriven underskrift.' ?></p>
-                        <canvas id="skade-signature-pad" class="skade-signature-canvas" width="1600" height="360" role="img" aria-label="<?= h($skadeCustomerMode ? 'Rita din signatur här' : 'Rita kundens signatur här') ?>" aria-describedby="skade-signature-help skade-signature-status" tabindex="0"></canvas>
+                        <p class="skade-signature-copy" id="skade-signature-help"><?= $skadeCustomerMode ? 'Skriv din namnteckning med finger eller Apple Pencil och lämna lite luft till rutans kanter. Tryck på Rensa signatur om du vill börja om.' : 'Låt kunden skriva sin signatur med finger eller penna och lämna lite luft till rutans kanter. Ritytan jämnar ut små ryck och ger djupblått bläck med naturlig breddvariation som en riktig penna; signaturen anpassas till originalrutans storlek i PDF:en. Lämna rutan tom för utskrift och handskriven underskrift.' ?></p>
+                        <canvas id="skade-signature-pad" class="skade-signature-canvas" width="1600" height="460" role="img" aria-label="<?= h($skadeCustomerMode ? 'Rita din signatur här' : 'Rita kundens signatur här') ?>" aria-describedby="skade-signature-help skade-signature-status" tabindex="0"></canvas>
                         <noscript><small class="skade-help"><?= $skadeCustomerMode ? 'Digital signering kräver JavaScript. Be personalen om hjälp.' : 'Ritning kräver JavaScript. Ni kan ändå skapa PDF:en utan digital signatur och låta kunden skriva under utskriften för hand.' ?></small></noscript>
                         <input type="hidden" name="s[signature_png]" id="skade-signature-png" value="<?= $skadeText('signature_png') ?>">
                         <div class="skade-signature-tools">
+                            <button class="btn btn-outline" type="button" id="skade-signature-expand" aria-expanded="false" hidden><?= ($portalLanguage ?? 'sv') === 'en' ? 'Larger signing area' : 'Signera i helskärmsvy' ?></button>
                             <button class="btn btn-outline" type="button" id="skade-signature-clear"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Clear signature' : 'Rensa signatur' ?></button>
                             <span class="skade-signature-status" id="skade-signature-status" aria-live="polite"><?= ($portalLanguage ?? 'sv') === 'en' ? 'No signature yet' : 'Ingen signatur ännu' ?></span>
                         </div>
@@ -676,7 +810,12 @@ if (!$skadeCustomerMode && $skadeMailStatus === 'failed' && $skadeEmailRecordId 
                         <small class="skade-signature-disclaimer"><?= $skadeCustomerMode ? 'Formuläruppgifterna och signaturen sparas i portalens privata lagring så personalen kan redigera skadeblanketten. Gallringen körs vid en portalöppning (högst en kontroll per 24 timmar) när ett år har gått sedan senaste ändring, annars sedan skapandet; den körs inte när portalen är stängd. PDF-versionerna behålls. Säkerhetskopior på servern gallras också; nedladdade ZIP-kopior och redan skickade mejl/bilagor utanför portalen påverkas inte. Signaturen bäddas in i PDF:en; mejl skickas endast om admin har valt en mottagare. En ritad signatur verifierar inte identiteten via BankID.' : 'Formuläruppgifterna och eventuell signatur sparas i portalens privata lagring för redigering. Gallringen körs vid en portalöppning (högst en kontroll per 24 timmar) när ett år har gått sedan senaste ändring, annars sedan skapandet; den körs inte när portalen är stängd. PDF-versionerna behålls. Säkerhetskopior på servern gallras också; nedladdade ZIP-kopior och redan skickade mejl/bilagor utanför portalen påverkas inte. PDF:en skickas endast om admin har valt en mottagare. Lämnas rutan tom kan PDF:en skrivas ut för handskriven underskrift. En ritad signatur verifierar inte kundens identitet via BankID.' ?></small>
                     </div>
                     <?php if (!$skadeCustomerMode): ?>
-                        <div class="skade-original-note"><span class="skade-mini-icon" aria-hidden="true">ⓘ</span><span>En ritad signatur placeras i originalets underskriftsruta. Lämna den tom om ni vill skriva ut blanketten utan underskrift; datumfältet och verkstadsuppgifterna kan kompletteras efteråt.</span></div>
+                        <div class="skade-field skade-signature-date-field">
+                            <div class="skade-label-row"><label class="skade-label" for="sk-signature-date">Påskrivet datum (frivilligt)</label><?= $skadeWhyBtn('sk-signature-date') ?></div><?= $skadeWhyPanel('sk-signature-date') ?>
+                            <input id="sk-signature-date" name="s[signature_date]" type="date" maxlength="10" autocomplete="off" value="<?= h($skadeText('signature_date')) ?>">
+                            <small class="skade-help">Välj det datum då blanketten skrevs under. Lämna tomt om den inte är påskriven — PDF:ens datumruta förblir då tom. Om en ritad signatur finns sätts dagens datum automatiskt.</small>
+                        </div>
+                        <div class="skade-original-note"><span class="skade-mini-icon" aria-hidden="true">ⓘ</span><span>En ritad signatur placeras i originalets underskriftsruta. Lämna den tom om ni vill skriva ut blanketten utan underskrift; påskrivet datum, datumfältet och verkstadsuppgifterna kan kompletteras efteråt.</span></div>
                     <?php endif; ?>
                     <div class="skade-form-actions">
                         <p><?= $skadeCustomerMode ? 'Kontrollera att allt är rätt innan du skickar uppgifterna.' : 'PDF:en sparas privat i arkivet. Loggen innehåller inte kund-, fordons- eller försäkringsuppgifter.' ?></p>
@@ -701,6 +840,7 @@ if (!$skadeCustomerMode && $skadeMailStatus === 'failed' && $skadeEmailRecordId 
                         <div class="skade-preview-links">
                             <a class="btn btn-main" href="<?= h($skadePreviewUrl) ?>" target="_blank" rel="noopener"><?= $skadePdfValid ? 'Öppna skapad PDF ↗' : 'Öppna original ↗' ?></a>
                             <a class="btn btn-outline" href="<?= h($skadePreviewDownloadUrl) ?>"><?= $skadePdfValid ? 'Ladda ned PDF' : 'Ladda ned original' ?></a>
+                            <button type="button" class="btn btn-outline" id="skade-print-preview"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Print' : 'Skriv ut' ?></button>
                             <?php if ($skadePdfValid && $skadeTemplateExists): ?>
                                 <a class="btn btn-outline" href="<?= h($skadeViewOriginal) ?>" target="_blank" rel="noopener"><?= ($portalLanguage ?? 'sv') === 'en' ? 'View original form' : 'Visa originalblankett' ?></a>
                             <?php endif; ?>
@@ -796,6 +936,8 @@ if (!$skadeCustomerMode && $skadeMailStatus === 'failed' && $skadeEmailRecordId 
     var form = document.getElementById('skade-form');
     if (!form) return;
     form.noValidate = true;
+    var customerLang = <?= json_encode(($portalLanguage ?? 'sv') === 'en' ? 'en' : 'sv') ?>;
+    function skMsg(sv, en) { return customerLang === 'en' ? en : sv; }
     var signatureRequired = form.getAttribute('data-signature-required') === '1';
     var signatureConfirmedInput = document.getElementById('skade-signature-confirmed');
     var validationAttempted = false;
@@ -884,29 +1026,40 @@ if (!$skadeCustomerMode && $skadeMailStatus === 'failed' && $skadeEmailRecordId 
     function getValidationMessage(field) {
         if (!field || field === canvas || field.type === 'hidden' || field.disabled) return '';
         var currentValue = String(field.value || '').trim();
-        if (field.required && field.type !== 'checkbox' && field.type !== 'radio' && !currentValue) return 'Fyll i det här fältet.';
+        if (field.required && field.type !== 'checkbox' && field.type !== 'radio' && !currentValue) return skMsg('Fyll i det här fältet.', 'Fill in this field.');
+        if (field.type === 'file' && field.dataset && field.dataset.photoTarget) {
+            if (field.dataset.photoError) return field.dataset.photoError;
+            var photoHidden = document.getElementById(field.dataset.photoTarget);
+            var photoValue = photoHidden ? String(photoHidden.value || '') : '';
+            if (!photoValue) return '';
+            if (photoValue.length > 550000) return skMsg('Bilden är för stor (max 550 kB). Välj en mindre bild.', 'The photo is too large (max 550 kB). Choose a smaller photo.');
+            if (photoValue.lastIndexOf('data:image/jpeg;base64,', 0) !== 0 && photoValue.lastIndexOf('data:image/png;base64,', 0) !== 0) {
+                return skMsg('Bilden måste vara en JPG eller PNG.', 'The photo must be a JPG or PNG.');
+            }
+            return '';
+        }
         if (field.id === 'sk-epost' && currentValue === '') return '';
         if (field.id === 'sk-datum' && currentValue !== '' && !normalizeSkadeDate(currentValue)) {
-            return 'Ange ett giltigt datum, t.ex. 2026-11-03 eller 03.11.2026.';
+            return skMsg('Ange ett giltigt datum, t.ex. 2026-11-03 eller 03.11.2026.', 'Enter a valid date, e.g. 2026-11-03 or 03.11.2026.');
         }
         if (field.id === 'sk-telefon' && currentValue !== '') {
             var phoneDigits = String(field.value).replace(/\D/g, '');
-            if (phoneDigits.length < 5) return field.required ? 'Ange minst fem siffror i telefonnumret.' : 'Ange minst fem siffror eller lämna telefonfältet tomt.';
+            if (phoneDigits.length < 5) return field.required ? skMsg('Ange minst fem siffror i telefonnumret.', 'Enter at least five digits in the phone number.') : skMsg('Ange minst fem siffror eller lämna telefonfältet tomt.', 'Enter at least five digits or leave the phone field empty.');
         }
         var validity = field.validity;
         if (!validity || validity.valid) return '';
         if (validity.valueMissing) {
-            if (field.type === 'checkbox') return 'Bekräfta uppgifterna genom att kryssa i rutan.';
-            if (field.id === 'sk-datum') return 'Ange skadedatum eller välj det i kalendern.';
-            return 'Fyll i det här fältet.';
+            if (field.type === 'checkbox') return skMsg('Bekräfta uppgifterna genom att kryssa i rutan.', 'Confirm the information by ticking the box.');
+            if (field.id === 'sk-datum') return skMsg('Ange skadedatum eller välj det i kalendern.', 'Enter the damage date or pick it in the calendar.');
+            return skMsg('Fyll i det här fältet.', 'Fill in this field.');
         }
-        if (validity.typeMismatch && field.type === 'email') return 'Skriv en giltig e-postadress.';
-        if (validity.patternMismatch && field.id === 'sk-regnr') return 'Ange 2–12 tecken med bokstäver, siffror eller bindestreck.';
-        if (validity.tooLong) return 'Värdet är för långt.';
-        if (validity.rangeUnderflow || validity.rangeOverflow) return 'Ange ett värde inom tillåtet intervall.';
-        if (validity.stepMismatch) return 'Ange ett giltigt heltal.';
-        if (validity.badInput) return 'Ange ett giltigt värde.';
-        return 'Kontrollera formatet på uppgiften.';
+        if (validity.typeMismatch && field.type === 'email') return skMsg('Skriv en giltig e-postadress.', 'Enter a valid email address.');
+        if (validity.patternMismatch && field.id === 'sk-regnr') return skMsg('Ange 2–12 tecken med bokstäver, siffror eller bindestreck.', 'Enter 2–12 characters with letters, digits or hyphens.');
+        if (validity.tooLong) return skMsg('Värdet är för långt.', 'The value is too long.');
+        if (validity.rangeUnderflow || validity.rangeOverflow) return skMsg('Ange ett värde inom tillåtet intervall.', 'Enter a value within the allowed range.');
+        if (validity.stepMismatch) return skMsg('Ange ett giltigt heltal.', 'Enter a valid integer.');
+        if (validity.badInput) return skMsg('Ange ett giltigt värde.', 'Enter a valid value.');
+        return skMsg('Kontrollera formatet på uppgiften.', 'Check the format of the entry.');
     }
     function validationContainer(field) {
         if (field.id === 'skade-signature-confirmed') return field.closest('.skade-signature');
@@ -989,6 +1142,7 @@ if (!$skadeCustomerMode && $skadeMailStatus === 'failed' && $skadeEmailRecordId 
     }
     function safeClientValidationField(field) {
         if (field === canvas) return 'signature_png';
+        if (field && field.dataset && field.dataset.photoKey) return field.dataset.photoKey;
         var name = field && typeof field.name === 'string' ? field.name : '';
         var match = /^s\[([a-z0-9_]+)\](?:\[\])?$/.exec(name);
         if (!match) return '';
@@ -998,7 +1152,8 @@ if (!$skadeCustomerMode && $skadeMailStatus === 'failed' && $skadeEmailRecordId 
             'stone_count', 'mount_time', 'glass_price', 'notes', 'wiper_price', 'washer_liters',
             'solar_price', 'payment_amount', 'signature_date', 'replacement_date', 'signature_png',
             'signature_confirmed', 'damage_cause', 'payment_method', 'glass_locations', 'actions',
-            'equipment', 'foretag', 'nya_torkarblad_bestalls', 'wiper_service', 'solar_film', 'consent'
+            'equipment', 'foretag', 'nya_torkarblad_bestalls', 'wiper_service', 'solar_film', 'consent',
+            'photo_damage', 'photo_front'
         ];
         return allowed.indexOf(match[1]) !== -1 ? match[1] : '';
     }
@@ -1037,8 +1192,29 @@ if (!$skadeCustomerMode && $skadeMailStatus === 'failed' && $skadeEmailRecordId 
             keepalive: true
         }).catch(function () {});
     }
+    (function setupOptionalSkadeFields() {
+        ['sk-epost', 'sk-matarstallning', 'sk-plats', 'sk-skadenr'].forEach(function (id) {
+            var field = document.getElementById(id), wrapper = field && field.closest('.skade-field');
+            var grid = wrapper && wrapper.parentNode;
+            if (!grid || field.required) return;
+            var details = Array.prototype.find.call(grid.children, function (child) { return child.classList.contains('skade-more-fields'); });
+            if (!details) {
+                details = document.createElement('details'); details.className = 'skade-more-fields';
+                var summary = document.createElement('summary'); summary.textContent = skMsg('Fler uppgifter (frivilligt)', 'More information (optional)');
+                var content = document.createElement('div'); content.className = 'skade-grid';
+                details.append(summary, content); grid.appendChild(details);
+            }
+            details.querySelector('.skade-grid').appendChild(wrapper);
+            if (field.value.trim() !== '') details.open = true;
+        });
+        form.addEventListener('invalid', function (event) {
+            var details = event.target.closest('.skade-more-fields'); if (details) details.open = true;
+        }, true);
+    }());
     function focusInvalidField(field) {
         if (!field) return;
+        var optionalGroup = field.closest('.skade-more-fields');
+        if (optionalGroup) optionalGroup.open = true;
         try {
             if (typeof field.scrollIntoView === 'function') field.scrollIntoView({ behavior: 'smooth', block: 'center' });
         } catch (error) {}
@@ -1056,7 +1232,6 @@ if (!$skadeCustomerMode && $skadeMailStatus === 'failed' && $skadeEmailRecordId 
     var reviewBack = document.getElementById('skade-review-back');
     var reviewContinue = document.getElementById('skade-review-continue');
     var signBack = document.getElementById('skade-sign-back');
-    var customerLang = <?= json_encode(($portalLanguage ?? 'sv') === 'en' ? 'en' : 'sv') ?>;
     function showCustomerStep(step) {
         customerStep = step;
         entrySections.forEach(function (section) { section.hidden = step !== 'entry'; });
@@ -1100,6 +1275,22 @@ if (!$skadeCustomerMode && $skadeMailStatus === 'failed' && $skadeEmailRecordId 
             edit.addEventListener('click', function () { showCustomerStep('entry'); focusInvalidField(field); });
             item.append(dt, dd, edit);
             (['sk-namn','sk-regnr','sk-datum'].indexOf(id) !== -1 ? reviewList : reviewExtra).appendChild(item);
+        });
+        [['sk-photo-damage', 'Bild på skada'], ['sk-photo-front', 'Bild på fordonets front']].forEach(function (photoPair) {
+            var fileInput = document.getElementById(photoPair[0]);
+            if (!fileInput) return;
+            var hidden = photoHiddenFor(fileInput);
+            var hasPhoto = !!(hidden && hidden.value);
+            var item = document.createElement('div'); item.className = 'skade-review-item';
+            var dt = document.createElement('dt'); dt.textContent = photoPair[1];
+            var dd = document.createElement('dd');
+            dd.textContent = hasPhoto ? (customerLang === 'en' ? 'Photo added' : 'Bild tillagd') : (customerLang === 'en' ? 'No photo' : 'Inge bild');
+            var edit = document.createElement('button'); edit.type = 'button'; edit.className = 'btn btn-outline';
+            edit.textContent = customerLang === 'en' ? 'Change' : 'Ändra';
+            edit.setAttribute('aria-label', (customerLang === 'en' ? 'Change ' : 'Ändra ') + photoPair[1]);
+            edit.addEventListener('click', function () { showCustomerStep('entry'); focusInvalidField(fileInput); });
+            item.append(dt, dd, edit);
+            reviewExtra.appendChild(item);
         });
     }
     function openCustomerReview() {
@@ -1290,8 +1481,10 @@ if (!$skadeCustomerMode && $skadeMailStatus === 'failed' && $skadeEmailRecordId 
     if (canvas && signatureInput) {
         var signaturePad = window.TadegaSignaturePad && typeof window.TadegaSignaturePad.attach === 'function'
             ? window.TadegaSignaturePad.attach(canvas, {
-                color: '#0751a6',
+                color: '#1a3f96',
                 baseWidthCssPx: 2.6,
+                speedThinBase: 1.18,
+                speedThinRange: 0.42,
                 background: null,
                 onStart: function () {
                     setSignatureStatus(<?= json_encode(($portalLanguage ?? 'sv') === 'en' ? "Draw the signature in a calm, continuous stroke." : "Skriv signaturen i ett lugnt, sammanhängande drag.", JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>);
@@ -1302,6 +1495,51 @@ if (!$skadeCustomerMode && $skadeMailStatus === 'failed' && $skadeEmailRecordId 
             })
             : null;
         var context = signaturePad ? signaturePad.context : null;
+        (function setupExpandedSignature() {
+            var button = document.getElementById('skade-signature-expand');
+            var card = canvas.closest('.skade-signature');
+            if (!button || !card || !signaturePad || !context) return;
+            button.hidden = false;
+            var expanded = false, ratio = 1, oldStyle = null, oldRole = card.getAttribute('role');
+            function fitCanvas() {
+                if (!expanded) return;
+                var width = Math.max(100, Math.min(window.innerWidth - 48, (window.innerHeight - 180) * ratio));
+                canvas.style.setProperty('width', width + 'px', 'important');
+                canvas.style.setProperty('height', (width / ratio) + 'px', 'important');
+                signaturePad.resize();
+            }
+            function closeExpanded() {
+                if (!expanded) return;
+                expanded = false; card.classList.remove('is-expanded'); document.body.classList.remove('skade-signing-expanded');
+                if (oldStyle === null) canvas.removeAttribute('style'); else canvas.setAttribute('style', oldStyle);
+                if (oldRole) card.setAttribute('role', oldRole); else card.removeAttribute('role');
+                card.removeAttribute('aria-modal');
+                button.setAttribute('aria-expanded', 'false'); button.textContent = skMsg('Signera i helskärmsvy', 'Larger signing area');
+                signaturePad.resize(); button.focus();
+            }
+            button.addEventListener('click', function () {
+                if (expanded) { closeExpanded(); return; }
+                var bounds = canvas.getBoundingClientRect();
+                ratio = bounds.width > 0 && bounds.height > 0 ? bounds.width / bounds.height : canvas.width / canvas.height;
+                oldStyle = canvas.getAttribute('style');
+                expanded = true; card.classList.add('is-expanded'); document.body.classList.add('skade-signing-expanded');
+                card.setAttribute('role', 'dialog'); card.setAttribute('aria-modal', 'true');
+                button.setAttribute('aria-expanded', 'true'); button.textContent = skMsg('Klar – tillbaka till formuläret', 'Done – back to form');
+                fitCanvas(); canvas.focus();
+            });
+            document.addEventListener('keydown', function (event) {
+                if (!expanded) return;
+                if (event.key === 'Escape') { event.preventDefault(); closeExpanded(); }
+                if (event.key === 'Tab') {
+                    var targets = [canvas, button, clearButton].filter(Boolean), index = targets.indexOf(document.activeElement);
+                    event.preventDefault(); targets[(index + (event.shiftKey ? -1 : 1) + targets.length) % targets.length].focus();
+                }
+            });
+            document.addEventListener('focusin', function (event) { if (expanded && !card.contains(event.target)) canvas.focus(); });
+            window.addEventListener('resize', fitCanvas);
+            form.addEventListener('submit', function (event) { if (expanded) { event.preventDefault(); closeExpanded(); } });
+        }());
+
         if (signaturePad && context) {
             if (signatureInput.value.indexOf('data:image/png;base64,') === 0) {
                 var savedSignatureImage = new Image();
@@ -1413,6 +1651,140 @@ if (!$skadeCustomerMode && $skadeMailStatus === 'failed' && $skadeEmailRecordId 
         }
     }
 
+    // Optional photos: FileReader → Image → canvas downscale. The hidden input keeps
+    // the data URI; on failure the previous value is kept and only the file selection
+    // is cleared so an earlier good photo is never lost.
+    function photoHiddenFor(fileInput) {
+        return fileInput && fileInput.dataset && fileInput.dataset.photoTarget
+            ? document.getElementById(fileInput.dataset.photoTarget)
+            : null;
+    }
+    function photoPreviewFor(fileInput) {
+        return fileInput && fileInput.id ? document.getElementById(fileInput.id + '-preview') : null;
+    }
+    function syncPhotoPreview(fileInput) {
+        var hidden = photoHiddenFor(fileInput);
+        var preview = photoPreviewFor(fileInput);
+        if (!preview) return;
+        var hasPhoto = !!(hidden && hidden.value);
+        var hasError = !!(fileInput.dataset && fileInput.dataset.photoError);
+        preview.hidden = !(hasPhoto || hasError);
+        var img = preview.querySelector('img');
+        if (img) {
+            if (hasPhoto) { img.src = hidden.value; img.hidden = false; }
+            else { img.removeAttribute('src'); img.hidden = true; }
+        }
+        var removeButton = preview.querySelector('[data-photo-remove]');
+        if (removeButton) removeButton.hidden = !hasPhoto;
+    }
+    function failPhotoCapture(fileInput, message) {
+        fileInput.dataset.photoError = message;
+        fileInput.value = '';
+        syncPhotoPreview(fileInput);
+        updateProgress();
+        if (validationAttempted) validateField(fileInput);
+    }
+    function finishPhotoCapture(fileInput, dataUri) {
+        var hidden = photoHiddenFor(fileInput);
+        if (!hidden || typeof dataUri !== 'string' || !dataUri) {
+            failPhotoCapture(fileInput, skMsg('Bilden kunde inte sparas. Försök igen eller välj en annan bild.', 'The photo could not be saved. Try again or choose another photo.'));
+            return;
+        }
+        hidden.value = dataUri;
+        delete fileInput.dataset.photoError;
+        syncPhotoPreview(fileInput);
+        updateProgress();
+        if (validationAttempted) validateField(fileInput);
+    }
+    function capturePhoto(fileInput) {
+        var file = fileInput.files && fileInput.files[0];
+        if (!file) return;
+        if (!/^image\//.test(String(file.type || ''))) {
+            failPhotoCapture(fileInput, skMsg('Välj en bild i formatet JPG eller PNG.', 'Choose a photo in JPG or PNG format.'));
+            return;
+        }
+        if (file.size > 20 * 1024 * 1024) {
+            failPhotoCapture(fileInput, skMsg('Bilden är för stor (max 20 MB). Välj en mindre bild.', 'The photo is too large (max 20 MB). Choose a smaller photo.'));
+            return;
+        }
+        fileInput.dataset.photoError = skMsg('Bilden bearbetas…', 'Processing photo…');
+        syncPhotoPreview(fileInput);
+        updateProgress();
+        if (validationAttempted) validateField(fileInput);
+        var reader = new FileReader();
+        reader.onerror = function () {
+            failPhotoCapture(fileInput, skMsg('Bilden kunde inte läsas. Försök igen eller välj en annan bild.', 'The photo could not be read. Try again or choose another photo.'));
+        };
+        reader.onload = function () {
+            var img = new Image();
+            img.onerror = function () {
+                failPhotoCapture(fileInput, skMsg('Bilden kunde inte läsas. Välj en JPG eller PNG.', 'The photo could not be read. Choose a JPG or PNG.'));
+            };
+            img.onload = function () {
+                try {
+                    if (img.naturalWidth < 200 || img.naturalHeight < 200) {
+                        failPhotoCapture(fileInput, skMsg('Bilden är för liten (minst 200×200 pixlar).', 'The photo is too small (at least 200×200 pixels).'));
+                        return;
+                    }
+                    var maxEdge = 1600;
+                    var scale = Math.min(1, maxEdge / Math.max(img.naturalWidth, img.naturalHeight));
+                    var width = Math.max(1, Math.round(img.naturalWidth * scale));
+                    var height = Math.max(1, Math.round(img.naturalHeight * scale));
+                    var workCanvas = document.createElement('canvas');
+                    var workContext = workCanvas.getContext('2d');
+                    if (!workContext || typeof workCanvas.toDataURL !== 'function') {
+                        failPhotoCapture(fileInput, skMsg('Bilden kunde inte bearbetas. Försök igen eller välj en annan bild.', 'The photo could not be processed. Try again or choose another photo.'));
+                        return;
+                    }
+                    var dataUri = '';
+                    var edge = 1;
+                    while (edge >= 0.25 && !dataUri) {
+                        workCanvas.width = Math.max(1, Math.round(width * edge));
+                        workCanvas.height = Math.max(1, Math.round(height * edge));
+                        workContext.drawImage(img, 0, 0, workCanvas.width, workCanvas.height);
+                        var quality = 0.82;
+                        while (quality >= 0.55 && !dataUri) {
+                            var candidate = workCanvas.toDataURL('image/jpeg', Math.round(quality * 100) / 100);
+                            if (typeof candidate === 'string' && candidate.length > 0 && candidate.length <= 540000) {
+                                dataUri = candidate;
+                            }
+                            quality = Math.round((quality - 0.09) * 100) / 100;
+                        }
+                        if (!dataUri) edge = Math.round(edge * 0.75 * 100) / 100;
+                    }
+                    if (!dataUri) {
+                        failPhotoCapture(fileInput, skMsg('Bilden kunde inte komprimeras tillräckligt. Välj en mindre bild.', 'The photo could not be compressed enough. Choose a smaller photo.'));
+                        return;
+                    }
+                    finishPhotoCapture(fileInput, dataUri);
+                } catch (error) {
+                    failPhotoCapture(fileInput, skMsg('Bilden kunde inte bearbetas. Försök igen eller välj en annan bild.', 'The photo could not be processed. Try again or choose another photo.'));
+                }
+            };
+            img.src = String(reader.result || '');
+        };
+        reader.readAsDataURL(file);
+    }
+    Array.prototype.forEach.call(form.querySelectorAll('input[type="file"][data-photo-target]'), function (fileInput) {
+        syncPhotoPreview(fileInput);
+        fileInput.addEventListener('change', function () {
+            capturePhoto(fileInput);
+        });
+        var preview = photoPreviewFor(fileInput);
+        var removeButton = preview && preview.querySelector('[data-photo-remove]');
+        if (removeButton) {
+            removeButton.addEventListener('click', function () {
+                var hidden = photoHiddenFor(fileInput);
+                if (hidden) hidden.value = '';
+                fileInput.value = '';
+                delete fileInput.dataset.photoError;
+                syncPhotoPreview(fileInput);
+                updateProgress();
+                if (validationAttempted) validateField(fileInput);
+                fileInput.focus();
+            });
+        }
+    });
     function handleFormChange(event) {
         <?php if ($skadeCustomerMode): ?>
         if (event.target.closest('[data-skade-step="entry"]') && signatureConfirmedInput && signatureConfirmedInput.checked) {
@@ -1426,6 +1798,7 @@ if (!$skadeCustomerMode && $skadeMailStatus === 'failed' && $skadeEmailRecordId 
     form.addEventListener('input', handleFormChange);
     form.addEventListener('change', handleFormChange);
     form.addEventListener('submit', function (event) {
+        if (event.defaultPrevented) return;
         if (formSubmitting) {
             event.preventDefault();
             return;
@@ -1450,8 +1823,38 @@ if (!$skadeCustomerMode && $skadeMailStatus === 'failed' && $skadeEmailRecordId 
         }
     });
     window.addEventListener('pageshow', function () { formSubmitting = false; });
+    var skadePrintButtons = document.querySelectorAll('#skade-print-pdf, #skade-print-preview');
+    Array.prototype.forEach.call(skadePrintButtons, function (skadePrintButton) {
+        skadePrintButton.addEventListener('click', function () { window.print(); });
+    });
     syncSignatureConfirmationRequirement();
     updateProgress();
+    // Server-rejected photos: mark the file inputs so validateForm() below flags them
+    // even when the retained value passes client-side format checks (e.g. dimensions).
+    var invalidPhotoKeys = (form.getAttribute('data-invalid-photos') || '').split(/\s+/).filter(Boolean);
+    invalidPhotoKeys.forEach(function (photoKey) {
+        var photoInput = form.querySelector('input[type="file"][data-photo-key="' + photoKey + '"]');
+        if (photoInput && !photoInput.dataset.photoError) {
+            photoInput.dataset.photoError = skMsg('Bilden kunde inte användas. Välj en JPG eller PNG på 200–4000 pixlar och högst 550 kB.', 'The photo could not be used. Choose a JPG or PNG of 200–4000 pixels and at most 550 kB.');
+            syncPhotoPreview(photoInput);
+        }
+    });
+    // A server-side validation error (e.g. a missed required field) re-renders the
+    // form with every entered value still in the inputs, but the photo previews and
+    // the drawn signature are rebuilt from their hidden values on load. Re-sync them
+    // explicitly here so the customer can see at a glance that nothing was lost.
+    Array.prototype.forEach.call(form.querySelectorAll('input[type="file"][data-photo-target]'), function (photoInput) {
+        syncPhotoPreview(photoInput);
+    });
+    if (signaturePad && context && signatureInput && signatureInput.value.indexOf('data:image/png;base64,') === 0) {
+        var keepSignatureImage = new Image();
+        keepSignatureImage.onload = function () {
+            signaturePad.setBaseImage(keepSignatureImage);
+            syncSignatureConfirmationRequirement();
+            updateProgress();
+        };
+        keepSignatureImage.src = signatureInput.value;
+    }
     if (form.getAttribute('data-validation-error') === '1') {
         validationAttempted = true;
         var serverFirstInvalid = validateForm();
@@ -1462,5 +1865,76 @@ if (!$skadeCustomerMode && $skadeMailStatus === 'failed' && $skadeEmailRecordId 
             focusInvalidField(serverFirstInvalid);
         }
     }
+
+    form.addEventListener('click', function (event) {
+        var btn = event.target && event.target.closest ? event.target.closest('.skade-help-btn') : null;
+        if (!btn || !form.contains(btn)) return;
+        var panel = document.getElementById(btn.getAttribute('aria-controls') || '');
+        if (!panel) return;
+        var open = btn.getAttribute('aria-expanded') === 'true';
+        btn.setAttribute('aria-expanded', open ? 'false' : 'true');
+        panel.hidden = open;
+    });
+    <?php if ($skadeCustomerMode): ?>
+    /* Enter in a field moves focus to the next required field instead of
+       submitting; when no required field remains it moves to the next step
+       action (review/continue/submit). */
+    form.addEventListener('keydown', function (event) {
+        if (event.key !== 'Enter' || event.isComposing) return;
+        var target = event.target;
+        if (!target || !form.contains(target)) return;
+        if (target.tagName !== 'INPUT' && target.tagName !== 'TEXTAREA' && target.tagName !== 'SELECT') return;
+        var targetType = (target.type || '').toLowerCase();
+        if (target.tagName === 'INPUT' && ['checkbox', 'radio', 'button', 'submit', 'image', 'reset', 'color', 'range'].indexOf(targetType) !== -1) return;
+        event.preventDefault();
+        var fields = Array.prototype.slice.call(form.querySelectorAll('input, textarea, select')).filter(function (field) {
+            if (field.disabled || !form.contains(field)) return false;
+            var fieldType = (field.type || '').toLowerCase();
+            if (fieldType === 'hidden' || fieldType === 'submit' || fieldType === 'button' || fieldType === 'checkbox' || fieldType === 'radio') return false;
+            return !field.closest('[hidden]');
+        });
+        var start = fields.indexOf(target);
+        var next = null;
+        for (var i = start + 1; i < fields.length; i++) {
+            if (fields[i].required) { next = fields[i]; break; }
+        }
+        if (next) { focusInvalidField(next); return; }
+        var actionTarget = null;
+        if (customerStep === 'entry' && reviewOpen && !reviewOpen.hidden) actionTarget = reviewOpen;
+        else if (customerStep === 'review' && reviewContinue && !reviewContinue.hidden) actionTarget = reviewContinue;
+        else actionTarget = form.querySelector('.skade-form-actions button[type="submit"]');
+        if (actionTarget) focusInvalidField(actionTarget);
+    });
+    <?php endif; ?>
+    form.addEventListener('keydown', function (event) {
+        if (event.key !== 'Escape') return;
+        var openBtn = form.querySelector('.skade-help-btn[aria-expanded="true"]');
+        if (!openBtn) return;
+        openBtn.setAttribute('aria-expanded', 'false');
+        var openPanel = document.getElementById(openBtn.getAttribute('aria-controls') || '');
+        if (openPanel) openPanel.hidden = true;
+        openBtn.focus();
+    });
+    /* Personal number and phone accept digits only while typing: letters are
+       stripped, separators (+, spaces, dashes, parentheses) stay. */
+    (function () {
+        var digitOnlyIds = ['sk-personnr', 'sk-telefon'];
+        digitOnlyIds.forEach(function (id) {
+            var input = document.getElementById(id);
+            if (!input) return;
+            input.addEventListener('input', function () {
+                var cleaned = String(input.value).replace(/[A-Za-z\u00c0-\u024f]/g, '');
+                if (cleaned === input.value) return;
+                var start = null;
+                var end = null;
+                try { start = input.selectionStart; end = input.selectionEnd; } catch (ignored) {}
+                input.value = cleaned;
+                if (start !== null && start === end && typeof input.setSelectionRange === 'function') {
+                    var position = Math.min(start, cleaned.length);
+                    try { input.setSelectionRange(position, position); } catch (ignored) {}
+                }
+            });
+        });
+    }());
 }());
 </script>

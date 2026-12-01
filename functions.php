@@ -477,7 +477,8 @@ function create_backup(): string|false
     // central-admin auth or rate-limit files, session, remember-token, or diagnostic secret files to downloadable backups.
     // The skade record file is added separately below after applying its retention rule.
     $files = [
-        'storage/customers.json', 'storage/inventory.json', 'storage/saved_protocols.json',
+        'storage/customers.json', 'storage/invoice_articles.json', 'storage/protocol_articles.json',
+        'storage/inventory.json', 'storage/saved_protocols.json',
         'storage/saved_invoices.json',
         'workplaces.json', 'inventory_units.json', 'inventory_transactions.json', 'inventory_sessions.json', 'inventory_users.json',
     ];

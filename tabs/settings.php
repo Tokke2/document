@@ -14,19 +14,32 @@ $messages = [
 ];
 $notice = $messages[$messageKey] ?? null;
 
+// Sub-view "Profiler": only apps that use their own profile systems are
+// offered, and only an invoice admin (the role allowed to create profiles)
+// sees the sub-tab at all. Calendar reuses invoice profiles; the kiosk,
+// archive, search and calendar apps create no profiles here.
+$settingsInvoiceSession = portal_invoice_auth_current_user();
+$settingsIsProfileAdmin = is_array($settingsInvoiceSession) && ($settingsInvoiceSession['role'] ?? '') === 'admin';
+$settingsProfileApps = [];
+if ($settingsIsProfileAdmin) {
+    if (($invoiceSetupState ?? '') === 'configured') {
+        $settingsProfileApps[] = 'invoice';
+    }
+    $settingsProfileApps[] = 'protocol';
+}
+$settingsSub = isset($_GET['sub']) && is_string($_GET['sub']) ? $_GET['sub'] : 'allmant';
+if (!in_array($settingsSub, ['allmant', 'profiler'], true) || ($settingsSub === 'profiler' && $settingsProfileApps === [])) {
+    $settingsSub = 'allmant';
+}
+$settingsInvoiceProfiles = $settingsSub === 'profiler' && in_array('invoice', $settingsProfileApps, true)
+    ? portal_invoice_auth_admin_users()
+    : [];
+$settingsProtocolProfiles = $settingsSub === 'profiler' && in_array('protocol', $settingsProfileApps, true)
+    ? portal_protocol_auth_admin_users()
+    : [];
+
 $notificationEmail = $settings['notification_email'] ?? '';
 $notificationEmail = is_string($notificationEmail) ? $notificationEmail : '';
-
-$svgDir = __DIR__ . '/../svg';
-$svgFiles = [];
-if (is_dir($svgDir) && !is_link($svgDir)) {
-    foreach (glob($svgDir . '/*.svg') ?: [] as $path) {
-        if (is_file($path) && !is_link($path)) {
-            $svgFiles[] = $path;
-        }
-    }
-    sort($svgFiles, SORT_NATURAL | SORT_FLAG_CASE);
-}
 
 $backupDir = __DIR__ . '/../storage/backups';
 $backupFiles = [];
@@ -49,6 +62,13 @@ if (is_dir($backupDir) && !is_link($backupDir)) {
 usort($backupFiles, static function (array $left, array $right): int {
     return ($right['modified'] ?? 0) <=> ($left['modified'] ?? 0);
 });
+
+$registerBackupStatus = function_exists('portal_register_backup_status') ? portal_register_backup_status(dirname(__DIR__)) : null;
+$registerBackupDates = function_exists('portal_register_backup_dates') ? portal_register_backup_dates(dirname(__DIR__)) : [];
+$registerBackupToday = (new DateTimeImmutable('now', new DateTimeZone('Europe/Stockholm')))->format('Y-m-d');
+$registerBackupCurrent = is_array($registerBackupStatus) && ($registerBackupStatus['ok'] ?? false)
+    && ($registerBackupStatus['date'] ?? '') === $registerBackupToday
+    && portal_register_backup_path(dirname(__DIR__), $registerBackupToday) !== null;
 
 $phpSupported = PHP_VERSION_ID >= 80500;
 $zipSupported = class_exists(ZipArchive::class);
@@ -103,6 +123,21 @@ $csrfAvailable = csrf_token() !== '';
     .settings-logo { display:grid; align-content:center; justify-items:center; gap:8px; min-height:105px; padding:11px; border:1px solid #e3eaee; border-radius:12px; background:#fbfdfe; text-align:center; }
     .settings-logo img { display:block; width:100%; max-height:58px; object-fit:contain; }
     .settings-logo span { max-width:100%; color:#61737e; font-size:.66rem; overflow-wrap:anywhere; }
+    .settings-brand-preview { display:flex; flex-wrap:wrap; align-items:center; gap:16px; margin:0 0 16px; padding:14px; border:1px solid #e3eaee; border-radius:12px; background:#fbfdfe; }
+    .settings-brand-preview img { display:block; width:min(440px,100%); height:auto; }
+    .settings-brand-preview-copy { flex:1 1 240px; min-width:0; }
+    .settings-brand-preview-copy .settings-help { margin:0 0 10px; }
+    .settings-subnav { display:flex; flex-wrap:wrap; gap:8px; margin:0 0 16px; }
+    .settings-subnav a { display:inline-flex; align-items:center; min-height:40px; padding:8px 14px; border:1px solid var(--sp-line); border-radius:11px; background:#fff; color:#34505d; font-size:.8rem; font-weight:760; text-decoration:none; }
+    .settings-subnav a[aria-current="page"] { border-color:#0d7087; background:#0d7087; color:#fff; }
+    .settings-profile-grid { display:grid; gap:16px; }
+    .settings-profile-intro { padding:16px 18px; border:1px solid var(--sp-line); border-radius:16px; background:#fff; box-shadow:var(--sp-shadow); }
+    .settings-profile-intro p { margin:6px 0 0; color:var(--sp-muted); font-size:.8rem; line-height:1.5; }
+    .settings-profile-form .settings-profile-fields { display:grid; grid-template-columns:repeat(auto-fit,minmax(190px,1fr)); gap:12px; margin-bottom:14px; }
+    .settings-profile-list { display:grid; gap:8px; margin-top:10px; }
+    .settings-profile-row { display:flex; flex-wrap:wrap; align-items:center; gap:10px; padding:10px 12px; border:1px solid var(--sp-line); border-radius:11px; background:#fbfdfe; font-size:.78rem; }
+    .settings-profile-row span { color:var(--sp-muted); }
+    .settings-profile-row .settings-profile-role { font-weight:760; color:#173747; }
     .settings-empty { padding:14px; border:1px dashed #cad8de; border-radius:11px; color:var(--sp-muted); font-size:.77rem; text-align:center; }
     .settings-backup-list { display:grid; gap:8px; margin-top:13px; }
     .settings-backup-row { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:10px 11px; border:1px solid #e4ebef; border-radius:11px; background:#fbfdfe; }
@@ -131,9 +166,10 @@ $csrfAvailable = csrf_token() !== '';
                 <p><?= ($portalLanguage ?? 'sv') === 'en' ? 'Manage email, logos and backups in one place.' : 'Hantera e-post, logotyper och säkerhetskopior från en samlad vy.' ?></p>
             </div>
         </div>
-        <div class="settings-runtime" aria-label="PHP-version <?= h(PHP_VERSION) ?>">
+        <div class="settings-runtime" aria-label="PHP-version <?= h(PHP_VERSION) ?>, portalversion <?= h($portalVersionLabel ?? '') ?>">
             <span class="settings-runtime-dot <?= $phpSupported ? '' : 'is-warning' ?>" aria-hidden="true"></span>
             <div><strong>PHP <?= h(PHP_VERSION) ?></strong><small><?= $phpSupported ? 'Målversion 8.5 uppfylld' : 'Uppgradera till PHP 8.5' ?></small></div>
+            <div class="settings-runtime-version"><strong>Version <?= h($portalVersionLabel ?? '-') ?></strong><small><?= ($portalLanguage ?? 'sv') === 'en' ? 'Portal version' : 'Portalversion' ?></small></div>
         </div>
     </header>
 
@@ -144,9 +180,16 @@ $csrfAvailable = csrf_token() !== '';
         </div>
     <?php endif; ?>
 
+    <?php if ($settingsProfileApps !== []): ?>
+        <nav class="settings-subnav" aria-label="<?= ($portalLanguage ?? 'sv') === 'en' ? 'Settings views' : 'Inställningsvyer' ?>">
+            <a href="?tab=settings" <?= $settingsSub === 'allmant' ? 'aria-current="page"' : '' ?>><?= ($portalLanguage ?? 'sv') === 'en' ? 'General' : 'Allmänt' ?></a>
+            <a href="?tab=settings&amp;sub=profiler" <?= $settingsSub === 'profiler' ? 'aria-current="page"' : '' ?>><?= ($portalLanguage ?? 'sv') === 'en' ? 'Profiles' : 'Profiler' ?></a>
+        </nav>
+    <?php endif; ?>
+    <?php if ($settingsSub === 'allmant'): ?>
     <div class="settings-stats" aria-label="Inställningsöversikt">
         <div class="settings-stat"><span class="settings-stat-icon" aria-hidden="true">✉</span><div><span class="settings-stat-label"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Primary notification' : 'Primär avisering' ?></span><strong><?= h($notificationEmail !== '' ? $notificationEmail : 'Inte angiven') ?></strong></div></div>
-        <div class="settings-stat"><span class="settings-stat-icon" aria-hidden="true">◇</span><div><span class="settings-stat-label"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Sanitized SVG logos' : 'Sanerade SVG-logotyper' ?></span><strong><?= count($svgFiles) ?> tillgängliga</strong></div></div>
+        <div class="settings-stat"><span class="settings-stat-icon" aria-hidden="true">◇</span><div><span class="settings-stat-label"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Application logo' : 'Appens logotyp' ?></span><strong><?= ($portalLanguage ?? 'sv') === 'en' ? 'Locked original' : 'Låst original' ?></strong></div></div>
         <div class="settings-stat"><span class="settings-stat-icon" aria-hidden="true">▣</span><div><span class="settings-stat-label"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Private backups' : 'Privata säkerhetskopior' ?></span><strong><?= count($backupFiles) ?> sparade</strong></div></div>
     </div>
 
@@ -167,35 +210,36 @@ $csrfAvailable = csrf_token() !== '';
             </section>
 
             <section class="settings-card" aria-labelledby="settings-logo-title">
-                <div class="settings-card-head"><span class="settings-card-icon" aria-hidden="true">◇</span><div><h2 id="settings-logo-title"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Branding and logos' : 'Varumärke och logotyper' ?></h2><p><?= ($portalLanguage ?? 'sv') === 'en' ? 'Upload an SVG logo. The file is sanitized before storage and can then be previewed here.' : 'Ladda upp en SVG-logotyp. Filen saneras före lagring och kan därefter förhandsvisas här.' ?></p></div></div>
-                <form method="post" action="?tab=settings" enctype="multipart/form-data">
-                    <input type="hidden" name="action" value="upload_logo">
-                    <?= csrf_field() ?>
-                    <label class="settings-label" for="logo-file"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Choose SVG file' : 'Välj SVG-fil' ?> <span class="settings-label-note">(max 512 KB)</span></label>
-                    <input class="settings-input" id="logo-file" type="file" name="logo_file" accept=".svg,image/svg+xml" required aria-describedby="logo-file-help">
-                    <small class="settings-help" id="logo-file-help"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Scripts, external links and active SVG elements are removed. Select the active logo in Administration to display it in the portal header.' : 'Script, externa länkar och aktiva SVG-element tas bort. Välj aktiv logotyp i Adminpanelen för att visa den i portalens sidhuvud.' ?></small>
-                    <div class="settings-form-actions"><button class="btn btn-main" type="submit"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Upload and review' : 'Ladda upp och granska' ?></button></div>
-                </form>
-                <div class="settings-divider"></div>
-                <h3 class="settings-subheading"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Available uploads' : 'Tillgängliga uppladdningar' ?></h3>
-                <?php if ($svgFiles !== []): ?>
-                    <div class="settings-logo-grid">
-                        <?php foreach ($svgFiles as $svgPath): $fileName = basename($svgPath); ?>
-                            <div class="settings-logo">
-                                <img src="?view_file=<?= rawurlencode('svg/' . $fileName) ?>" alt="Förhandsvisning av <?= h($fileName) ?>" loading="lazy">
-                                <span><?= h($fileName) ?></span>
-                            </div>
-                        <?php endforeach; ?>
+                <div class="settings-card-head"><span class="settings-card-icon" aria-hidden="true">◇</span><div><h2 id="settings-logo-title"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Branding and logos' : 'Varumärke och logotyper' ?></h2><p><?= ($portalLanguage ?? 'sv') === 'en' ? 'The approved logo is locked in the app. Download an editable vector copy for print; editing that copy does not change the app.' : 'Den godkända logotypen är låst i appen. Ladda ner en redigerbar vektorkopia för tryck; ändringar i kopian påverkar inte appen.' ?></p></div></div>
+                <div class="settings-brand-preview">
+                    <img src="?view_file=assets/tadega-logo.svg" alt="Dokumentportalen" width="440" height="106" loading="lazy">
+                    <div class="settings-brand-preview-copy">
+                        <p class="settings-help"><?= ($portalLanguage ?? 'sv') === 'en' ? 'The print SVG contains editable vector shapes and text. Open in Inkscape or Illustrator. Use Inter ExtraBold or convert text to outlines before printing. The outlined SVG needs no font.' : 'Tryck-SVG:n innehåller redigerbara vektorformer och text. Öppna i Inkscape eller Illustrator. Använd Inter ExtraBold eller konvertera texten till banor före tryck. SVG:n med konturer kräver ingen font.' ?></p>
+                        <a class="btn btn-outline" href="?download_file=assets/tadega-logo.svg"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Download logo (SVG)' : 'Ladda ner logotyp (SVG)' ?></a>
+                        <a class="btn btn-outline" href="?download_file=assets/tadega-logo-tryck.svg"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Download print logo (editable SVG)' : 'Ladda ner tryck-SVG (redigerbar)' ?></a>
                     </div>
-                <?php else: ?>
-                    <div class="settings-empty settings-empty-spaced"><?= ($portalLanguage ?? 'sv') === 'en' ? 'No SVG logos uploaded yet.' : 'Inga uppladdade SVG-logotyper ännu.' ?></div>
-                <?php endif; ?>
+                </div>
             </section>
         </div>
 
         <div class="settings-column">
             <section class="settings-card" aria-labelledby="settings-backup-title">
                 <div class="settings-card-head"><span class="settings-card-icon" aria-hidden="true">▣</span><div><h2 id="settings-backup-title"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Backups' : 'Säkerhetskopior' ?></h2><p><?= ($portalLanguage ?? 'sv') === 'en' ? 'Create a protected ZIP copy of the application\'s stored data and documents.' : 'Skapa en skyddad ZIP-kopia av applikationens lagrade data och dokument.' ?></p></div></div>
+                <div id="settings-register-backup" class="settings-profile-intro">
+                    <strong><?= ($portalLanguage ?? 'sv') === 'en' ? 'Daily customer and item registers' : 'Daglig backup av kunder och artiklar' ?></strong>
+                    <p id="settings-register-backup-status" role="status"><?= h($registerBackupCurrent ? (($portalLanguage ?? 'sv') === 'en' ? 'Today’s snapshot is verified: ' : 'Dagens kopia är verifierad: ') . $registerBackupToday : (($portalLanguage ?? 'sv') === 'en' ? 'Today’s register backup has not been verified. Check the server job and private storage.' : 'Dagens registerbackup är inte verifierad. Kontrollera serverjobbet och den privata lagringen.')) ?></p>
+                    <p class="settings-help"><?= ($portalLanguage ?? 'sv') === 'en' ? 'One new snapshot per Stockholm calendar day; previous copies are never replaced or automatically deleted. Includes the customer register and invoice/service-protocol item registers. Program updates cannot replace these files and stop if today’s backup cannot be verified.' : 'En ny kopia per kalenderdag i Stockholm; äldre kopior ersätts eller raderas aldrig automatiskt. Omfattar kunder samt faktura- och protokollartiklar. Programuppdateringar får inte ersätta dessa filer och stoppas om dagens backup inte kan verifieras.' ?></p>
+                    <p class="settings-help"><?= ($portalLanguage ?? 'sv') === 'en' ? 'A scheduled CLI server job is required even on days without visits. The portal cannot detect whether that schedule is enabled. Signed-in usage is a fallback, not a scheduler. Store copies outside this server too.' : 'Ett schemalagt CLI-jobb på webbhotellet krävs även dagar utan besök. Portalen kan inte se om schemat är aktiverat. Inloggad användning är en reservkontroll, inte en schemaläggare. Förvara även kopior utanför servern.' ?></p>
+                    <?php if (!empty($centralAdminCanAccess)): ?>
+                        <p class="settings-help"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Server command (replace with the real installation path; PHP 8.5):' : 'Serverkommando (ersätt med riktig installationssökväg; PHP 8.5):' ?> <code>php /sökväg/till/dokument/includes/register_backup_cron.php</code></p>
+                        <div class="settings-backup-list" id="settings-register-backup-list">
+                            <?php foreach (array_slice($registerBackupDates, 0, 7) as $registerBackupDate): ?>
+                                <?php if (portal_register_backup_path(dirname(__DIR__), $registerBackupDate) === null) continue; ?>
+                                <div class="settings-backup-row"><strong><?= h($registerBackupDate) ?></strong><a class="btn btn-outline" href="?download_register_backup=<?= rawurlencode($registerBackupDate) ?>"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Download register snapshot' : 'Ladda ner registerkopia' ?></a></div>
+                            <?php endforeach; ?>
+                        </div>
+                    <?php endif; ?>
+                </div>
                 <form method="post" action="?tab=settings">
                     <input type="hidden" name="action" value="trigger_backup">
                     <?= csrf_field() ?>
@@ -227,6 +271,78 @@ $csrfAvailable = csrf_token() !== '';
             </section>
         </div>
     </div>
+    <?php else: ?>
+        <div class="settings-profile-grid">
+            <div class="settings-profile-intro">
+                <p class="settings-eyebrow"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Profiles' : 'Profiler' ?></p>
+                <p><?= ($portalLanguage ?? 'sv') === 'en' ? 'Create login profiles for the apps that use their own profile systems. The calendar reuses invoice profiles; the damage kiosk, archive and search create no profiles here. PIN and role management also exists in each app\u0027s own admin view.' : 'Skapa inloggningsprofiler för appar som använder egna profilsystem. Kalendern använder fakturaprofilerna; skadekunden, arkivet och sök skapar inga profiler här. Hantering av PIN och behörighet finns även i respektive administrationsvy.' ?></p>
+            </div>
+            <?php if (in_array('invoice', $settingsProfileApps, true)): ?>
+                <section class="settings-card" aria-labelledby="settings-profile-invoice-title">
+                    <div class="settings-card-head"><span class="settings-card-icon" aria-hidden="true">◉</span><div><h2 id="settings-profile-invoice-title"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Invoice records' : 'Fakturaunderlag' ?></h2><p><?= ($portalLanguage ?? 'sv') === 'en' ? 'The profile signs in to invoice records and is reused by the calendar.' : 'Profilen loggar in på Fakturaunderlaget och används även av Kalendern.' ?></p></div></div>
+                    <form method="post" action="?tab=invoice&amp;invoice_view=admin" class="settings-profile-form">
+                        <input type="hidden" name="action" value="invoice_admin_create_user">
+                        <?= csrf_field() ?>
+                        <div class="settings-profile-fields">
+                            <div><label class="settings-label" for="settings-profile-invoice-username"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Username' : 'Användarnamn' ?></label><input class="settings-input" id="settings-profile-invoice-username" name="user[username]" maxlength="120" autocomplete="off" required></div>
+                            <div><label class="settings-label" for="settings-profile-invoice-name"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Display name' : 'Visningsnamn' ?></label><input class="settings-input" id="settings-profile-invoice-name" name="user[name]" maxlength="120" autocomplete="name" required></div>
+                            <div><label class="settings-label" for="settings-profile-invoice-pin"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Six-digit PIN' : 'Sexsiffrig PIN' ?></label><input class="settings-input" id="settings-profile-invoice-pin" type="password" name="user[pin]" inputmode="numeric" pattern="[0-9]{6}" minlength="6" maxlength="6" autocomplete="new-password" placeholder="6 siffror" required></div>
+                            <div><label class="settings-label" for="settings-profile-invoice-role"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Access' : 'Behörighet' ?></label><select class="settings-input" id="settings-profile-invoice-role" name="user[role]"><option value="staff" selected><?= ($portalLanguage ?? 'sv') === 'en' ? 'Staff' : 'Medarbetare' ?></option><option value="admin">Admin</option></select></div>
+                        </div>
+                        <button class="btn btn-main" type="submit"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Create profile' : 'Skapa profil' ?></button>
+                    </form>
+                    <div class="settings-divider"></div>
+                    <h3 class="settings-subheading"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Existing profiles' : 'Befintliga profiler' ?></h3>
+                    <?php if ($settingsInvoiceProfiles === []): ?>
+                        <div class="settings-empty settings-empty-spaced"><?= ($portalLanguage ?? 'sv') === 'en' ? 'No invoice profiles registered yet.' : 'Inga fakturaprofiler registrerade ännu.' ?></div>
+                    <?php else: ?>
+                        <div class="settings-profile-list">
+                            <?php foreach ($settingsInvoiceProfiles as $profile): if (!is_array($profile)) { continue; } ?>
+                                <div class="settings-profile-row">
+                                    <strong><?= h((string) ($profile['name'] ?? $profile['username'] ?? '')) ?></strong>
+                                    <span>@<?= h((string) ($profile['username'] ?? '')) ?></span>
+                                    <span class="settings-profile-role"><?= ($profile['role'] ?? '') === 'admin' ? 'Admin' : (($portalLanguage ?? 'sv') === 'en' ? 'Staff' : 'Medarbetare') ?></span>
+                                    <span><?= !empty($profile['active']) ? (($portalLanguage ?? 'sv') === 'en' ? 'Active' : 'Aktivt') : (($portalLanguage ?? 'sv') === 'en' ? 'Inactive' : 'Inaktivt') ?></span>
+                                </div>
+                            <?php endforeach; ?>
+                        </div>
+                    <?php endif; ?>
+                </section>
+            <?php endif; ?>
+            <?php if (in_array('protocol', $settingsProfileApps, true)): ?>
+                <section class="settings-card" aria-labelledby="settings-profile-protocol-title">
+                    <div class="settings-card-head"><span class="settings-card-icon" aria-hidden="true">◎</span><div><h2 id="settings-profile-protocol-title"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Service reports' : 'Serviceprotokoll' ?></h2><p><?= ($portalLanguage ?? 'sv') === 'en' ? 'Separate usernames and six-digit PINs for service reports. These sessions never sign in to invoice records.' : 'Separata användarnamn och sexsiffriga PIN-koder för serviceprotokoll. Dessa konton och sessioner gäller inte Fakturaunderlaget.' ?></p></div></div>
+                    <form method="post" action="?tab=invoice&amp;invoice_view=admin" class="settings-profile-form">
+                        <input type="hidden" name="action" value="protocol_admin_create_user">
+                        <?= csrf_field() ?>
+                        <div class="settings-profile-fields">
+                            <div><label class="settings-label" for="settings-profile-protocol-username"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Username' : 'Användarnamn' ?></label><input class="settings-input" id="settings-profile-protocol-username" name="protocol_user[username]" maxlength="120" autocomplete="off" required></div>
+                            <div><label class="settings-label" for="settings-profile-protocol-name"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Display name' : 'Visningsnamn' ?></label><input class="settings-input" id="settings-profile-protocol-name" name="protocol_user[name]" maxlength="120" autocomplete="name" required></div>
+                            <div><label class="settings-label" for="settings-profile-protocol-pin"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Six-digit PIN' : 'Sexsiffrig PIN' ?></label><input class="settings-input" id="settings-profile-protocol-pin" type="password" name="protocol_user[pin]" inputmode="numeric" pattern="[0-9]{6}" minlength="6" maxlength="6" autocomplete="new-password" placeholder="6 siffror" required></div>
+                            <div><label class="settings-label" for="settings-profile-protocol-role"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Service report access' : 'Protokollbehörighet' ?></label><select class="settings-input" id="settings-profile-protocol-role" name="protocol_user[role]"><option value="staff" selected><?= ($portalLanguage ?? 'sv') === 'en' ? 'Staff' : 'Medarbetare' ?></option><option value="admin"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Admin – may save report articles' : 'Admin – får spara protokollartiklar' ?></option></select></div>
+                        </div>
+                        <button class="btn btn-main" type="submit"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Create profile' : 'Skapa profil' ?></button>
+                    </form>
+                    <div class="settings-divider"></div>
+                    <h3 class="settings-subheading"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Existing profiles' : 'Befintliga profiler' ?></h3>
+                    <?php if ($settingsProtocolProfiles === []): ?>
+                        <div class="settings-empty settings-empty-spaced"><?= ($portalLanguage ?? 'sv') === 'en' ? 'No service report profiles registered yet.' : 'Inga protokollprofiler registrerade ännu.' ?></div>
+                    <?php else: ?>
+                        <div class="settings-profile-list">
+                            <?php foreach ($settingsProtocolProfiles as $profile): if (!is_array($profile)) { continue; } ?>
+                                <div class="settings-profile-row">
+                                    <strong><?= h((string) ($profile['name'] ?? $profile['username'] ?? '')) ?></strong>
+                                    <span>@<?= h((string) ($profile['username'] ?? '')) ?></span>
+                                    <span class="settings-profile-role"><?= ($profile['role'] ?? '') === 'admin' ? 'Admin' : (($portalLanguage ?? 'sv') === 'en' ? 'Staff' : 'Medarbetare') ?></span>
+                                    <span><?= !empty($profile['active']) ? (($portalLanguage ?? 'sv') === 'en' ? 'Active' : 'Aktivt') : (($portalLanguage ?? 'sv') === 'en' ? 'Inactive' : 'Inaktivt') ?></span>
+                                </div>
+                            <?php endforeach; ?>
+                        </div>
+                    <?php endif; ?>
+                </section>
+            <?php endif; ?>
+        </div>
+    <?php endif; ?>
 
     <div class="settings-privacy-footer"><span aria-hidden="true">ⓘ</span><div>Adminpanelen använder en separat central admin-PIN för personalsidorna. Den ersätter inte Websupport/proxyns grundskydd; behåll det och testa att alla privata resurser nekas vid direkt åtkomst innan publicering.</div></div>
 </section>

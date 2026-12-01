@@ -241,7 +241,7 @@ $adminPages = [
     ['skadeblankett', 'Skadeblankett', 'Skapa och hantera skadeblanketter i personalvyn.'],
     ['files', 'PDF-arkiv', 'Hantera arkiverade PDF-dokument.'],
     ['archive', 'Historik', 'Öppna portalens sparade dokumenthistorik.'],
-    ['customers', 'Kundregister', 'Visa och hantera kunder med fakturabehörighet.'],
+    ['customers', 'Kundregister', 'Visa och hantera kunder med fakturabehörighet.', '?tab=invoice&invoice_view=customers'],
     ['settings', 'Inställningar', 'Hantera portalinställningar och driftverktyg.'],
 ];
 $releaseResultAction = is_string($releaseUpdateResult['action'] ?? null) ? $releaseUpdateResult['action'] : '';
@@ -296,6 +296,7 @@ if (is_array($releaseUpdateResult)) {
             'install_failed_no_changes' => 'Installationen stoppades innan någon programfil ändrades. Kontrollera serverns filrättigheter och försök igen efter manuell backup.',
             'install_failed_rolled_back' => 'Installationen misslyckades. Uppdateraren återställde och verifierade de filer den hunnit ersätta.',
             'rollback_failed' => 'KRITISKT: återställningen kunde inte verifieras. Sluta använda portalen och återställ från webbhotellets manuella säkerhetskopia innan fortsatt drift.',
+            'register_backup_failed' => 'Dagens säkerhetskopia av kunder och artiklar kunde inte verifieras. Uppdateringen stoppades före programfilbyte. Kontrollera Inställningar, lagring och schemalagt backupjobb.',
             'backup_failed' => 'Den privata tillfälliga återställningskopian kunde inte verifieras. Inga programfiler installerades.',
             'staging_failed' => 'Releasefilen kunde inte förberedas och hashkontrolleras. Inga programfiler installerades.',
         ];
@@ -418,17 +419,12 @@ if (is_array($releaseUpdateResult)) {
         <?php $companySettings = function_exists('load_settings') ? load_settings() : []; ?>
         <section class="central-admin-card" aria-labelledby="company-settings-title">
             <h2 id="company-settings-title"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Company and damage forms' : 'Företag och skadeblanketter' ?></h2>
-            <p><?= ($portalLanguage ?? 'sv') === 'en' ? 'The company name appears in the portal header and invoice and service report views. The logo appears in the portal header, not in PDFs or standalone apps. Upload an SVG under Settings before selecting it here. No damage form email is sent without a recipient.' : 'Företagsnamnet visas i portalens sidhuvud och faktura- och protokollvyer. Logotypen visas i portalens sidhuvud, inte i PDF eller fristående appar. Ladda upp en SVG under Inställningar innan du väljer den här. Utan mottagare skickas inget skadeblankettmejl.' ?></p>
+            <p><?= ($portalLanguage ?? 'sv') === 'en' ? 'The company name appears in the portal header and invoice and service report views. The portal logo is fixed and cannot be replaced in the app. No damage form email is sent without a recipient.' : 'Företagsnamnet visas i portalens sidhuvud och faktura- och protokollvyer. Portalens logotyp är fast och kan inte ersättas i appen. Utan mottagare skickas inget skadeblankettmejl.' ?></p>
             <form method="post" action="?tab=admin" class="central-admin-form central-admin-form-grid">
                 <input type="hidden" name="action" value="save_company_settings">
                 <?= csrf_field() ?>
                 <label><?= ($portalLanguage ?? 'sv') === 'en' ? 'Company name' : 'Företagsnamn' ?> <input class="settings-input" name="company_name" maxlength="100" value="<?= h($companySettings['company_name'] ?? '') ?>"></label>
-                <label><?= ($portalLanguage ?? 'sv') === 'en' ? 'Logo' : 'Logotyp' ?> <select class="settings-input" name="company_logo" id="company-logo-select"><option value=""><?= ($portalLanguage ?? 'sv') === 'en' ? 'No logo' : 'Ingen logotyp' ?></option><?php
-                    $logoFiles = is_link(__DIR__ . '/../svg') ? [] : (glob(__DIR__ . '/../svg/logo-*.svg') ?: []);
-                    foreach ($logoFiles as $logoPath): $logoName = basename($logoPath); if (is_link($logoPath) || !is_file($logoPath) || !preg_match('/\Alogo-[a-f0-9]{16}\.svg\z/D', $logoName)) continue;
-                ?><option value="<?= h($logoName) ?>" <?= ($companySettings['company_logo'] ?? '') === $logoName ? 'selected' : '' ?>><?= h($logoName) ?></option><?php endforeach; ?></select></label>
-                <img id="company-logo-preview" alt="Förhandsvisning av vald logotyp" style="max-width:180px;max-height:80px;object-fit:contain" <?= !empty($companySettings['company_logo']) && is_string($companySettings['company_logo']) && preg_match('/\Alogo-[a-f0-9]{16}\.svg\z/D', $companySettings['company_logo']) ? 'src="?view_file=' . rawurlencode('svg/' . $companySettings['company_logo']) . '"' : 'hidden' ?>>
-                <script>document.getElementById('company-logo-select').addEventListener('change',function(){var img=document.getElementById('company-logo-preview');img.hidden=!this.value;if(this.value)img.src='?view_file='+encodeURIComponent('svg/'+this.value);else img.removeAttribute('src')});</script>
+                <p><?= ($portalLanguage ?? 'sv') === 'en' ? 'Logo locked: the approved windshield and lightning mark is used in every app. Editable print SVGs are available under Settings.' : 'Logotypen är låst: den godkända vindrutan med blixt används i alla appar. Redigerbara tryck-SVG:er finns under Inställningar.' ?></p>
                 <label><?= ($portalLanguage ?? 'sv') === 'en' ? 'Damage form recipient' : 'Mottagare för skadeblanketter' ?> <input class="settings-input" type="email" name="skade_recipient_email" maxlength="254" value="<?= h($companySettings['skade_recipient_email'] ?? '') ?>"></label>
                 <button class="btn btn-main" type="submit" <?= empty($csrfReady) ? 'disabled' : '' ?>><?= ($portalLanguage ?? 'sv') === 'en' ? 'Save company settings' : 'Spara företagsinställningar' ?></button>
             </form>
@@ -473,9 +469,9 @@ if (is_array($releaseUpdateResult)) {
         <section class="central-admin-card central-admin-release" aria-labelledby="central-admin-release-title">
             <div class="central-admin-health-heading">
                 <div>
-                    <span class="central-admin-release-kicker">Endast central admin · manuell installation</span>
+                    <span class="central-admin-release-kicker">Endast central admin · uppdatera nu</span>
                     <h2 id="central-admin-release-title"><?= ($portalLanguage ?? 'sv') === 'en' ? 'GitHub release check' : 'GitHub-releasekontroll' ?></h2>
-                    <p><?= ($portalLanguage ?? 'sv') === 'en' ? 'One press checks and installs the latest stable release. Nothing is installed automatically.' : 'Ett knapptryck kontrollerar och installerar senaste stabila releasen direkt. Ingenting installeras automatiskt.' ?></p>
+                    <p><?= ($portalLanguage ?? 'sv') === 'en' ? 'One press checks and installs the latest stable release right away. The portal also updates itself from git at most once per hour, so this button only removes the wait.' : 'Ett knapptryck kontrollerar och installerar senaste stabila releasen direkt. Portalen uppdaterar sig dessutom själv från git högst en gång i timmen – knappen tar bara bort väntan.' ?></p>
                 </div>
                 <span class="central-admin-status <?= ($releaseUpdateConfiguration['ok'] ?? false) === true ? '' : 'central-admin-status-warning' ?>">
                     <?= ($releaseUpdateConfiguration['ok'] ?? false) === true ? 'Aktiv' : 'Avstängd' ?>
@@ -506,7 +502,7 @@ if (is_array($releaseUpdateResult)) {
                     <form class="central-admin-actions central-admin-release-one-click" method="post" action="?tab=admin">
                         <input type="hidden" name="action" value="portal_release_install_latest">
                         <?= csrf_field() ?>
-                        <button class="btn btn-main" type="submit" <?= !$csrfReady ? 'disabled' : '' ?>><?= ($portalLanguage ?? 'sv') === 'en' ? 'Update to latest release' : 'Uppdatera till senaste release' ?></button>
+                        <button class="btn btn-main" type="submit" <?= !$csrfReady ? 'disabled' : '' ?>><?= ($portalLanguage ?? 'sv') === 'en' ? 'Update the app now' : 'Uppdatera appen nu' ?></button>
                     </form>
                 <?php endif; ?>
             <?php endif; ?>

@@ -54,7 +54,7 @@ $invoiceHistoryRecords = array_values(array_filter($invoiceListRecords, static f
 }));
 $invoiceRecordSearchText = static function (array $record) use ($invoiceArticleUnits): string {
     $searchParts = [];
-    foreach (['nummer', 'fortnox_invoice_number', 'fortnox_invoice_date', 'date', 'customer', 'ref', 'description'] as $field) {
+    foreach (['nummer', 'fortnox_invoice_number', 'fortnox_invoice_date', 'date', 'delivery_date', 'customer', 'ref', 'description'] as $field) {
         $value = $record[$field] ?? '';
         if (is_scalar($value)) {
             $text = trim(app_legacy_text($value));
@@ -173,7 +173,7 @@ if ($importingProtocol) {
 }
 
 if (is_array($editInvoice)) {
-    foreach (['nummer', 'fortnox_invoice_number', 'fortnox_invoice_date', 'date', 'ref', 'customer', 'description'] as $legacyKey) {
+    foreach (['nummer', 'fortnox_invoice_number', 'fortnox_invoice_date', 'date', 'delivery_date', 'ref', 'customer', 'description'] as $legacyKey) {
         if (isset($editInvoice[$legacyKey])) {
             $editInvoice[$legacyKey] = app_legacy_text($editInvoice[$legacyKey]);
         }
@@ -310,6 +310,7 @@ if (is_array($selectedInvoiceCustomer) && $selectedInvoiceCustomer['name'] === $
     }
 }
 $diagnosticEntries = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPrivacyLogger::readDiagnostics(30, 200) : null;
+$activeDiagnosticErrors = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPrivacyLogger::readActiveErrors() : null;
 ?>
 <style>
     .invoice-page {
@@ -395,7 +396,12 @@ $diagnosticEntries = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPrivacy
         stroke-linejoin: round;
     }
     .invoice-voice [hidden] { display:none !important; }
-    .invoice-mobile-voice-shortcut { display:none; }
+    .invoice-voice label { display:block; }
+    .invoice-voice textarea, .invoice-voice input, .invoice-voice select { display:block; width:100%; min-width:0; }
+    .invoice-voice textarea { min-height:120px; }
+    .invoice-voice-party { margin:12px 0; padding:12px; border:1px solid var(--inv-line); border-radius:10px; }
+    .invoice-voice-recovery { margin:12px 0; padding:12px; border:1px solid #b98c30; border-radius:10px; }
+    .invoice-mobile-voice-shortcut { display:inline-flex; min-height:48px; margin:8px 0; }
     @media (max-width: 720px) { .invoice-mobile-voice-shortcut { display:inline-flex; min-height:48px; width:100%; justify-content:center; margin:8px 0; } .invoice-voice button { min-height:44px; } }
     .invoice-article-picker { margin:0 0 14px; padding:12px 14px; border:1px solid var(--inv-line); border-radius:12px; background:#f8fbfc; }
     .invoice-article-picker > summary { color:var(--inv-brand-dark); font-weight:780; cursor:pointer; }
@@ -508,6 +514,15 @@ $diagnosticEntries = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPrivacy
         box-shadow: 0 3px 10px rgba(16, 57, 73, .12);
     }
     .invoice-print-logo { display: none; }
+    .invoice-quantity-control { display:flex; align-items:center; gap:6px; min-width:0; }
+    .invoice-quantity-control > .invoice-item-qty { flex:1 1 0; min-width:0; }
+    .invoice-quantity-unit { display:inline-block; flex-shrink:0; margin:3px 0; color:var(--inv-muted); font-weight:700; }
+    .invoice-more-fields { grid-column:1 / -1; min-width:0; padding:12px; border:1px solid var(--inv-line); border-radius:10px; }
+    .invoice-more-fields > summary { cursor:pointer; font-weight:750; padding:8px 0; }
+    .invoice-more-fields > .invoice-form-grid { margin-top:12px; }
+    .invoice-remove-cell [data-move-line] { min-width:40px; margin:2px; }
+    @media print { .invoice-more-fields > summary { display:none; } .invoice-more-fields > .invoice-form-grid { display:grid!important; } }
+
     .invoice-title {
         margin: 0;
         font-size: clamp(1.35rem, 3vw, 1.85rem);
@@ -737,6 +752,13 @@ $diagnosticEntries = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPrivacy
     .invoice-debug-grid dd { margin:3px 0 0; color:var(--inv-ink); font-size:.88rem; overflow-wrap:anywhere; }
     .invoice-debug-mono { font-family:ui-monospace,SFMono-Regular,Consolas,monospace; font-size:.82rem!important; }
     .invoice-debug-empty { margin:16px 0 0; padding:16px; border:1px dashed #c7d8dd; border-radius:12px; background:#fff; color:var(--inv-muted); }
+    .invoice-debug-active { margin:16px 0 0; padding:16px; border:1px solid #c7d8dd; border-radius:12px; background:#f7fbfc; }
+    .invoice-debug-active h3 { margin:0; color:var(--inv-ink); font-size:.98rem; letter-spacing:-.01em; }
+    .invoice-debug-active-intro { margin:6px 0 0; color:var(--inv-muted); font-size:.78rem; line-height:1.45; }
+    .invoice-debug-active-item { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; margin-top:9px; padding:10px 12px; border:1px solid #e2ecef; border-radius:10px; background:#fff; }
+    .invoice-debug-active-item strong { display:block; color:var(--inv-ink); font-size:.85rem; }
+    .invoice-debug-active-item small { display:block; margin-top:3px; color:var(--inv-muted); font-size:.72rem; overflow-wrap:anywhere; }
+    .invoice-debug-active-item form { flex:0 0 auto; }
     .invoice-debug-actions { display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; margin-top:12px; }
     .invoice-debug-copy-status { color:var(--inv-muted); font-size:.84rem; }
     .invoice-debug-guidance { margin-top:12px; padding:11px 13px; border:1px solid #d5e5e9; border-radius:11px; background:#f5fafb; color:#344957; }
@@ -1324,7 +1346,7 @@ $diagnosticEntries = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPrivacy
         </a>
         <a class="invoice-subtab" data-invoice-nav href="?tab=invoice&amp;invoice_view=customers<?= $invoiceContextHtml ?>" <?= $invoiceView === 'customers' ? 'aria-current="page"' : '' ?>>
             <svg class="invoice-subtab-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="9" cy="8" r="3"/><path d="M3 19c.6-3.2 2.5-5 6-5s5.4 1.8 6 5M17 8a3 3 0 0 1 0 6M17 15c2.3.4 3.6 1.7 4 4"/></svg>
-            <?= ($portalLanguage ?? 'sv') === 'en' ? 'Customers' : 'Kunder' ?>
+            <?= ($portalLanguage ?? 'sv') === 'en' ? 'Customer register' : 'Kundregister' ?>
         </a>
         <?php if ($isInvoiceAdmin): ?>
             <a class="invoice-subtab" data-invoice-nav href="?tab=invoice&amp;invoice_view=admin<?= $invoiceContextHtml ?>" <?= $invoiceView === 'admin' ? 'aria-current="page"' : '' ?>>
@@ -1429,7 +1451,7 @@ $diagnosticEntries = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPrivacy
                 <?= csrf_field() ?>
                 <p class="invoice-autosave-status" id="invoice-autosave-status" role="status" aria-live="polite"><span id="invoice-autosave-message"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Your changes are automatically saved as a draft.' : 'Dina ändringar sparas automatiskt som ett utkast.' ?></span> <a id="invoice-autosave-resume" href="?tab=invoice&amp;draft_id=<?= h($invoiceDraftId) ?>"<?= is_array($invoiceDraftData) ? '' : ' hidden' ?>><?= ($portalLanguage ?? 'sv') === 'en' ? 'Open autosaved draft' : 'Öppna autosparat utkast' ?></a></p>
 
-                <button type="button" class="btn btn-outline invoice-mobile-voice-shortcut" id="invoice-open-voice" aria-controls="invoice-voice-panel" aria-expanded="false"><svg class="invoice-voice-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M9 21h6"/></svg><?= ($portalLanguage ?? 'sv') === 'en' ? 'Open voice input' : 'Öppna röstinmatning' ?></button>
+                <button type="button" class="btn btn-outline invoice-mobile-voice-shortcut" id="invoice-open-voice" aria-controls="invoice-voice-panel" aria-expanded="false"><svg class="invoice-voice-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M9 21h6"/></svg><?= ($portalLanguage ?? 'sv') === 'en' ? 'Start voice input' : 'Starta röstinmatning' ?></button>
                 <details class="invoice-voice invoice-register" id="invoice-voice-panel">
                     <summary><svg class="invoice-voice-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M9 21h6"/></svg><?= ($portalLanguage ?? 'sv') === 'en' ? 'Voice and quick entry' : 'Röst och snabb inmatning' ?></summary>
                     <div class="invoice-register-body" style="display:block">
@@ -1457,11 +1479,34 @@ $diagnosticEntries = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPrivacy
                         <small class="invoice-help"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Select a row or focus one in the invoice table. Replacing existing values requires confirmation.' : 'Välj en rad här eller markera en rad i fakturatabellen. Befintliga uppgifter ersätts bara efter bekräftelse.' ?></small>
                         <label for="voice-target"><?= ($portalLanguage ?? 'sv') === 'en' ? 'What would you like to enter?' : 'Vad vill du ange?' ?></label>
                         <select id="voice-target"><option value="row"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Invoice line' : 'Fakturarad' ?></option><option value="customer"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Customer' : 'Kund' ?></option><option value="reference"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Reference' : 'Referens' ?></option><option value="catalog"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Search item' : 'Sök artikel' ?></option></select>
+                        <p class="invoice-help" id="voice-finish-help"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Tap Start voice input once. Dictate in Swedish and finish by saying “slut” or “färdigt”. The final command is removed from the text. You can also use Stop and review. Microphone permission may be requested the first time.' : 'Tryck en gång på Starta röstinmatning. Diktera och avsluta med att säga ”slut” eller ”färdigt”. Avslutsordet tas bort från texten. Du kan också trycka Stoppa och granska. Första gången kan du behöva tillåta mikrofonen.' ?></p>
+                        <p class="invoice-help" id="voice-next-help"><?= ($portalLanguage ?? 'sv') === 'en' ? 'In Invoice line mode, say “nästa” to end dictation and move to the next row. Review and apply any pending proposal first. A row ending with “nästa” moves on after approval. In Customer mode “nästa” is ordinary text, never a row command.' : 'När Fakturarad är valt kan du säga ”nästa” för att avsluta dikteringen och gå till nästa rad. Ett oanvänt förslag måste först granskas och användas. En dikterad rad som avslutas med ”nästa” går vidare efter godkännande. I Kund är ”nästa” vanlig text, aldrig ett radkommando.' ?></p>
+                        <p id="voice-heard" class="invoice-help" aria-live="off" hidden></p>
                         <button class="btn btn-outline" type="button" id="voice-start"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Start voice input' : 'Starta röstinmatning' ?></button>
                         <button class="btn btn-outline" type="button" id="voice-stop" hidden><?= ($portalLanguage ?? 'sv') === 'en' ? 'Stop and review' : 'Stoppa och granska' ?></button>
                         <button class="btn btn-outline" type="button" id="voice-cancel" hidden><?= ($portalLanguage ?? 'sv') === 'en' ? 'Cancel recording' : 'Avbryt inspelning' ?></button>
-                        <label for="voice-transcript"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Recognized text (editable)' : 'Uppfattad text (kan redigeras)' ?></label>
+                        <label for="voice-transcript"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Recognized text (editable) · Ctrl+Enter applies it' : 'Uppfattad text (kan redigeras) · Ctrl+Enter använder förslaget' ?></label>
                         <textarea id="voice-transcript" maxlength="1000" placeholder="Exempel: 2st Glasreparationer 750 kr st"></textarea>
+                        <section id="voice-recovery" class="invoice-voice-recovery" aria-labelledby="voice-recovery-title" hidden>
+                            <strong id="voice-recovery-title"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Unfinished voice draft' : 'Ofärdigt röstutkast' ?></strong>
+                            <p class="invoice-help" id="voice-recovery-help"><?= ($portalLanguage ?? 'sv') === 'en' ? 'The voice service stopped. This text may be incomplete or preliminary. Your existing proposal is unchanged. Edit the draft, move it to voice text, then choose Interpret text and review before applying. Only the latest failed session is kept on this page; it is not saved.' : 'Rösttjänsten avbröts. Texten kan vara ofullständig eller preliminär. Ditt befintliga förslag är oförändrat. Rätta utkastet, flytta det till rösttext och välj sedan Tolka text och granska innan det används. Bara den senaste avbrutna sessionen behålls på den här sidan; den sparas inte.' ?></p>
+                            <label for="voice-recovery-text"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Recovered text (editable)' : 'Uppfattad text från avbrottet (kan rättas)' ?></label>
+                            <textarea id="voice-recovery-text" maxlength="1000" aria-describedby="voice-recovery-help"></textarea>
+                            <button type="button" class="btn btn-outline" id="voice-recovery-use"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Move to voice text' : 'Flytta till rösttext' ?></button>
+                            <button type="button" class="btn btn-outline" id="voice-recovery-discard"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Discard draft' : 'Kasta utkast' ?></button>
+                        </section>
+                        <section id="voice-party-preview" class="invoice-voice-party" aria-labelledby="voice-party-title" hidden>
+                            <strong id="voice-party-title"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Customer and reference proposal – not applied' : 'Kund- och referensförslag – inte infört' ?></strong>
+                            <p class="invoice-help"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Apply suggestion will use these fields together with the line below. Correct the customer or choose a registered name. Unknown customers are allowed as free text. Reference matching only uses this customer’s saved references; numbers are never invented.' : 'Använd förslaget inför dessa fält tillsammans med raden nedan. Rätta kunden eller välj ett registrerat namn. Nya kunder kan anges som fritext. Referenser matchas bara mot den valda kundens sparade referenser; nummer hittas aldrig på.' ?></p>
+                            <label for="voice-party-customer"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Customer proposal' : 'Kundförslag' ?></label>
+                            <input id="voice-party-customer" maxlength="180" list="invoice-customer-options" autocomplete="off">
+                            <label for="voice-party-customer-choice"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Or select the correct registered customer' : 'Eller välj rätt kund från registret' ?></label>
+                            <select id="voice-party-customer-choice"><option value=""><?= ($portalLanguage ?? 'sv') === 'en' ? 'Use the name above (free text allowed)' : 'Använd namnet ovan (fritext tillåten)' ?></option></select>
+                            <label for="voice-party-reference"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Reference proposal (optional)' : 'Referensförslag (valfritt)' ?></label>
+                            <input id="voice-party-reference" maxlength="160" list="voice-party-references" autocomplete="off">
+                            <datalist id="voice-party-references"></datalist>
+                            <p id="voice-party-match" class="invoice-help" role="status" aria-live="polite"></p>
+                        </section>
                         <div class="invoice-form-grid" id="voice-row-preview">
                             <label><?= ($portalLanguage ?? 'sv') === 'en' ? 'Description' : 'Beskrivning' ?> <input id="voice-name" maxlength="200" aria-describedby="voice-uncertainty"></label>
                             <label><?= ($portalLanguage ?? 'sv') === 'en' ? 'Quantity' : 'Antal' ?> <input id="voice-qty" aria-describedby="voice-uncertainty" type="text" inputmode="decimal"></label>
@@ -1481,15 +1526,20 @@ $diagnosticEntries = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPrivacy
                             <button type="button" class="btn btn-outline" id="voice-numeric-price" hidden></button>
                         </div>
                         <p class="invoice-help"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Speak in Swedish, for example: windscreen replacement, one and a half hours, 850 kronor per hour. The price must be per unit, not a total. Review and complete every field before applying. Dictation and commands are in Swedish.' : 'Säg till exempel: byte av vindruta, en och en halv timme, 850 kronor per timme. Ange pris per enhet, inte totalsumma. Granska och komplettera alla fält innan du använder förslaget.' ?></p>
-                        <details><summary><?= ($portalLanguage ?? 'sv') === 'en' ? 'Swedish voice commands' : 'Svenska röstkommandon' ?></summary><p class="invoice-help"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Say “nästa”, “punkt” or “nästa rad” to move to the next row. Apply or clear the current proposal first. Ending a dictated row with “punkt” moves to the next row after you approve the proposal. Say “till kund”, “till referens”, “till beskrivning”, “till antal”, “till enhet”, “till pris” or “rad 2” to navigate. Say “ny rad” or “läs upp underlaget”. Commands never save or send the record. Say “ersätt med …” or “lägg till …” to edit the dictated proposal. “Ångra senaste” immediately undoes the last applied suggestion when it has not been edited since.' : 'Säg ”nästa”, ”punkt” eller ”nästa rad” för att gå till nästa rad. Använd eller rensa först det aktuella förslaget. Om du avslutar en dikterad rad med ordet ”punkt” går appen vidare när du har godkänt förslaget. Säg ”till kund”, ”till referens”, ”till beskrivning”, ”till antal”, ”till enhet”, ”till pris” eller ”rad 2” för att navigera. Säg ”ny rad” eller ”läs upp underlaget”. Kommandon sparar eller skickar aldrig underlaget. Säg ”ersätt med …” eller ”lägg till …” för att ändra den dikterade texten. ”Ångra senaste” ångrar direkt senast använda förslaget om det inte har ändrats efteråt.' ?></p></details>
+                        <details><summary><?= ($portalLanguage ?? 'sv') === 'en' ? 'Swedish voice commands' : 'Svenska röstkommandon' ?></summary><p class="invoice-help"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Say “nästa”, “punkt” or “nästa rad” to move to the next row. Apply or clear the current proposal first. Ending a dictated row with “punkt” moves to the next row after you approve the proposal. Say “till kund”, “till referens”, “till beskrivning”, “till antal”, “till enhet”, “till pris” or “rad 2” to navigate. Say “ny rad”, “läs upp underlaget”, “rensa” or “avbryt” to empty the current proposal. Commands never save or send the record. Say “ersätt med …” or “lägg till …” to edit the dictated proposal. “Ångra senaste” immediately undoes the last applied suggestion when it has not been edited since.' : 'Säg ”nästa”, ”punkt” eller ”nästa rad” för att gå till nästa rad. Använd eller rensa först det aktuella förslaget. Om du avslutar en dikterad rad med ordet ”punkt” går appen vidare när du har godkänt förslaget. Säg ”till kund”, ”till referens”, ”till beskrivning”, ”till antal”, ”till enhet”, ”till pris” eller ”rad 2” för att navigera. Säg ”ny rad”, ”läs upp underlaget”, ”rensa” eller ”avbryt” för att tömma det aktuella förslaget. Kommandon sparar eller skickar aldrig underlaget. Säg ”ersätt med …” eller ”lägg till …” för att ändra den dikterade texten. ”Ångra senaste” ångrar direkt senast använda förslaget om det inte har ändrats efteråt.' ?></p></details>
+                        <p id="voice-labeled-help" class="invoice-help"><?= ($portalLanguage ?? 'sv') === 'en' ? 'You can dictate several fields in Swedish: “Kund Laxå kommun, referens Centralskolan, artikel glasreparation, antal två stycken, kostnad 750 kr styck”. Customer and reference stay separate from the description and require review. Correct misheard names; the app cannot recover names the speech service misheard.' : 'Du kan säga flera fält: ”Kund Laxå kommun, referens Centralskolan, artikel glasreparation, antal två stycken, kostnad 750 kr styck”. Kund och referens hålls skilda från beskrivningen och ska granskas. Rätta felhörda namn; appen kan inte återskapa namn som rösttjänsten hört fel.' ?></p>
                         <button type="button" class="btn btn-outline" id="voice-parse"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Interpret text' : 'Tolka text' ?></button>
                         <button type="button" class="btn btn-main" id="voice-apply"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Apply suggestion' : 'Använd förslaget' ?></button>
                         <button type="button" class="btn btn-outline" id="voice-clear"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Clear proposal' : 'Rensa förslag' ?></button>
                         <button type="button" class="btn btn-outline" id="voice-undo"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Undo last application' : 'Ångra senaste användning' ?></button>
+                        <button type="button" class="btn btn-outline" id="voice-read-proposal"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Read proposal' : 'Läs förslaget' ?></button>
+                        <button type="button" class="btn btn-outline" id="voice-sound-toggle" aria-pressed="true"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Sound cues on' : 'Ljudsignaler på' ?></button>
                         <button type="button" class="btn btn-outline" id="voice-read"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Read record aloud' : 'Läs upp underlaget' ?></button>
                         <button type="button" class="btn btn-outline" id="voice-read-stop" hidden><?= ($portalLanguage ?? 'sv') === 'en' ? 'Stop reading' : 'Stoppa uppläsning' ?></button>
-                        <p class="invoice-help"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Reading includes the customer, reference, assignment and entered lines, not an unapplied voice proposal. Anyone nearby may hear it. The device speech service may process the text.' : 'Uppläsning omfattar kund, referens, uppdrag och inmatade rader, inte ett oanvänt röstförslag. Personer i närheten kan höra. Enhetens taltjänst kan behandla texten.' ?></p>
+                        <p class="invoice-help" id="voice-proposal-help"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Say “ändra antal till tre”, “ändra pris till 750” or “läs förslaget”, then finish with “slut” or “färdigt”. Corrections only change the unapplied proposal and require review. Fixed prices cannot be changed. Reading the proposal uses the device speech service; people nearby may hear it. Sound cues are quiet, can be switched off here and may be blocked by the device.' : 'Säg ”ändra antal till tre”, ”ändra pris till 750” eller ”läs förslaget” och avsluta med ”slut” eller ”färdigt”. Rättningar ändrar bara det oanvända förslaget och ska granskas. Fasta priser kan inte ändras. Uppläsning av förslaget använder enhetens taltjänst och kan höras av personer i närheten. Ljudsignalerna är svaga, kan stängas av här och kan blockeras av enheten.' ?></p>
+                        <p class="invoice-help"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Read record aloud includes the customer, reference, assignment and entered lines, not an unapplied voice proposal. Anyone nearby may hear it. The device speech service may process the text.' : 'Läs upp underlaget omfattar kund, referens, uppdrag och inmatade rader, inte ett oanvänt röstförslag. Personer i närheten kan höra. Enhetens taltjänst kan behandla texten.' ?></p>
                         <p id="voice-status" role="status" aria-live="polite"></p>
+                        <p id="voice-live-commands" class="invoice-help" hidden><?= ($portalLanguage ?? 'sv') === 'en' ? 'Finish recording by saying “slut” or “färdigt”. Other commands: ”ändra antal till tre” · ”ändra pris till 750” · ”läs förslaget” · ”ny rad” · ”nästa rad” · ”till kund” · ”till antal” · ”till pris” · ”rad 2” · ”läs upp underlaget” · ”ångra senaste” · ”rensa” · ”avbryt”.' : 'Avsluta inspelningen med ”slut” eller ”färdigt”. Andra kommandon: ”ändra antal till tre” · ”ändra pris till 750” · ”läs förslaget” · ”ny rad” · ”nästa rad” · ”till kund” · ”till antal” · ”till pris” · ”rad 2” · ”läs upp underlaget” · ”ångra senaste” · ”rensa” · ”avbryt”.' ?></p>
                     </div>
                 </details>
                 <section class="invoice-section" aria-labelledby="invoice-customer-heading" data-invoice-step="1">
@@ -1506,8 +1556,14 @@ $diagnosticEntries = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPrivacy
                             <p class="invoice-help" id="invoice-date-help">Visar vilket datum uppdraget eller underlaget gäller och hjälper till att sortera historiken.</p>
                         </div>
                         <div class="invoice-field">
+                            <label for="invoice-delivery-date"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Delivered date' : 'Levererat datum' ?></label>
+                            <input id="invoice-delivery-date" type="date" name="i[delivery_date]" aria-describedby="invoice-delivery-date-help" value="<?= h($editInvoice['delivery_date'] ?? '') ?>">
+                            <p class="invoice-help" id="invoice-delivery-date-help"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Date the work or goods were delivered. Optional; separate from the record and invoice dates.' : 'Datum då arbetet eller varan levererades. Frivilligt och separat från underlagsdatum och fakturadatum.' ?></p>
+                        </div>
+                        <div class="invoice-field">
                             <label for="invoice-customer"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Customer / company' : 'Kund / företag' ?></label>
-                            <input id="invoice-customer" name="i[customer]" maxlength="180" autocomplete="organization" placeholder="Företags- eller kundnamn" aria-describedby="invoice-customer-help" value="<?= h($editInvoice['customer'] ?? '') ?>">
+                            <input id="invoice-customer" name="i[customer]" maxlength="180" autocomplete="organization" placeholder="<?= ($portalLanguage ?? 'sv') === 'en' ? 'Company or customer name — suggestions from the register' : 'Företags- eller kundnamn – förslag från Kundregistret' ?>" aria-describedby="invoice-customer-help" value="<?= h($editInvoice['customer'] ?? '') ?>"<?= $invoiceCustomerOptions ? ' list="invoice-customer-options"' : '' ?>>
+                            <?php if ($invoiceCustomerOptions): ?><datalist id="invoice-customer-options"><?php foreach ($invoiceCustomerOptions as $invoiceCustomerOption): ?><option value="<?= h($invoiceCustomerOption['name']) ?>"></option><?php endforeach; ?></datalist><?php endif; ?>
                             <p class="invoice-help" id="invoice-customer-help">Identifierar kunden som underlaget avser och som den manuella fakturan ska gälla.</p>
                         </div>
                         <div class="invoice-field invoice-field--wide">
@@ -1553,7 +1609,7 @@ $diagnosticEntries = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPrivacy
                                 <div class="invoice-register-field">
                                     <label for="invoice-customer-reference-select"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Select reference' : 'Välj referens' ?></label>
                                     <select id="invoice-customer-reference-select" data-current-reference="<?= h($invoiceCurrentReference) ?>" <?= $invoiceCustomerSelectionId === '' ? 'disabled' : '' ?>>
-                                        <option value=""><?= $invoiceCustomerSelectionId === '' ? 'Välj kund först' : 'Utan referens' ?></option>
+                                        <option value=""><?= $invoiceCustomerSelectionId === '' ? ($portalLanguage ?? 'sv') === 'en' ? 'Choose a customer first' : 'Välj kund först' : 'Utan referens' ?></option>
                                     </select>
                                 </div>
                             </div>
@@ -1561,7 +1617,7 @@ $diagnosticEntries = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPrivacy
                         </details>
                     <?php else: ?>
                         <div class="invoice-register invoice-register-empty">
-                            <p>Inga kunder finns i Kundregistret ännu. <?= empty($portalIsScopedPwa) ? '<a href="?tab=customers">Öppna Kundregistret</a> för att lägga till en kund.' : 'Lägg till kunden i Kundregistret via portalens vanliga kundvy.' ?></p>
+                            <p>Inga kunder finns i Kundregistret ännu. <?= empty($portalIsScopedPwa) ? '<a href="?tab=invoice&amp;invoice_view=customers">Öppna Kundregistret</a> för att lägga till en kund.' : 'Lägg till kunden i Kundregistret via portalens vanliga kundvy.' ?></p>
                         </div>
                     <?php endif; ?>
                 </section>
@@ -1692,6 +1748,7 @@ $diagnosticEntries = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPrivacy
                     <dl class="invoice-review-details">
                         <div><dt><?= ($portalLanguage ?? 'sv') === 'en' ? 'Customer / company' : 'Kund / företag' ?></dt><dd id="invoice-review-customer"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Not specified' : 'Inte angivet' ?></dd></div>
                         <div><dt><?= ($portalLanguage ?? 'sv') === 'en' ? 'Date' : 'Datum' ?></dt><dd id="invoice-review-date"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Not specified' : 'Inte angivet' ?></dd></div>
+                        <div><dt><?= ($portalLanguage ?? 'sv') === 'en' ? 'Delivered date' : 'Levererat datum' ?></dt><dd id="invoice-review-delivery-date"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Not specified' : 'Inte angivet' ?></dd></div>
                         <div><dt><?= ($portalLanguage ?? 'sv') === 'en' ? 'Customer reference' : 'Kundens referens' ?></dt><dd id="invoice-review-reference"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Not specified' : 'Inte angivet' ?></dd></div>
                         <div><dt><?= ($portalLanguage ?? 'sv') === 'en' ? 'Fortnox invoice number' : 'Fortnox fakturanummer' ?></dt><dd id="invoice-review-fortnox"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Not recorded yet' : 'Inte registrerat ännu' ?></dd></div>
                         <div><dt><?= ($portalLanguage ?? 'sv') === 'en' ? 'Fortnox invoice date' : 'Fakturadatum i Fortnox' ?></dt><dd id="invoice-review-fortnox-date"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Not recorded yet' : 'Inte registrerat ännu' ?></dd></div>
@@ -1769,7 +1826,7 @@ $diagnosticEntries = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPrivacy
                                 ?>
                                 <tr data-invoice-record-row data-search="<?= h($invoiceRecordSearch) ?>">
                                     <td data-label="Underlagsnr"><span class="invoice-record-primary"><?= h($invoiceRecord['nummer'] ?? '—') ?></span></td>
-                                    <td data-label="Underlagsdatum"><?= h($invoiceRecord['date'] ?? '') ?></td>
+                                    <td data-label="Underlagsdatum"><?= h($invoiceRecord['date'] ?? '') ?><?php if (!empty($invoiceRecord['delivery_date'])): ?><span class="invoice-record-muted"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Delivered: ' : 'Levererat: ' ?><?= h($invoiceRecord['delivery_date']) ?></span><?php endif; ?></td>
                                     <td data-label="Kund och referens"><span class="invoice-record-primary"><?= h($invoiceRecordCustomer !== '' ? $invoiceRecordCustomer : 'Kund saknas') ?></span><?php if ($invoiceRecordReference !== ''): ?><span class="invoice-record-muted">Ref: <?= h($invoiceRecordReference) ?></span><?php endif; ?></td>
                                     <td class="invoice-record-total" data-label="Sparad summa"><?= number_format((float) ($invoiceRecord['total_sum'] ?? 0), 2, ',', ' ') ?> kr</td>
                                     <td class="invoice-record-email" data-label="Intern e-postavisering">
@@ -1816,21 +1873,22 @@ $diagnosticEntries = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPrivacy
             <header class="invoice-admin-header">
                 <div>
                     <p class="invoice-admin-eyebrow"><?= ($portalLanguage ?? 'sv') === 'en' ? 'HISTORY' : 'HISTORIK' ?></p>
-                    <h2 id="invoice-history-heading"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Invoiced records' : 'Fakturerade underlag' ?></h2>
-                    <p><?= ($portalLanguage ?? 'sv') === 'en' ? 'Saved records with a Fortnox invoice number appear here. An administrator can change the number and invoice date via Open.' : 'Här samlas sparade underlag som har fått ett Fortnox-fakturanummer. Nummer och fakturadatum kan ändras av admin via Öppna.' ?></p>
+                    <h2 id="invoice-history-heading"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Invoice history' : 'Fakturahistorik' ?></h2>
+                    <p><?= ($portalLanguage ?? 'sv') === 'en' ? 'Records with a Fortnox invoice number.' : 'Underlag med fakturanummer från Fortnox.' ?></p>
+                    <details class="portal-list-help"><summary><?= ($portalLanguage ?? 'sv') === 'en' ? 'About history' : 'Om historiken' ?></summary><p><?= ($portalLanguage ?? 'sv') === 'en' ? 'An administrator can change the invoice number and date via Open. Records without an invoice number are under In progress.' : 'Admin kan ändra fakturanummer och fakturadatum via Öppna. Underlag utan fakturanummer finns under Under behandling.' ?></p></details>
                 </div>
-                <span class="invoice-admin-badge"><?= count($invoiceHistoryRecords) ?> underlag</span>
+                <div class="invoice-history-heading-actions"><span class="invoice-admin-badge"><?= count($invoiceHistoryRecords) ?> <?= ($portalLanguage ?? 'sv') === 'en' ? 'records' : 'underlag' ?></span><a class="btn btn-main" href="?tab=invoice" data-list-primary-action><?= ($portalLanguage ?? 'sv') === 'en' ? 'New record' : 'Nytt underlag' ?></a></div>
             </header>
             <?php if ($invoiceHistoryRecords): ?>
                 <div class="invoice-record-search">
-                    <label for="invoice-history-search"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Search customer, reference or text' : 'Sök på kund, referens eller fritext' ?></label>
-                    <input id="invoice-history-search" type="search" data-invoice-record-search aria-controls="invoice-history-table" data-count-id="invoice-history-search-count" placeholder="Kund, Fortnox-nr, beskrivning…" autocomplete="off">
+                    <label for="invoice-history-search"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Search records' : 'Sök underlag' ?></label>
+                    <input id="invoice-history-search" type="search" data-invoice-record-search aria-controls="invoice-history-table" data-count-id="invoice-history-search-count" placeholder="<?= ($portalLanguage ?? 'sv') === 'en' ? 'Customer, number or text…' : 'Kund, nummer eller text…' ?>" autocomplete="off">
                     <p id="invoice-history-search-count" class="invoice-record-search-count" role="status" aria-live="polite"></p>
                 </div>
-                <div class="invoice-record-table-wrap" role="region" aria-label="<?= ($portalLanguage ?? 'sv') === 'en' ? 'Invoiced records' : 'Fakturerade underlag' ?>" tabindex="0">
-                    <table class="invoice-record-table" id="invoice-history-table">
+                <div class="invoice-record-table-wrap" role="region" aria-label="<?= ($portalLanguage ?? 'sv') === 'en' ? 'Invoice history' : 'Fakturahistorik' ?>" tabindex="0">
+                    <table class="invoice-record-table" id="invoice-history-table" data-sortable data-sort-advanced data-group-keys="customer,month" data-default-sort="date" data-sort-lang="<?= h($portalLanguage ?? 'sv') ?>">
                         <caption class="invoice-sr-only">Fakturerade underlag med Fortnox-fakturanummer</caption>
-                        <thead><tr><th scope="col">Underlagsnr</th><th scope="col">Fortnox-nr</th><th scope="col"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Record date' : 'Underlagsdatum' ?></th><th scope="col"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Invoice date' : 'Fakturadatum' ?></th><th scope="col"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Customer and reference' : 'Kund och referens' ?></th><th scope="col"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Saved total' : 'Sparad summa' ?></th><th scope="col"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Internal email notification' : 'Intern e-postavisering' ?></th><th scope="col"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Actions' : 'Åtgärder' ?></th></tr></thead>
+                        <thead><tr><th scope="col" data-sort-key="number" data-sort-type="text" aria-sort="none"><button type="button" class="file-sort-button">Underlagsnr</button></th><th scope="col" data-sort-key="fortnox" data-sort-type="text" aria-sort="none"><button type="button" class="file-sort-button">Fortnox-nr</button></th><th scope="col" data-sort-key="date" data-sort-type="date" aria-sort="none"><button type="button" class="file-sort-button"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Record date' : 'Underlagsdatum' ?></button></th><th scope="col" data-sort-key="invoice-date" data-sort-type="date" aria-sort="none"><button type="button" class="file-sort-button"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Invoice date' : 'Fakturadatum' ?></button></th><th scope="col" data-sort-key="customer" data-sort-type="text" aria-sort="none"><button type="button" class="file-sort-button"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Customer and reference' : 'Kund och referens' ?></button></th><th scope="col" data-sort-key="total" data-sort-type="number" aria-sort="none"><button type="button" class="file-sort-button"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Total' : 'Summa' ?></button></th><th scope="col"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Internal email' : 'Internt mejl' ?></th><th scope="col"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Actions' : 'Åtgärder' ?></th></tr></thead>
                         <tbody>
                             <?php foreach ($invoiceHistoryRecords as $invoiceRecord): ?>
                                 <?php
@@ -1840,10 +1898,16 @@ $diagnosticEntries = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPrivacy
                                 $invoiceEmailStatus = is_array($invoiceRecord['internal_email_status'] ?? null) ? $invoiceRecord['internal_email_status'] : [];
                                 $invoiceEmailResult = is_string($invoiceEmailStatus['result'] ?? null) ? $invoiceEmailStatus['result'] : 'untracked';
                                 $invoiceEmailStatusLabel = match ($invoiceEmailResult) {
-                                    'accepted' => 'E-posttransporten accepterade anropet; inkorgsleverans är inte bekräftad.',
-                                    'failed' => 'E-posttransporten kunde inte acceptera aviseringen.',
-                                    'not_configured' => 'Ingen giltig mottagaradress; inget utskick gjordes.',
-                                    default => 'Ingen status registrerad för detta underlag.',
+                                    'accepted' => ($portalLanguage ?? 'sv') === 'en' ? 'The email service accepted the request; inbox delivery is not confirmed.' : 'E-posttjänsten tog emot mejlet. Leverans till inkorgen är inte bekräftad.',
+                                    'failed' => ($portalLanguage ?? 'sv') === 'en' ? 'The email service could not accept the notification.' : 'E-posttjänsten kunde inte ta emot aviseringen.',
+                                    'not_configured' => ($portalLanguage ?? 'sv') === 'en' ? 'No valid recipient address; no email was sent.' : 'En giltig mottagaradress saknas. Inget mejl skickades.',
+                                    default => ($portalLanguage ?? 'sv') === 'en' ? 'No email status has been recorded for this record.' : 'Ingen mejlstatus har registrerats för underlaget.',
+                                };
+                                $invoiceEmailShortLabel = match ($invoiceEmailResult) {
+                                    'accepted' => ($portalLanguage ?? 'sv') === 'en' ? 'Accepted by email service' : 'Mottaget av e-posttjänsten',
+                                    'failed' => ($portalLanguage ?? 'sv') === 'en' ? 'Email could not be sent' : 'Mejlet kunde inte skickas',
+                                    'not_configured' => ($portalLanguage ?? 'sv') === 'en' ? 'No email recipient' : 'Mejlmottagare saknas',
+                                    default => ($portalLanguage ?? 'sv') === 'en' ? 'No email status' : 'Mejlstatus saknas',
                                 };
                                 $invoiceEmailAttempts = max(0, (int) ($invoiceEmailStatus['attempts'] ?? 0));
                                 $invoiceEmailLastAttempt = is_string($invoiceEmailStatus['last_attempt_at'] ?? null) ? substr($invoiceEmailStatus['last_attempt_at'], 0, 19) : '';
@@ -1851,24 +1915,28 @@ $diagnosticEntries = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPrivacy
                                 $invoiceFortnoxDate = is_scalar($invoiceRecord['fortnox_invoice_date'] ?? null) ? (string) $invoiceRecord['fortnox_invoice_date'] : '';
                                 $invoiceRecordSearch = $invoiceRecordSearchText($invoiceRecord);
                                 ?>
-                                <tr data-invoice-record-row data-search="<?= h($invoiceRecordSearch) ?>">
+                                <tr data-invoice-record-row data-search="<?= h($invoiceRecordSearch) ?>" data-customer="<?= h($invoiceRecordCustomer) ?>" data-number="<?= h($invoiceRecord['nummer'] ?? '') ?>" data-fortnox="<?= h($invoiceFortnoxNumber) ?>" data-date="<?= h($invoiceRecord['date'] ?? '') ?>" data-invoice-date="<?= h($invoiceFortnoxDate) ?>" data-total="<?= h((string) ($invoiceRecord['total_sum'] ?? 0)) ?>">
                                     <td data-label="Underlagsnr"><span class="invoice-record-primary"><?= h($invoiceRecord['nummer'] ?? '—') ?></span></td>
                                     <td data-label="Fortnox-nr"><span class="invoice-record-primary"><?= h($invoiceFortnoxNumber) ?></span></td>
-                                    <td data-label="Underlagsdatum"><?= h($invoiceRecord['date'] ?? '') ?></td>
+                                    <td data-label="Underlagsdatum"><?= h($invoiceRecord['date'] ?? '') ?><?php if (!empty($invoiceRecord['delivery_date'])): ?><span class="invoice-record-muted"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Delivered: ' : 'Levererat: ' ?><?= h($invoiceRecord['delivery_date']) ?></span><?php endif; ?></td>
                                     <td data-label="Fakturadatum"><?= h($invoiceFortnoxDate !== '' ? $invoiceFortnoxDate : '—') ?></td>
                                     <td data-label="Kund och referens"><span class="invoice-record-primary"><?= h($invoiceRecordCustomer !== '' ? $invoiceRecordCustomer : 'Kund saknas') ?></span><?php if ($invoiceRecordReference !== ''): ?><span class="invoice-record-muted">Ref: <?= h($invoiceRecordReference) ?></span><?php endif; ?></td>
                                     <td class="invoice-record-total" data-label="Sparad summa"><?= number_format((float) ($invoiceRecord['total_sum'] ?? 0), 2, ',', ' ') ?> kr</td>
                                     <td class="invoice-record-email" data-label="Intern e-postavisering">
-                                        <span class="invoice-record-primary"><?= h($invoiceEmailStatusLabel) ?></span>
+                                        <span class="invoice-record-primary"><?= h($invoiceEmailShortLabel) ?></span>
+                                        <details class="portal-list-help"<?= $invoiceEmailResult === 'failed' ? ' open' : '' ?>><summary><?= ($portalLanguage ?? 'sv') === 'en' ? 'Email details' : 'Om mejlet' ?></summary>
+                                        <p><?= ($portalLanguage ?? 'sv') === 'en' ? 'The status concerns the internal notification, not a customer email. Acceptance by the email service does not confirm delivery to the inbox.' : 'Statusen gäller den interna aviseringen, inte ett kundmejl. Att e-posttjänsten accepterat mejlet bekräftar inte att det nått inkorgen.' ?></p>
+                                        <p><?= h($invoiceEmailStatusLabel) ?></p>
                                         <?php if ($invoiceEmailAttempts > 0): ?><span class="invoice-record-muted">Försök: <?= $invoiceEmailAttempts ?><?= $invoiceEmailLastAttempt !== '' ? ' · Senast ' . h($invoiceEmailLastAttempt) . ' UTC' : '' ?></span><?php endif; ?>
                                         <?php if ($isInvoiceAdmin): ?>
                                             <form method="post" action="?tab=invoice&amp;invoice_view=invoice_history" onsubmit="return confirm('Försöka skicka den interna aviseringen igen? Ett tidigare försök kan redan ha accepterats och ett nytt mejl kan bli en dubblett. Transportens svar bekräftar inte leverans till inkorgen.')">
                                                 <input type="hidden" name="action" value="retry_invoice_email">
                                                 <input type="hidden" name="invoice_id" value="<?= h($invoiceRecordId) ?>">
                                                 <?= csrf_field() ?>
-                                                <button class="btn btn-outline" type="submit"><?= $invoiceEmailAttempts > 0 ? 'Försök igen' : 'Skicka avisering' ?></button>
+                                                <button class="btn btn-outline" type="submit"><?= ($portalLanguage ?? 'sv') === 'en' ? ($invoiceEmailAttempts > 0 ? 'Try again' : 'Send internal email') : ($invoiceEmailAttempts > 0 ? 'Försök igen' : 'Skicka internt mejl') ?></button>
                                             </form>
                                         <?php endif; ?>
+                                        </details>
                                     </td>
                                     <td data-label="Åtgärder"><div class="invoice-record-actions"><a class="btn btn-outline" href="?tab=invoice&amp;edit_id=<?= rawurlencode($invoiceRecordId) ?>"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Open' : 'Öppna' ?></a><a class="btn btn-outline" href="?tab=invoice&amp;copy_id=<?= rawurlencode($invoiceRecordId) ?>"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Copy' : 'Kopiera' ?></a></div></td>
                                 </tr>
@@ -2049,54 +2117,7 @@ $diagnosticEntries = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPrivacy
             <?php endif; ?>
         </section>
     <?php elseif ($invoiceView === 'customers'): ?>
-        <section class="invoice-admin-panel invoice-customer-panel" aria-labelledby="invoice-customers-heading">
-            <header class="invoice-admin-header">
-                <div>
-                    <p class="invoice-admin-eyebrow"><?= ($portalLanguage ?? 'sv') === 'en' ? 'EXISTING CUSTOMER REGISTER' : 'BEFINTLIGT KUNDREGISTER' ?></p>
-                    <h2 id="invoice-customers-heading"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Customers' : 'Kunder' ?></h2>
-                    <p><?= ($portalLanguage ?? 'sv') === 'en' ? 'Select a customer to fill into the invoice record. You can also add a customer here to the shared customer register.' : 'Välj en kund att fylla in i fakturaunderlaget. Registrera även en ny kund här; den sparas i samma Kundregister.' ?></p>
-                </div>
-                <?php if (empty($portalIsScopedPwa)): ?><a class="btn btn-outline" href="?tab=customers"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Open customer register' : 'Öppna Kundregistret' ?></a><?php endif; ?>
-            </header>
-            <?php $tcEmbeddedInvoice = true; include __DIR__ . '/customers.php'; unset($tcEmbeddedInvoice); ?>
-            <?php if (!$invoiceCustomerOptions): ?>
-                <div class="invoice-catalog-empty"><strong><?= ($portalLanguage ?? 'sv') === 'en' ? 'No customers found.' : 'Inga kunder hittades.' ?></strong><p>Lägg till en kund i formuläret ovan.</p><?php if (empty($portalIsScopedPwa)): ?><a class="btn btn-main" href="?tab=customers"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Go to customer register' : 'Gå till Kundregistret' ?></a><?php endif; ?></div>
-            <?php else: ?>
-                <div class="invoice-catalog-toolbar">
-                    <label for="invoice-customer-search"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Search customers' : 'Sök kunder' ?></label>
-                    <input id="invoice-customer-search" type="search" placeholder="Skriv ett kundnamn…" autocomplete="off">
-                    <span><?= count($invoiceCustomerOptions) ?> kunder</span>
-                </div>
-                <div class="invoice-customer-list" id="invoice-customer-list">
-                    <?php foreach ($invoiceCustomerOptions as $invoiceCustomerIndex => $invoiceCustomer): ?>
-                        <article class="invoice-customer-card" data-invoice-customer-card data-search="<?= h($invoiceCustomer['name'] . ' ' . implode(' ', $invoiceCustomer['references'])) ?>">
-                            <div class="invoice-customer-card-heading">
-                                <h3><?= h($invoiceCustomer['name']) ?></h3>
-                                <span><?= count($invoiceCustomer['references']) ?> referenser</span>
-                            </div>
-                            <form method="get" action="?tab=invoice" class="invoice-customer-select-form">
-                                <input type="hidden" name="invoice_view" value="form">
-                                <input type="hidden" name="customer_id" value="<?= h($invoiceCustomer['id']) ?>">
-                                <?php foreach ($invoiceContextParams as $invoiceContextKey => $invoiceContextValue): ?>
-                                    <input type="hidden" name="<?= h($invoiceContextKey) ?>" value="<?= h($invoiceContextValue) ?>">
-                                <?php endforeach; ?>
-                                <div class="invoice-field">
-                                    <label for="invoice-customer-ref-<?= (int) $invoiceCustomerIndex ?>"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Customer reference' : 'Kundens referens' ?></label>
-                                    <select id="invoice-customer-ref-<?= (int) $invoiceCustomerIndex ?>" name="customer_ref">
-                                        <option value=""><?= ($portalLanguage ?? 'sv') === 'en' ? 'Without reference' : 'Utan referens' ?></option>
-                                        <?php foreach ($invoiceCustomer['references'] as $invoiceCustomerReference): ?>
-                                            <option value="<?= h($invoiceCustomerReference) ?>"><?= h($invoiceCustomerReference) ?></option>
-                                        <?php endforeach; ?>
-                                    </select>
-                                </div>
-                                <button class="btn btn-main" type="submit"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Fill in invoice record' : 'Fyll i fakturaunderlaget' ?></button>
-                            </form>
-                        </article>
-                    <?php endforeach; ?>
-                </div>
-                <p class="invoice-catalog-no-results" id="invoice-customer-no-results" hidden><?= ($portalLanguage ?? 'sv') === 'en' ? 'No customers match the search.' : 'Inga kunder matchar sökningen.' ?></p>
-            <?php endif; ?>
-        </section>
+        <?php require __DIR__ . '/customers.php'; ?>
     <?php elseif ($invoiceView === 'email'): ?>
         <section class="invoice-admin-panel" aria-labelledby="invoice-email-heading">
             <header class="invoice-admin-header">
@@ -2240,14 +2261,55 @@ $diagnosticEntries = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPrivacy
                 <div>
                     <p class="invoice-admin-eyebrow">ADMINPORTAL</p>
                     <h2 id="invoice-debug-heading">Felsökning · tekniska fel</h2>
-                    <p>Visar PHP-/JavaScriptfel och skadeblankettens validerings-, signatur-, PDF- och lagringsfel. Loggen innehåller bara säkra felkoder, fältidentifierare och tekniska metadata — aldrig formulärvärden, kunduppgifter, innehåll eller autentiserings-/CSRF-token. Konton identifieras med ett stabilt pseudonymiserat ID. Poster rensas efter 30 dagar; vyn visar de senaste 200. Skadeblankettens felkoder har en förklaring och föreslagna kontroller. Varje post visar releaseetikett och ett kort SHA-256-byggfingeravtryck; etiketten är ”oversionerad” tills releaseetiketten konfigureras. Ingen information skickas automatiskt till en AI-chatt. Kopiera vid behov en teknisk sammanfattning och granska den innan du delar den.</p>
+                    <p>Visar PHP-/JavaScriptfel och skadeblankettens validerings-, signatur-, PDF- och lagringsfel. Loggen innehåller bara säkra felkoder, fältidentifierare och tekniska metadata — aldrig formulärvärden, kunduppgifter, innehåll eller autentiserings-/CSRF-token. Konton identifieras med ett stabilt pseudonymiserat ID. <strong>Aktiva fel</strong> listas först och bevaras tills de markeras som åtgärdade; då tas de bort ur felloggen. Råposter arkiveras dagligen, arkiven rensas efter 7 dagar och vyn visar de senaste 200. Skadeblankettens felkoder har en förklaring och föreslagna kontroller. Varje post visar releaseetikett och ett kort SHA-256-byggfingeravtryck; etiketten är ”oversionerad” tills releaseetiketten konfigureras. Ingen information skickas automatiskt till en AI-chatt. Kopiera vid behov en teknisk sammanfattning och granska den innan du delar den.</p>
                 </div>
                 <span class="invoice-admin-badge">Admin</span>
             </header>
+            <?php if (is_array($activeDiagnosticErrors)): ?>
+                <section class="invoice-debug-active" aria-label="Aktiva fel">
+                    <h3>Aktiva fel</h3>
+                    <?php if ($activeDiagnosticErrors === []): ?>
+                        <p class="invoice-debug-empty">Inga aktiva fel. Nya fel dyker upp här automatiskt och tas bort när de markeras som åtgärdade.</p>
+                    <?php else: ?>
+                        <p class="invoice-debug-active-intro">Komplett fellogg över fel som ännu inte åtgärdats. När felet är åtgärdat trycker du på <strong>Markera som åtgärdad</strong> – då försvinner det ur både den aktiva listan och råloggen.</p>
+                        <?php foreach ($activeDiagnosticErrors as $activeError): ?>
+                            <?php
+                            $activeType = (string) ($activeError['type'] ?? '');
+                            $activeTitle = match ($activeType) {
+                                'php_error' => 'PHP-fel',
+                                'php_fatal' => 'Allvarligt PHP-fel',
+                                'uncaught_exception' => 'Ohanterat PHP-undantag',
+                                'js_error' => 'JavaScriptfel',
+                                'js_unhandled_rejection' => 'Ohanterat JavaScriptfel',
+                                'app_error' => 'Skadeblankettfel',
+                                default => 'Tekniskt fel',
+                            };
+                            $activeCode = (string) ($activeError['code'] ?? '');
+                            $activeFile = (string) ($activeError['file'] ?? 'unknown');
+                            $activeLine = (int) ($activeError['line'] ?? 0);
+                            $activeCount = (int) ($activeError['count'] ?? 1);
+                            $activeLast = strtotime((string) ($activeError['last_seen'] ?? ''));
+                            ?>
+                            <div class="invoice-debug-active-item">
+                                <div>
+                                    <strong><?= h($activeTitle) ?><?= $activeCode !== '' ? ' · ' . h($activeCode) : '' ?></strong>
+                                    <small><?= h($activeFile) ?><?= $activeLine > 0 ? ':' . $activeLine : '' ?> · <?= $activeCount ?> förekomst<?= $activeCount === 1 ? '' : 'er' ?><?= $activeLast !== false ? ' · senast ' . h(date('Y-m-d H:i', $activeLast)) : '' ?></small>
+                                </div>
+                                <form method="post" action="?tab=invoice&amp;invoice_view=debug" onsubmit="return confirm('Ta bort detta fel ur felloggen? Det kan dyka upp igen om felet inte är åtgärdat.')">
+                                    <?= csrf_field() ?>
+                                    <input type="hidden" name="action" value="resolve_diagnostic">
+                                    <input type="hidden" name="signature" value="<?= h((string) ($activeError['signature'] ?? '')) ?>">
+                                    <button class="btn btn-outline" type="submit">Markera som åtgärdad</button>
+                                </form>
+                            </div>
+                        <?php endforeach; ?>
+                    <?php endif; ?>
+                </section>
+            <?php endif; ?>
             <?php if (!is_array($diagnosticEntries)): ?>
                 <div class="app-alert app-alert-error invoice-email-warning" role="alert">Felsökningsloggen kunde inte läsas säkert. Kontrollera att logs-mappen och logs/.htaccess finns och att lagringen är åtkomlig.</div>
             <?php elseif (!$diagnosticEntries): ?>
-                <p class="invoice-debug-empty">Inga tekniska fel har registrerats under de senaste 30 dagarna.</p>
+                <p class="invoice-debug-empty">Inga nya tekniska fel i råloggen de senaste 30 dagarna.</p>
             <?php else: ?>
                 <?php
                 $diagnosticTypeLabels = [
@@ -2309,6 +2371,7 @@ $diagnosticEntries = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPrivacy
                     'skade.pdf_generation_failed' => ['meaning' => 'PDF-skapandet misslyckades av en annan eller oväntad orsak.', 'next' => 'Använd felklass, källfil/rad och förfrågnings-ID för att kontrollera FPDF, PHP-stöd och mallar; råa undantagsmeddelanden sparas inte.'],
                     'skade.record_id_failed' => ['meaning' => 'Servern kunde inte skapa ett säkert ID för skadeblankettposten.', 'next' => 'Kontrollera PHP random_bytes och webbhotellets slumptalskälla.'],
                     'skade.record_save_failed' => ['meaning' => 'PDF-filen skapades men skadeblankettposten kunde inte sparas i arkivets JSON-lagring.', 'next' => 'Kontrollera storage-/arkivfilens skrivbehörighet, låsfiler och om lagringen är full eller ogiltig.'],
+                    'register.backup_failed' => ['meaning' => 'Dagens privata säkerhetskopia av kund- och artikelregister misslyckades.', 'next' => 'Kontrollera storage/register-backups, ledigt utrymme, filrättigheter och schemalagt CLI-jobb. Ändra eller nollställ aldrig registren för att lösa backupfelet.'],
                     'skade.unclassified_failure' => ['meaning' => 'Ett oväntat skadeblankettfel saknar en mer specifik klassificering.', 'next' => 'Sök på förfrågnings-ID och granska de sanerade tekniska uppgifterna; lägg sedan till en specifik allowlistad felkod.'],
                 ];
                 ?>
@@ -2396,6 +2459,8 @@ $diagnosticEntries = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPrivacy
                     <?php endforeach; ?>
                 </div>
                 <script>
+    var invLang = <?= json_encode(($portalLanguage ?? 'sv') === 'en' ? 'en' : 'sv') ?>;
+    function invMsg(sv, en) { return invLang === 'en' ? en : sv; }
                 (function () {
                     document.addEventListener('click', function (event) {
                         var button = event.target && event.target.closest ? event.target.closest('.invoice-debug-copy') : null;
@@ -2405,7 +2470,7 @@ $diagnosticEntries = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPrivacy
                         var card = button.closest('.invoice-debug-card');
                         var status = card ? card.querySelector('.invoice-debug-copy-status') : null;
                         var showResult = function (copied) {
-                            if (status) status.textContent = copied ? 'Sammanfattningen kopierades.' : 'Kopieringen misslyckades. Markera och kopiera texten manuellt.';
+                            if (status) status.textContent = copied ? 'Sammanfattningen kopierades.' : invMsg('Kopieringen misslyckades. Markera och kopiera texten manuellt.', 'Copying failed. Select and copy the text manually.');
                         };
                         var copyFallback = function () {
                             var textarea = document.createElement('textarea');
@@ -2618,9 +2683,14 @@ $diagnosticEntries = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPrivacy
 </section>
 
 <script src="<?= h($portalAssetEntry ?? './index.php') ?>?view_file=assets/invoice_voice.js&amp;v=<?= (string) (@filemtime(__DIR__ . '/../assets/invoice_voice.js') ?: '1') ?>"></script>
+<?php if ($invoiceView === 'invoice_history'): ?>
+<script src="<?= h($portalAssetEntry ?? './index.php') ?>?view_file=assets/table_sort.js&amp;v=<?= (string) (@filemtime(__DIR__ . '/../assets/table_sort.js') ?: '1') ?>"></script>
+<?php endif; ?>
 <script>
 (function () {
     'use strict';
+    var invLang = <?= json_encode(($portalLanguage ?? 'sv') === 'en' ? 'en' : 'sv') ?>;
+    function invMsg(sv, en) { return invLang === 'en' ? en : sv; }
 
     var form = document.getElementById('invoice-form');
     var table = document.getElementById('invoice-table');
@@ -2673,7 +2743,7 @@ $diagnosticEntries = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPrivacy
         var customer = document.getElementById('invoice-customer');
         var reference = document.getElementById('invoice-reference');
         var description = document.getElementById('invoice-description');
-        if ([customer, reference, description].some(function (field) { return field && field.value.trim() !== ''; })) return true;
+        if ([customer, reference, description, document.getElementById('invoice-delivery-date')].some(function (field) { return field && field.value.trim() !== ''; })) return true;
         return Array.prototype.some.call(body.rows, function (row) {
             return Array.prototype.some.call(row.querySelectorAll('input'), function (input) { return input.value.trim() !== ''; });
         });
@@ -2689,7 +2759,7 @@ $diagnosticEntries = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPrivacy
             return Promise.resolve(true);
         }
         if (!draftIdField || !draftIdField.value) {
-            setAutosaveMessage('Autosparning är inte tillgänglig just nu. Spara underlaget manuellt.');
+            setAutosaveMessage(invMsg('Autosparning är inte tillgänglig just nu. Spara underlaget manuellt.', 'Autosave is not available right now. Save the record manually.'));
             autosaveLastSucceeded = false;
             return Promise.resolve(false);
         }
@@ -2713,7 +2783,7 @@ $diagnosticEntries = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPrivacy
             if (data.deleted) {
                 draftExists = false;
                 if (autosaveResume) autosaveResume.hidden = true;
-                setAutosaveMessage('Utkastet har raderats eftersom formuläret är tomt.');
+                setAutosaveMessage(invMsg('Utkastet har raderats eftersom formuläret är tomt.', 'The draft was deleted because the form is empty.'));
                 return;
             }
             if (data.draft_id) {
@@ -2722,13 +2792,13 @@ $diagnosticEntries = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPrivacy
                     autosaveResume.href = '?tab=invoice&draft_id=' + encodeURIComponent(data.draft_id);
                     autosaveResume.hidden = false;
                 }
-                setAutosaveMessage('Utkastet har sparats automatiskt.');
+                setAutosaveMessage(invMsg('Utkastet har sparats automatiskt.', 'The draft has been saved automatically.'));
                 return;
             }
             setAutosaveMessage('Inga utkastuppgifter att spara ännu.');
         }).catch(function () {
             autosaveLastSucceeded = false;
-            setAutosaveMessage('Autosparning kunde inte bekräftas. Spara underlaget innan du lämnar sidan.');
+            setAutosaveMessage(invMsg('Autosparning kunde inte bekräftas. Spara underlaget innan du lämnar sidan.', 'Autosave could not be confirmed. Save the record before you leave the page.'));
         }).finally(function () {
             autosaveRequest = null;
             if (submitAfterAutosave) {
@@ -2819,6 +2889,7 @@ $diagnosticEntries = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPrivacy
 
     function recalculate() {
         Array.prototype.forEach.call(body.rows, function (row) {
+            syncQuantityUnit(row);
             var quantity = readNumber(row.querySelector('.invoice-item-qty'));
             var price = readNumber(row.querySelector('.invoice-item-price'));
             var rowTotal = roundCurrency(quantity * price);
@@ -2851,6 +2922,7 @@ $diagnosticEntries = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPrivacy
 
         setReviewText('invoice-review-customer', document.getElementById('invoice-customer').value, 'Inte angivet');
         setReviewText('invoice-review-date', formatReviewDate(document.getElementById('invoice-date').value), 'Inte angivet');
+        setReviewText('invoice-review-delivery-date', formatReviewDate(document.getElementById('invoice-delivery-date').value), 'Inte angivet');
         setReviewText('invoice-review-reference', document.getElementById('invoice-reference').value, 'Inte angivet');
         setReviewText('invoice-review-description', document.getElementById('invoice-description').value, 'Inte angivet');
 
@@ -2914,7 +2986,7 @@ $diagnosticEntries = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPrivacy
             stepNextButton.hidden = currentStep === 3;
             stepNextButton.textContent = currentStep === 1 ? <?= json_encode(($portalLanguage ?? 'sv') === 'en' ? "Continue to work lines →" : "Fortsätt till arbetsrader →", JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?> : <?= json_encode(($portalLanguage ?? 'sv') === 'en' ? "Review record →" : "Granska underlaget →", JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
         }
-        if (stepSaveButton) stepSaveButton.hidden = currentStep !== 3;
+        if (stepSaveButton) stepSaveButton.hidden = currentStep === 1;
         if (stepStatus) stepStatus.textContent = <?= json_encode(($portalLanguage ?? 'sv') === 'en' ? "Step " : "Steg ", JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?> + currentStep + <?= json_encode(($portalLanguage ?? 'sv') === 'en' ? " of 3: " : " av 3: ", JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?> + stepNames[currentStep - 1];
         if (stepProgress) {
             stepProgress.setAttribute('aria-valuenow', String(currentStep));
@@ -2949,12 +3021,39 @@ $diagnosticEntries = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPrivacy
         addRowButton.disabled = full;
         rowNote.textContent = full ? 'Max 100 rader.' : '';
         Array.prototype.forEach.call(body.rows, function (row, index) {
-            row.querySelector('.invoice-item-name').setAttribute('aria-label', 'Beskrivning, rad ' + (index + 1));
-            row.querySelector('.invoice-item-qty').setAttribute('aria-label', 'Antal, rad ' + (index + 1));
-            row.querySelector('.invoice-item-unit').setAttribute('aria-label', 'Enhet, rad ' + (index + 1));
-            row.querySelector('.invoice-item-price').setAttribute('aria-label', 'Pris per enhet i kronor, rad ' + (index + 1));
+            row.querySelector('.invoice-item-name').setAttribute('aria-label', invMsg('Beskrivning, rad ', 'Description, row ') + (index + 1));
+            row.querySelector('.invoice-item-qty').setAttribute('aria-label', invMsg('Antal, rad ', 'Quantity, row ') + (index + 1));
+            row.querySelector('.invoice-item-unit').setAttribute('aria-label', invMsg('Enhet, rad ', 'Unit, row ') + (index + 1));
+            row.querySelector('.invoice-item-price').setAttribute('aria-label', invMsg('Pris per enhet i kronor, rad ', 'Price per unit in kronor, row ') + (index + 1));
             row.querySelector('[data-remove-line]').setAttribute('aria-label', 'Ta bort rad ' + (index + 1));
+            var controls = row.querySelector('.invoice-remove-cell');
+            ['up', 'down'].forEach(function (direction) {
+                var move = controls.querySelector('[data-move-line="' + direction + '"]');
+                if (!move) {
+                    move = document.createElement('button'); move.type = 'button'; move.className = 'invoice-remove';
+                    move.dataset.moveLine = direction;
+                    move.textContent = direction === 'up' ? '↑' : '↓'; controls.insertBefore(move, controls.querySelector('[data-remove-line]'));
+                }
+                move.disabled = direction === 'up' ? index === 0 : index === body.rows.length - 1;
+                move.setAttribute('aria-label', invMsg('Flytta rad ', 'Move row ') + (index + 1) + (direction === 'up' ? invMsg(' upp', ' up') : invMsg(' ner', ' down')));
+            });
+            syncQuantityUnit(row);
+
         });
+    }
+
+    function syncQuantityUnit(row) {
+        var quantity = row.querySelector('.invoice-item-qty'), unit = row.querySelector('.invoice-item-unit');
+        if (!quantity || !unit) return;
+        var hint = quantity.parentNode.querySelector('.invoice-quantity-unit');
+        if (!hint) {
+            var control = document.createElement('div'); control.className = 'invoice-quantity-control';
+            quantity.parentNode.insertBefore(control, quantity);
+            hint = document.createElement('small'); hint.className = 'invoice-quantity-unit';
+            control.append(quantity, hint);
+        }
+        hint.textContent = invoiceUnitOptions[unit.value] || unit.value;
+        quantity.setAttribute('aria-label', invMsg('Antal, rad ', 'Quantity, row ') + (Array.prototype.indexOf.call(body.rows, row) + 1) + ' (' + hint.textContent + ')');
     }
 
     function createCell(label, element, className) {
@@ -3038,10 +3137,10 @@ $diagnosticEntries = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPrivacy
         var index = nextIndex++;
         var rowNumber = body.rows.length + 1;
         var row = document.createElement('tr');
-        var nameInput = createInput('invoice-item-name', 'text', 'items[' + index + '][art]', 'Beskrivning, rad ' + rowNumber, 'Ex. arbete, reservdel eller resa');
-        var quantityInput = createInput('invoice-item-qty', 'number', 'items[' + index + '][qty]', 'Antal, rad ' + rowNumber, '');
-        var unitSelect = createUnitSelect('items[' + index + '][unit]', 'Enhet, rad ' + rowNumber, unit || 'st');
-        var priceInput = createInput('invoice-item-price', 'number', 'items[' + index + '][price]', 'Pris per enhet i kronor, rad ' + rowNumber, '');
+        var nameInput = createInput('invoice-item-name', 'text', 'items[' + index + '][art]', invMsg('Beskrivning, rad ', 'Description, row ') + rowNumber, 'Ex. arbete, reservdel eller resa');
+        var quantityInput = createInput('invoice-item-qty', 'number', 'items[' + index + '][qty]', invMsg('Antal, rad ', 'Quantity, row ') + rowNumber, '');
+        var unitSelect = createUnitSelect('items[' + index + '][unit]', invMsg('Enhet, rad ', 'Unit, row ') + rowNumber, unit || 'st');
+        var priceInput = createInput('invoice-item-price', 'number', 'items[' + index + '][price]', invMsg('Pris per enhet i kronor, rad ', 'Price per unit in kronor, row ') + rowNumber, '');
         var total = document.createElement('span');
         total.className = 'invoice-line-total';
         total.textContent = money(0);
@@ -3070,9 +3169,37 @@ $diagnosticEntries = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPrivacy
         return row;
     }
 
+    (function setupOptionalInvoiceFields() {
+        var grid = form.querySelector('.invoice-form-grid');
+        if (!grid) return;
+        var details = document.createElement('details'); details.className = 'invoice-more-fields'; details.id = 'invoice-more-fields';
+        var summary = document.createElement('summary'); summary.textContent = invMsg('Fler uppgifter (frivilligt)', 'More information (optional)');
+        var content = document.createElement('div'); content.className = 'invoice-form-grid';
+        details.append(summary, content); grid.appendChild(details);
+        ['invoice-delivery-date', 'invoice-reference', 'invoice-fortnox-number'].forEach(function (id) {
+            var field = document.getElementById(id), wrapper = field && field.closest('.invoice-field');
+            if (!wrapper || wrapper.querySelector('[required]')) return;
+            content.appendChild(wrapper);
+            if (Array.prototype.some.call(wrapper.querySelectorAll('input,textarea,select'), function (input) { return input.value.trim() !== ''; })) details.open = true;
+        });
+        form.addEventListener('invalid', function (event) {
+            if (details.contains(event.target)) details.open = true;
+        }, true);
+        form.addEventListener('input', function (event) {
+            if (details.contains(event.target)) details.open = true;
+        });
+        form.addEventListener('change', function () {
+            if (Array.prototype.some.call(content.querySelectorAll('input,textarea,select'), function (field) { return field.value.trim() !== ''; })) details.open = true;
+        });
+        var openBeforePrint = false;
+        window.addEventListener('beforeprint', function () { openBeforePrint = details.open; details.open = true; });
+        window.addEventListener('afterprint', function () { details.open = openBeforePrint; });
+
+    }());
+
     var openVoice = document.getElementById('invoice-open-voice'), voicePanel = document.getElementById('invoice-voice-panel');
     if (openVoice && voicePanel) {
-        openVoice.addEventListener('click', function () { voicePanel.open = true; openVoice.setAttribute('aria-expanded', 'true'); voicePanel.scrollIntoView && voicePanel.scrollIntoView({ block:'start' }); });
+        openVoice.addEventListener('click', function () { voicePanel.open = true; openVoice.setAttribute('aria-expanded', 'true'); voicePanel.scrollIntoView && voicePanel.scrollIntoView({ block:'start' }); var startVoice = document.getElementById('voice-start'); if (startVoice && !startVoice.disabled) startVoice.click(); });
         voicePanel.addEventListener('toggle', function () { openVoice.setAttribute('aria-expanded', voicePanel.open ? 'true' : 'false'); });
     }
 
@@ -3092,6 +3219,67 @@ $diagnosticEntries = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPrivacy
         var qty = document.getElementById('voice-qty');
         var unit = document.getElementById('voice-unit');
         var price = document.getElementById('voice-price');
+        var partyPanel = document.getElementById('voice-party-preview');
+        var partyCustomer = document.getElementById('voice-party-customer');
+        var partyReference = document.getElementById('voice-party-reference');
+        var partyCustomerChoice = document.getElementById('voice-party-customer-choice');
+        var partyRegisterSource = document.getElementById('invoice-customer-select');
+        if (partyRegisterSource) Array.prototype.forEach.call(partyRegisterSource.options, function (item) {
+            if (!item.value) return;
+            var option = document.createElement('option'); option.value = item.value; option.textContent = item.getAttribute('data-name') || item.textContent; partyCustomerChoice.appendChild(option);
+        });
+        var partyMatch = document.getElementById('voice-party-match');
+        function clearParty() { partyPanel.hidden = true; partyCustomer.value = ''; partyCustomerChoice.value = ''; partyReference.value = ''; partyMatch.textContent = ''; document.getElementById('voice-party-references').textContent = ''; }
+        function partySignature() { return JSON.stringify([partyPanel.hidden, partyCustomer.value, partyCustomerChoice.value, partyReference.value]); }
+        function partyKey(value) { return String(value || '').normalize('NFC').toLocaleLowerCase('sv-SE').replace(/[.,;:!?]+$/g, '').trim().replace(/\s+/g, ' '); }
+        function resolveParty(customer, reference) {
+            var register = document.getElementById('invoice-customer-select');
+            var matches = register ? Array.prototype.filter.call(register.options, function (option) { return option.value && (!partyCustomerChoice.value || option.value === partyCustomerChoice.value) && partyKey(option.getAttribute('data-name')) === partyKey(customer); }) : [];
+            var option = matches.length === 1 ? matches[0] : null, refs = [];
+            if (option) { try { refs = JSON.parse(option.getAttribute('data-references') || '[]'); } catch (ignored) {} }
+            if (!Array.isArray(refs)) refs = [];
+            refs = refs.filter(function (ref) { return typeof ref === 'string'; });
+            var key = partyKey(reference);
+            var exact = key ? refs.filter(function (ref) { return partyKey(ref) === key; }) : [];
+            var similar = exact.length ? exact : (key ? refs.filter(function (ref) { return (' ' + partyKey(ref).replace(/[^a-zåäö0-9]+/g, ' ') + ' ').indexOf(' ' + key.replace(/[^a-zåäö0-9]+/g, ' ') + ' ') !== -1; }) : []);
+            return { customer: option ? option.getAttribute('data-name') : customer, id: option ? option.value : '', reference: similar.length === 1 ? similar[0] : reference, references: refs, ambiguous: matches.length > 1 || similar.length > 1 };
+        }
+        function refreshPartyMatch() {
+            var resolved = resolveParty(partyCustomer.value.trim(), partyReference.value.trim());
+            var options = document.getElementById('voice-party-references'); options.textContent = '';
+            resolved.references.forEach(function (reference) { var option = document.createElement('option'); option.value = reference; options.appendChild(option); });
+            partyMatch.textContent = resolved.ambiguous
+                ? voiceMessage('Flera träffar. Välj eller skriv exakt kund och referens innan förslaget används.', 'Multiple matches. Choose or enter an exact customer and reference before applying.')
+                : (resolved.id ? voiceMessage('Kundregister: ', 'Customer register: ') + resolved.customer : voiceMessage('Ingen exakt kundträff. Rätta namnet eller behåll som ny kund i fritext.', 'No exact customer match. Correct the name or keep it as a new free-text customer.'));
+            if (resolved.reference !== partyReference.value.trim()) partyMatch.textContent += voiceMessage(' Referens som kommer att användas: ', ' Reference to apply: ') + resolved.reference;
+        }
+        [partyCustomer,partyReference].forEach(function (field) { field.addEventListener('input', function () { if (field === partyCustomer) partyCustomerChoice.value = ''; voiceSessionGeneration++; voiceObservation = null; stopReading(false); refreshPartyMatch(); }); });
+        partyCustomerChoice.addEventListener('change', function () {
+            if (partyRegisterSource && partyCustomerChoice.value) {
+                var selected = Array.prototype.find.call(partyRegisterSource.options, function (option) { return option.value === partyCustomerChoice.value; });
+                if (selected) partyCustomer.value = selected.getAttribute('data-name') || selected.textContent;
+            }
+            voiceSessionGeneration++; voiceObservation = null; stopReading(false); refreshPartyMatch();
+        });
+        function prepareParty(text) {
+            clearParty();
+            var parsed = window.InvoiceVoice.parseDictation(text);
+            if (!parsed.hasCustomer) return;
+            partyPanel.hidden = false; partyCustomer.value = parsed.customer; partyReference.value = parsed.reference;
+            refreshPartyMatch();
+        }
+        function writeParty(values) {
+            var register = document.getElementById('invoice-customer-select');
+            var refSelect = document.getElementById('invoice-customer-reference-select');
+            if (register) { register.value = values.id; register.dispatchEvent(new Event('change', {bubbles:true})); }
+            document.getElementById('invoice-customer').value = values.customer;
+            document.getElementById('invoice-reference').value = values.reference;
+            if (refSelect) refSelect.value = values.reference;
+            document.getElementById('invoice-customer').dispatchEvent(new Event('input', {bubbles:true}));
+            document.getElementById('invoice-reference').dispatchEvent(new Event('input', {bubbles:true}));
+            customerSnapshot = customerContext();
+        }
+
         if (!transcript || !target || !status || !start || !window.InvoiceVoice) return;
         var voiceProfile = null;
         var voiceObservation = null;
@@ -3139,14 +3327,14 @@ $diagnosticEntries = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPrivacy
                 function update(op) {
                     if (learningBusy) return;
                     var value = input.value.trim();
-                    if (op === 'dictionary_update' && (!value || Array.from(value).length > 200 || value === item.heard || /[\x00-\x1f\x7f]/.test(value))) { dictionaryStatus.textContent = voiceMessage('Ange en annan giltig beskrivning.', 'Enter a different valid description.'); return; }
+                    if (op === 'dictionary_update' && (!value || Array.from(value).length > 200 || value === item.heard || /[\x00-\x1f\x7f]/.test(value))) { dictionaryStatus.textContent = voiceMessage(invMsg('Ange en annan giltig beskrivning.', 'Enter another valid description.'), 'Enter a different valid description.'); return; }
                     if (op === 'dictionary_delete' && !window.confirm(voiceMessage('Ta bort denna personliga rättning?', 'Delete this personal correction?'))) return;
                     learningBusy = true; save.disabled = true; remove.disabled = true; showLearningState();
                     profileRequest(op, {heard:item.heard, old_approved:item.approved, approved:value}).then(function () {
                         dictionaryStatus.textContent = voiceMessage('Ordlistan uppdaterades.', 'Dictionary updated.');
                         if (target.value === 'row' && transcript.value.trim()) { closeArticleChoices(); transcriptNeedsParsing = true; refreshUncertainty(); status.textContent = voiceMessage('Ordlistan ändrades. Tolka texten igen.', 'Dictionary changed. Interpret the text again.'); }
                     }).catch(function () {
-                        dictionaryStatus.textContent = voiceMessage('Kunde inte spara. Rättningen kan ha ändrats i en annan flik. Ladda om innan du försöker igen.', 'Could not save. The correction may have changed in another tab. Reload before retrying.');
+                        dictionaryStatus.textContent = voiceMessage(invMsg('Kunde inte spara. Rättningen kan ha ändrats i en annan flik. Ladda om innan du försöker igen.', 'Could not save. The correction may have changed in another tab. Reload before you try again.'), 'Could not save. The correction may have changed in another tab. Reload before retrying.');
                     }).finally(function () { learningBusy = false; save.disabled = false; remove.disabled = false; showLearningState(); });
                 }
                 save.addEventListener('click', function () { update('dictionary_update'); });
@@ -3157,16 +3345,16 @@ $diagnosticEntries = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPrivacy
         function showLearningState() {
             if (!learningState) return;
             if (!canLearnVoice) {
-                learningState.textContent = voiceMessage('Lärande kräver ett personligt fakturakonto. Central admin är inte en personlig identitet.', 'Learning requires a personal invoice account. Central administration is not a personal identity.');
+                learningState.textContent = voiceMessage(invMsg('Lärande kräver ett personligt fakturakonto. Central admin är inte en personlig identitet.', 'Learning requires a personal invoice account. A central admin is not a personal identity.'), 'Learning requires a personal invoice account. Central administration is not a personal identity.');
             } else if (!voiceProfile) {
-                learningState.textContent = voiceMessage('Personligt lärande kunde inte läsas. Automatiken är avstängd.', 'Personal learning could not be loaded. Automatic entry is disabled.');
+                learningState.textContent = voiceMessage(invMsg('Personligt lärande kunde inte läsas. Automatiken är avstängd.', 'Personal learning could not be read. The automation is switched off.'), 'Personal learning could not be loaded. Automatic entry is disabled.');
             } else {
-                learningState.textContent = (voiceProfile.learning ? voiceMessage('Lärande på', 'Learning on') : voiceMessage('Lärande av', 'Learning off')) + ' · ' + voiceProfile.reviewed + '/50 ' + voiceMessage('manuellt granskade röstrader', 'manually reviewed voice rows') + ' · ' + (voiceProfile.auto ? voiceMessage('automatisk inmatning på', 'automatic entry on') : voiceMessage('automatisk inmatning av', 'automatic entry off')) + '.';
+                learningState.textContent = (voiceProfile.learning ? voiceMessage(invMsg('Lärande på', 'Learning on'), 'Learning on') : voiceMessage(invMsg('Lärande av', 'Learning off'), 'Learning off')) + ' · ' + voiceProfile.reviewed + '/50 ' + voiceMessage('manuellt granskade röstrader', 'manually reviewed voice rows') + ' · ' + (voiceProfile.auto ? voiceMessage('automatisk inmatning på', 'automatic entry on') : voiceMessage('automatisk inmatning av', 'automatic entry off')) + '.';
             }
-            if (learningToggle) { learningToggle.disabled = learningBusy || !voiceProfile || !canLearnVoice; learningToggle.textContent = voiceProfile && voiceProfile.learning ? voiceMessage('Pausa lärande', 'Pause learning') : voiceMessage('Starta lärande', 'Start learning'); }
+            if (learningToggle) { learningToggle.disabled = learningBusy || !voiceProfile || !canLearnVoice; learningToggle.textContent = voiceProfile && voiceProfile.learning ? voiceMessage(invMsg('Pausa lärande', 'Pause learning'), 'Pause learning') : voiceMessage(invMsg('Starta lärande', 'Start learning'), 'Start learning'); }
             if (shareToggle) { shareToggle.disabled = learningBusy || !voiceProfile || !voiceProfile.learning || !canLearnVoice; shareToggle.textContent = voiceProfile && voiceProfile.share_learning ? voiceMessage('Sluta dela rättningar', 'Stop sharing corrections') : voiceMessage('Dela rättningar för admingranskning', 'Share corrections for administrator review'); }
-            if (numericToggle) { numericToggle.disabled = learningBusy || !voiceProfile || !voiceProfile.learning; numericToggle.textContent = voiceProfile && voiceProfile.numeric_learning ? voiceMessage('Pausa lärande av antal och priser', 'Pause learning of quantities and prices') : voiceMessage('Aktivera lärande av antal och priser', 'Enable learning of quantities and prices'); }
-            if (autoToggle) { autoToggle.disabled = learningBusy || !voiceProfile || !voiceProfile.learning || voiceProfile.reviewed < 50; autoToggle.textContent = voiceProfile && voiceProfile.auto ? voiceMessage('Stäng av automatisk inmatning', 'Disable automatic entry') : voiceMessage('Aktivera automatisk inmatning', 'Enable automatic entry'); }
+            if (numericToggle) { numericToggle.disabled = learningBusy || !voiceProfile || !voiceProfile.learning; numericToggle.textContent = voiceProfile && voiceProfile.numeric_learning ? voiceMessage(invMsg('Pausa lärande av antal och priser', 'Pause learning of quantities and prices'), 'Pause learning of quantities and prices') : voiceMessage(invMsg('Aktivera lärande av antal och priser', 'Enable learning of quantities and prices'), 'Enable learning of quantities and prices'); }
+            if (autoToggle) { autoToggle.disabled = learningBusy || !voiceProfile || !voiceProfile.learning || voiceProfile.reviewed < 50; autoToggle.textContent = voiceProfile && voiceProfile.auto ? voiceMessage('Stäng av automatisk inmatning', 'Disable automatic entry') : voiceMessage(invMsg('Aktivera automatisk inmatning', 'Enable automatic entry'), 'Enable automatic entry'); }
             if (forgetLearning) forgetLearning.disabled = learningBusy || !voiceProfile || !canLearnVoice;
             renderDictionary();
         }
@@ -3257,12 +3445,12 @@ $diagnosticEntries = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPrivacy
                     if (row.isConnected && tokenField.value === oldToken) {
                         tokenField.value = ''; tokenField.dispatchEvent(new Event('input', { bubbles: true }));
                     }
-                    status.textContent = voiceMessage('Den här radens koppling till lärandet saknas eller har raderats.', 'This row’s learning link is missing or was erased.');
+                    status.textContent = voiceMessage(invMsg('Den här radens koppling till lärandet saknas eller har raderats.', 'This row’s link to the learning data is missing or has been deleted.'), 'This row’s learning link is missing or was erased.');
                     return;
                 }
                 voiceProfile = null; showLearningState();
                 if (retryLearning) retryLearning.hidden = false;
-                status.textContent = voiceMessage('Ändringen kunde inte läras ännu. Spara utkastet och försök synkronisera igen.', 'The change could not yet be learned. Save the draft and retry learning sync.');
+                status.textContent = voiceMessage(invMsg('Ändringen kunde inte läras ännu. Spara utkastet och försök synkronisera igen.', 'The change could not be learned yet. Save the draft and try syncing again.'), 'The change could not yet be learned. Save the draft and retry learning sync.');
             });
         }
         function syncAllAutoRows() {
@@ -3272,7 +3460,7 @@ $diagnosticEntries = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPrivacy
             retryLearning.disabled = true;
             profileRequest('load').then(function (profile) {
                 if (profile.learning) { retryLearning.hidden = true; syncAllAutoRows(); }
-                else status.textContent = voiceMessage('Starta lärandet innan ändringar synkroniseras.', 'Start learning before synchronizing changes.');
+                else status.textContent = voiceMessage(invMsg('Starta lärandet innan ändringar synkroniseras.', 'Start learning before changes are synced.'), 'Start learning before synchronizing changes.');
             }).catch(function () { voiceProfile = null; showLearningState(); }).finally(function () { retryLearning.disabled = false; });
         });
         body.addEventListener('input', function (event) {
@@ -3310,7 +3498,7 @@ $diagnosticEntries = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPrivacy
                 button.hidden = candidates.length !== 1 || input.value.trim() === '' || Number(input.value.replace(',', '.')) !== Number(candidates[0].from);
                 if (button.hidden) return;
                 var candidate = candidates[0];
-                button.textContent = (entry[0] === 'qty' ? voiceMessage('Tidigare antal: ', 'Previous quantity: ') : voiceMessage('Tidigare enhetspris: ', 'Previous unit price: ')) + candidate.from + ' → ' + candidate.to;
+                button.textContent = (entry[0] === 'qty' ? voiceMessage('Tidigare antal: ', 'Previous quantity: ') : voiceMessage(invMsg('Tidigare enhetspris: ', 'Previous unit price: '), 'Previous unit price: ')) + candidate.from + ' → ' + candidate.to;
                 button.onclick = function () {
                     var current = window.InvoiceVoice.parseRow(transcript.value);
                     if (target.value !== 'row' || transcriptNeedsParsing || numericMatches(current).indexOf(candidate) === -1 || name.value !== learnedDescription(current.name) || unit.value !== current.unit || input.value.trim() === '' || Number(input.value.replace(',', '.')) !== Number(candidate.from)) return;
@@ -3345,7 +3533,7 @@ $diagnosticEntries = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPrivacy
             if (raw && raw === names[0]) return voiceMessage('Exakt artikelnamn', 'Exact item name');
             if (raw && names.slice(1).indexOf(raw) !== -1) return voiceMessage('Alternativt artikelnamn', 'Alternative item name');
             if (learned && learned !== raw && names.indexOf(learned) !== -1) return voiceMessage('Personlig rättning', 'Personal correction');
-            return voiceMessage('Liknande namn – osäkert förslag', 'Similar name – uncertain suggestion');
+            return voiceMessage(invMsg('Liknande namn – osäkert förslag', 'Similar name – uncertain suggestion'), 'Similar name – uncertain suggestion');
         }
         var uncertainty = document.getElementById('voice-uncertainty');
         var uncertaintyList = document.getElementById('voice-uncertainty-list');
@@ -3358,15 +3546,15 @@ $diagnosticEntries = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPrivacy
             var exact = fixedNameMatches(parsed.name);
             var flags = [];
             function mark(field, label) { if (flags.indexOf(label) === -1) flags.push(label); field.classList.add('voice-needs-review'); }
-            if (!name.value.trim() || articleUncertain) mark(name, voiceMessage('Beskrivning/artikel: saknas eller kräver val.', 'Description/item: missing or requires a choice.'));
-            if (!qty.value.trim()) mark(qty, voiceMessage('Antal: saknas eller kunde inte tolkas.', 'Quantity: missing or not interpreted.'));
-            if (!unit.value || (exact.length === 1 && parsed.unit && parsed.unit !== exact[0].unit)) mark(unit, voiceMessage('Enhet: saknas eller skiljer sig från artikeln.', 'Unit: missing or differs from the item.'));
-            if (!price.value.trim() || (exact.length === 1 && exact[0].fixed_price && parsed.price && Number(parsed.price) !== Number(exact[0].price))) mark(price, voiceMessage('Pris: saknas eller skiljer sig från fastpriset.', 'Price: missing or differs from the fixed price.'));
+            if (!name.value.trim() || articleUncertain) mark(name, voiceMessage(invMsg('Beskrivning/artikel: saknas eller kräver val.', 'Description/item: missing or requires a choice.'), 'Description/item: missing or requires a choice.'));
+            if (!qty.value.trim()) mark(qty, voiceMessage(invMsg('Antal: saknas eller kunde inte tolkas.', 'Quantity: missing or could not be interpreted.'), 'Quantity: missing or not interpreted.'));
+            if (!unit.value || (exact.length === 1 && parsed.unit && parsed.unit !== exact[0].unit)) mark(unit, voiceMessage(invMsg('Enhet: saknas eller skiljer sig från artikeln.', 'Unit: missing or differs from the item.'), 'Unit: missing or differs from the item.'));
+            if (!price.value.trim() || (exact.length === 1 && exact[0].fixed_price && parsed.price && Number(parsed.price) !== Number(exact[0].price))) mark(price, voiceMessage(invMsg('Pris: saknas eller skiljer sig från fastpriset.', 'Price: missing or differs from the fixed price.'), 'Price: missing or differs from the fixed price.'));
             numericMatches(parsed).forEach(function (item) {
                 var field = item.field === 'qty' ? qty : price;
                 if (Number(field.value.trim().replace(',', '.')) === Number(item.from)) mark(field, item.field === 'qty'
-                    ? voiceMessage('Antal: en tidigare rättning finns.', 'Quantity: a previous correction exists.')
-                    : voiceMessage('Pris: en tidigare rättning finns.', 'Price: a previous correction exists.'));
+                    ? voiceMessage(invMsg('Antal: en tidigare rättning finns.', 'Quantity: a previous correction exists.'), 'Quantity: a previous correction exists.')
+                    : voiceMessage(invMsg('Pris: en tidigare rättning finns.', 'Price: a previous correction exists.'), 'Price: a previous correction exists.'));
             });
             flags.forEach(function (text) { var li=document.createElement('li'); li.textContent=text; uncertaintyList.appendChild(li); });
             uncertainty.hidden = !flags.length;
@@ -3379,9 +3567,9 @@ $diagnosticEntries = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPrivacy
         function showArticleChoices(row, candidates) {
             if (!articleChoices || !articleOptions) return;
             articleUncertain = true; articleOptions.textContent = '';
-            setArticleReason(candidates.length ? voiceMessage('Välj bland möjliga träffar. Orsaken visas vid varje alternativ.', 'Choose from possible matches. The reason is shown with each option.') : voiceMessage('Ingen säker katalogträff.', 'No certain catalog match.'));
+            setArticleReason(candidates.length ? voiceMessage(invMsg('Välj bland möjliga träffar. Orsaken visas vid varje alternativ.', 'Choose from possible matches. The reason is shown with each option.'), 'Choose from possible matches. The reason is shown with each option.') : voiceMessage('Ingen säker katalogträff.', 'No certain catalog match.'));
             articleChoices.hidden = false;
-            articleMessage.textContent = candidates.length ? voiceMessage('Osäker artikel. Välj en artikel eller bekräfta fritext; inget förs in automatiskt.', 'Uncertain item. Select an item or explicitly choose free text; nothing is entered automatically.') : voiceMessage('Ingen säker artikelträff. Välj fritext eller välj artikel i katalogen; kontrollera fasta priser.', 'No certain item match. Choose free text or select an item in the catalog; check fixed prices.');
+            articleMessage.textContent = candidates.length ? voiceMessage(invMsg('Osäker artikel. Välj en artikel eller bekräfta fritext; inget förs in automatiskt.', 'Uncertain item. Choose an item or confirm free text; nothing is entered automatically.'), 'Uncertain item. Select an item or explicitly choose free text; nothing is entered automatically.') : voiceMessage(invMsg('Ingen säker artikelträff. Välj fritext eller välj artikel i katalogen; kontrollera fasta priser.', 'No certain item match. Choose free text or pick an item in the catalogue; check fixed prices.'), 'No certain item match. Choose free text or select an item in the catalog; check fixed prices.');
             var initialTranscript = transcript.value;
             candidates.slice(0, 6).forEach(function (article) {
                 var button = document.createElement('button'); button.type = 'button'; button.className = 'btn btn-outline';
@@ -3395,15 +3583,15 @@ $diagnosticEntries = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPrivacy
                     name.value = article.name; unit.value = article.unit; price.value = Number(article.price).toFixed(2);
                     articleUncertain = false; articleNeedsReview = true; articleExact = null; articleChoices.hidden = true; previewPending = true;
                     refreshUncertainty();
-                    setArticleReason(voiceMessage('Vald artikel – ', 'Selected item – ') + matchReason + voiceMessage('. Kontrollera raden.', '. Review the line.'));
-                    status.textContent = voiceMessage('Artikeln valdes. Kontrollera antal, enhet och pris och välj Använd förslaget.', 'Item selected. Check quantity, unit and price and choose Apply suggestion.');
+                    setArticleReason(voiceMessage(invMsg('Vald artikel – ', 'Selected item – '), 'Selected item – ') + matchReason + voiceMessage(invMsg('. Kontrollera raden.', '. Check the row.'), '. Review the line.'));
+                    status.textContent = voiceMessage(invMsg('Artikeln valdes. Kontrollera antal, enhet och pris och välj Använd förslaget.', 'The item was selected. Check quantity, unit and price and choose Use suggestion.'), 'Item selected. Check quantity, unit and price and choose Apply suggestion.');
                 });
                 articleOptions.appendChild(button);
             });
             var personal = learnedDescription(row.name);
             if (suggestionKey(personal) !== suggestionKey(row.name) && !fixedNameMatches(personal).length) {
                 var learnedButton = document.createElement('button'); learnedButton.type = 'button'; learnedButton.className = 'btn btn-outline';
-                learnedButton.textContent = voiceMessage('Tidigare rättning: ', 'Previous correction: ') + personal;
+                learnedButton.textContent = voiceMessage(invMsg('Tidigare rättning: ', 'Previous correction: '), 'Previous correction: ') + personal;
                 learnedButton.addEventListener('click', function () {
                     if (recognition || target.value !== 'row' || transcript.value !== initialTranscript || transcriptNeedsParsing) return;
                     if (learningBusy || suggestionKey(learnedDescription(row.name)) !== suggestionKey(personal)) {
@@ -3412,7 +3600,7 @@ $diagnosticEntries = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPrivacy
                     name.value = personal; articleUncertain = false; articleNeedsReview = true; articleExact = null; articleChoices.hidden = true;
                     refreshUncertainty();
                     setArticleReason(voiceMessage('Personlig rättning vald – ingen säker koppling till katalogartikel.', 'Personal correction selected – not reliably linked to a catalog item.'));
-                    status.textContent = voiceMessage('Tidigare rättning vald. Kontrollera beskrivning och pris manuellt.', 'Previous correction selected. Check the description and price manually.');
+                    status.textContent = voiceMessage(invMsg('Tidigare rättning vald. Kontrollera beskrivning och pris manuellt.', 'Previous correction selected. Check description and price manually.'), 'Previous correction selected. Check the description and price manually.');
                 });
                 articleOptions.appendChild(learnedButton);
             }
@@ -3421,8 +3609,8 @@ $diagnosticEntries = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPrivacy
                 if (!window.confirm(voiceMessage('Fritext kopplas inte säkert till en katalogartikel eller dess fasta pris. Kontrollera beskrivning och pris. Använd fritext?', 'Free text is not reliably linked to a catalog item or its fixed price. Check the description and price. Use free text?'))) return;
                 articleUncertain = false; articleNeedsReview = true; articleExact = null; articleChoices.hidden = true;
                 refreshUncertainty();
-                setArticleReason(voiceMessage('Fritext vald – ingen säker katalogträff.', 'Free text selected – no certain catalog match.'));
-                status.textContent = voiceMessage('Fritext vald. Kontrollera priset och granska raden manuellt.', 'Free text selected. Check the price and review the line manually.');
+                setArticleReason(voiceMessage(invMsg('Fritext vald – ingen säker katalogträff.', 'Free text selected – no certain catalogue match.'), 'Free text selected – no certain catalog match.'));
+                status.textContent = voiceMessage(invMsg('Fritext vald. Kontrollera priset och granska raden manuellt.', 'Free text selected. Check the price and review the row manually.'), 'Free text selected. Check the price and review the line manually.');
             };
         }
         function similarNames(a, b) {
@@ -3450,6 +3638,96 @@ $diagnosticEntries = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPrivacy
         var priorText = '';
         var lastApplied = null;
         var recognition = null;
+        var recordingTimer = null;
+        var voiceSessionGeneration = 0;
+        var recoveryPanel = document.getElementById('voice-recovery');
+        var recoveryText = document.getElementById('voice-recovery-text');
+        var recoveryContext = null, recoveryAwaitingReview = false;
+        function clearRecovery() {
+            recoveryContext = null;
+            if (recoveryText) recoveryText.value = '';
+            if (recoveryPanel) recoveryPanel.hidden = true;
+        }
+        document.getElementById('voice-recovery-discard').addEventListener('click', function () { clearRecovery(); });
+        document.getElementById('voice-recovery-use').addEventListener('click', function () {
+            if (recognition || !recoveryText || !recoveryText.value.trim()) return;
+            if (customerContext() !== recoveryContext) { clearRecovery(); return; }
+            if ((transcript.value.trim() || [name,qty,unit,price].some(function (field) { return field.value.trim(); })) && !window.confirm(voiceMessage('Ersätta rösttexten med det ofärdiga utkastet? Det tidigare förslaget måste tolkas om. Fakturaraderna ändras inte.', 'Replace the voice text with the unfinished draft? The previous proposal must be reinterpreted. Invoice lines are not changed.'))) return;
+            voiceSessionGeneration++; voiceObservation = null;
+            transcript.value = Array.from(recoveryText.value.trim()).slice(0,1000).join('');
+            transcript.dispatchEvent(new Event('input', { bubbles:true }));
+            recoveryAwaitingReview = true; transcriptNeedsParsing = true; advanceAfterApproval = false;
+            clearRecovery();
+            status.textContent = voiceMessage('Ofärdigt utkast flyttat till rösttext. Kontrollera texten och välj Tolka text innan förslaget används.', 'Unfinished draft moved to voice text. Check the text and choose Interpret text before applying the proposal.');
+            transcript.focus();
+        });
+        window.addEventListener('pagehide', clearRecovery);
+
+        var cueContext = null, soundEnabled = true, microphoneStarted = false;
+        var soundToggle = document.getElementById('voice-sound-toggle');
+        function prepareSound() {
+            if (!soundEnabled) return;
+            try {
+                var Audio = window.AudioContext || window.webkitAudioContext;
+                if (!Audio) return;
+                if (!cueContext || cueContext.state === 'closed') cueContext = new Audio();
+                if (cueContext.state === 'suspended') {
+                    var resumed = cueContext.resume(); if (resumed && resumed.catch) resumed.catch(function () {});
+                }
+            } catch (ignored) { /* Audio is optional; never block dictation. */ }
+        }
+        function playCue(started) {
+            if (!soundEnabled || !cueContext || cueContext.state !== 'running' || document.hidden) return;
+            try {
+                var oscillator = cueContext.createOscillator(), gain = cueContext.createGain(), now = cueContext.currentTime;
+                oscillator.type = 'sine'; oscillator.frequency.setValueAtTime(started ? 880 : 440, now);
+                gain.gain.setValueAtTime(0, now); gain.gain.linearRampToValueAtTime(0.035, now + 0.01);
+                gain.gain.linearRampToValueAtTime(0, now + 0.07);
+                oscillator.connect(gain); gain.connect(cueContext.destination);
+                oscillator.onended = function () { oscillator.disconnect(); gain.disconnect(); };
+                oscillator.start(now); oscillator.stop(now + 0.08);
+            } catch (ignored) { /* Muted/unsupported audio must not affect the form. */ }
+        }
+        if (soundToggle) soundToggle.addEventListener('click', function () {
+            soundEnabled = !soundEnabled;
+            soundToggle.setAttribute('aria-pressed', String(soundEnabled));
+            soundToggle.textContent = soundEnabled ? voiceMessage('Ljudsignaler på', 'Sound cues on') : voiceMessage('Ljudsignaler av', 'Sound cues off');
+            if (soundEnabled) prepareSound();
+        });
+        window.addEventListener('pagehide', function () {
+            if (cueContext) { try { var closed = cueContext.close(); if (closed && closed.catch) closed.catch(function () {}); } catch (ignored) {} cueContext = null; }
+        });
+
+        var heard = document.getElementById('voice-heard');
+        var customerInput = document.getElementById('invoice-customer');
+        var customerRegister = document.getElementById('invoice-customer-select');
+        function customerContext() { return JSON.stringify([customerInput ? customerInput.value : '', customerRegister ? customerRegister.value : '']); }
+        var customerSnapshot = customerContext();
+        var customerContextChanged = false;
+        function stopForContextChange(message) {
+            customerContextChanged = true;
+            clearRecovery();
+            stopReading(false);
+            voiceObservation = null; lastApplied = null; lastRowFingerprint = null;
+            var engine = recognition; recognition = null; setRecording(false);
+            if (engine) { try { engine.abort(); } catch (error) { try { engine.stop(); } catch (ignored) {} } }
+            if (transcript.value.trim()) { transcriptNeedsParsing = true; refreshUncertainty(); }
+            if (engine || transcript.value.trim()) status.textContent = message;
+        }
+        function customerChanged() {
+            var value = customerContext();
+            if (value === customerSnapshot) return;
+            customerSnapshot = value;
+            stopForContextChange(voiceMessage('Kunden ändrades. Mikrofonen pausades och sena resultat ignoreras. Granska texten och tolka på nytt, eller starta en ny diktering.', 'Customer changed. The microphone was paused and late results are ignored. Review and reinterpret the text, or start a new dictation.'));
+        }
+        if (customerInput) ['input', 'change'].forEach(function (type) { customerInput.addEventListener(type, customerChanged); });
+        form.addEventListener('change', customerChanged); // Includes the customer-register selector's programmatic fill.
+        document.addEventListener('visibilitychange', function () {
+            if (document.hidden) stopReading(false);
+            if (document.hidden && recognition) stopForContextChange(voiceMessage('Mikrofonen pausades när sidan doldes. Starta igen när du är redo.', 'The microphone was paused when the page was hidden. Start again when ready.'));
+        });
+        window.addEventListener('pagehide', function () { if (recognition) stopForContextChange(''); });
+
         var transcriptNeedsParsing = false;
         var lastRowFingerprint = null;
         var previewPending = false;
@@ -3504,7 +3782,10 @@ $diagnosticEntries = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPrivacy
         }
         document.getElementById('voice-undo').addEventListener('click', function () { if (!undoApplied()) status.textContent = <?= json_encode(($portalLanguage ?? 'sv') === 'en' ? "There is nothing to undo." : "Det finns ingen användning att ångra.", JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>; });
         function parse() {
+            recoveryAwaitingReview = false;
+            customerContextChanged = false; // Explicit interpretation or a fresh completed dictation.
             if (target.value !== 'row') return;
+            prepareParty(transcript.value);
             var row = window.InvoiceVoice.parseRow(transcript.value);
             closeArticleChoices();
             var exact = fixedNameMatches(row.name);
@@ -3520,35 +3801,55 @@ $diagnosticEntries = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPrivacy
                 if (row.price && Number(row.price) !== Number(candidate.price)) {
                     name.value = row.name;
                     showArticleChoices(row, [candidate]);
-                    articleMessage.textContent = voiceMessage('Dikterat pris ' + row.price + ' skiljer sig från fast pris ' + Number(candidate.price).toFixed(2) + '. Välj artikeln för att använda det fasta priset.', 'Dictated price ' + row.price + ' differs from fixed price ' + Number(candidate.price).toFixed(2) + '. Select the item to use its fixed price.');
+                    articleMessage.textContent = voiceMessage(invMsg('Dikterat pris ', 'Dictated price ') + row.price + ' skiljer sig från fast pris ' + Number(candidate.price).toFixed(2) + invMsg('. Välj artikeln för att använda det fasta priset.', '. Choose the item to use the fixed price.'), 'Dictated price ' + row.price + ' differs from fixed price ' + Number(candidate.price).toFixed(2) + '. Select the item to use its fixed price.');
                 } else {
                     articleExact = candidate;
-                    setArticleReason(voiceMessage('Katalogträff: ', 'Catalog match: ') + articleMatchReason(candidate, row) + voiceMessage('. Kontrollera raden.', '. Review the line.'));
+                    setArticleReason(voiceMessage('Katalogträff: ', 'Catalog match: ') + articleMatchReason(candidate, row) + voiceMessage(invMsg('. Kontrollera raden.', '. Check the row.'), '. Review the line.'));
                     name.value = candidate.name;
                     price.value = Number(candidate.price).toFixed(2);
                 }
             } else if (candidate && !candidate.fixed_price && row.unit === candidate.unit) {
                 articleExact = candidate; name.value = candidate.name;
-                setArticleReason(voiceMessage('Katalogträff: ', 'Catalog match: ') + articleMatchReason(candidate, row) + voiceMessage('. Kontrollera raden.', '. Review the line.'));
+                setArticleReason(voiceMessage('Katalogträff: ', 'Catalog match: ') + articleMatchReason(candidate, row) + voiceMessage(invMsg('. Kontrollera raden.', '. Check the row.'), '. Review the line.'));
             } else {
                 var possible = exact.length ? exact : suggestArticles(row);
                 if (possible.length || (fixedCatalog.length && row.name) || suggestionKey(learnedDescription(row.name)) !== suggestionKey(row.name)) {
                     showArticleChoices(row, possible);
-                    if (candidate && !row.price && row.unit === candidate.unit) articleMessage.textContent = voiceMessage('Pris eller enhet kunde inte tolkas säkert. Kontrollera hela dikteringen och välj artikel eller fritext.', 'Price or unit could not be interpreted safely. Check the entire dictation and select an item or free text.');
-                    if (candidate && row.unit && row.unit !== candidate.unit) articleMessage.textContent = voiceMessage('Dikterad enhet ' + row.unit + ' skiljer sig från artikelns enhet ' + candidate.unit + '. Välj artikeln eller fritext och granska.', 'Dictated unit ' + row.unit + ' differs from the item unit ' + candidate.unit + '. Select the item or free text and review.');
+                    if (candidate && !row.price && row.unit === candidate.unit) articleMessage.textContent = voiceMessage(invMsg('Pris eller enhet kunde inte tolkas säkert. Kontrollera hela dikteringen och välj artikel eller fritext.', 'Price or unit could not be interpreted with certainty. Check the whole dictation and choose an item or free text.'), 'Price or unit could not be interpreted safely. Check the entire dictation and select an item or free text.');
+                    if (candidate && row.unit && row.unit !== candidate.unit) articleMessage.textContent = voiceMessage('Dikterad enhet ' + row.unit + ' skiljer sig från artikelns enhet ' + candidate.unit + invMsg('. Välj artikeln eller fritext och granska.', '. Choose the item or free text and review.'), 'Dictated unit ' + row.unit + ' differs from the item unit ' + candidate.unit + '. Select the item or free text and review.');
                 }
             }
             showNumericSuggestions(row);
             refreshUncertainty();
             if (articleUncertain || articleNeedsReview) return;
             if (!name.value || !qty.value || !unit.value || !price.value) {
-                status.textContent = voiceMessage('Vissa uppgifter kunde inte tolkas säkert. Fyll i beskrivning, antal, enhet och pris per enhet manuellt och granska hela förslaget.', 'Some details could not be interpreted safely. Enter the description, quantity, unit and unit price manually and review the whole suggestion.');
+                status.textContent = voiceMessage(invMsg('Vissa uppgifter kunde inte tolkas säkert. Fyll i beskrivning, antal, enhet och pris per enhet manuellt och granska hela förslaget.', 'Some entries could not be interpreted with certainty. Fill in description, quantity, unit and price per unit manually and review the whole suggestion.'), 'Some details could not be interpreted safely. Enter the description, quantity, unit and unit price manually and review the whole suggestion.');
                 return;
             }
             status.textContent = <?= json_encode(($portalLanguage ?? 'sv') === 'en' ? "Review and edit the suggestion before applying it." : "Granska och ändra förslaget innan du använder det.", JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
         }
         function acceptSpeech(text) {
-            var normalized = text.trim().toLocaleLowerCase('sv-SE').replace(/[.!?]+$/, '');
+            var normalized = text.trim().toLocaleLowerCase('sv-SE').replace(/[.!?,;:]+$/, '').trim();
+            if (normalized === 'läs förslaget') { document.getElementById('voice-read-proposal').click(); return true; }
+            if (/^ändra\b/.test(normalized)) {
+                var correction = normalized.match(/^ändra\s+(antal(?:et)?|pris(?:et)?)\s+till\s+(.+)$/);
+                if (!correction) { status.textContent = voiceMessage('Säg ändra antal till ett tal, eller ändra pris till ett pris per enhet. Inget ändrades.', 'Say ändra antal till a number, or ändra pris till a unit price. Nothing changed.'); return true; }
+                if (target.value !== 'row' || !previewPending || transcriptNeedsParsing || customerContextChanged) { status.textContent = voiceMessage('Diktera eller tolka ett aktuellt radförslag först. Inget ändrades.', 'Dictate or interpret a current row proposal first. Nothing changed.'); return true; }
+                var changingPrice = correction[1].indexOf('pris') === 0;
+                if (changingPrice && (fixedArticle(name.value) || (articleExact && articleExact.fixed_price))) { status.textContent = voiceMessage('Artikeln har fast pris. Priset i förslaget ändrades inte.', 'The item has a fixed price. The proposal price was not changed.'); return true; }
+                var valueText = correction[2];
+                if (changingPrice) valueText = valueText.replace(/\s+(?:kronor|krona|kr)$/, '');
+                var corrected = window.InvoiceVoice.number(valueText);
+                var limit = changingPrice ? 10000000 : 100000;
+                if (corrected === null || !Number.isFinite(corrected) || corrected < 0 || corrected > limit || Math.abs(corrected * 100 - Math.round(corrected * 100)) > 0.000001) {
+                    status.textContent = voiceMessage('Talet kunde inte tolkas säkert eller är för stort. Använd högst två decimaler. Inget ändrades.', 'The number could not be interpreted safely or is too large. Use at most two decimals. Nothing changed.'); return true;
+                }
+                var field = changingPrice ? price : qty;
+                field.value = String(corrected); field.dispatchEvent(new Event('input', { bubbles: true }));
+                advanceAfterApproval = false;
+                status.textContent = voiceMessage('Bara ', 'Only ') + (changingPrice ? voiceMessage('priset per enhet', 'the unit price') : voiceMessage('antalet', 'the quantity')) + voiceMessage(' ändrades i förslaget. Granska och välj Använd förslaget.', ' was changed in the proposal. Review and choose Apply suggestion.');
+                return true;
+            }
             if (target.value === 'row' && (normalized === 'punkt' || normalized === 'nästa' || normalized === 'nästa rad' || /^\.+$/.test(text.trim()))) { nextVoiceRow(); return true; }
             if (normalized === 'ångra senaste') {
                 if (undoApplied()) return true;
@@ -3557,7 +3858,14 @@ $diagnosticEntries = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPrivacy
             }
             if (normalized === 'läs upp underlaget') { document.getElementById('voice-read').click(); return true; }
             if (normalized === 'ny rad' || normalized === 'lägg till rad') { if (target.value === 'row') nextVoiceRow(); else status.textContent = voiceMessage('Välj fakturarad först.', 'Select invoice line first.'); return true; }
-            var fieldCommand = { 'till beskrivning':name, 'till antal':qty, 'till enhet':unit, 'till pris':price };
+            if (normalized === 'rensa' || normalized === 'rensa text' || normalized === 'rensa förslag' || normalized === 'avbryt') {
+                priorText = transcript.value;
+                transcript.value = '';
+                parse();
+                status.textContent = voiceMessage(normalized === 'avbryt' ? 'Förslaget avbröts och rensades.' : 'Förslaget rensades.', normalized === 'avbryt' ? 'The proposal was cancelled and cleared.' : 'The proposal was cleared.');
+                return true;
+            }
+            var fieldCommand = { 'till beskrivning':name, 'till antal':qty, 'till enhet':unit, [invMsg('till pris', 'to price')]:price };
             if (Object.prototype.hasOwnProperty.call(fieldCommand, normalized)) {
                 if (target.value !== 'row') { status.textContent = voiceMessage('Välj fakturarad först.', 'Select invoice line first.'); return true; }
                 fieldCommand[normalized].focus();
@@ -3578,13 +3886,15 @@ $diagnosticEntries = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPrivacy
                 target.dispatchEvent(new Event('change'));
                 status.textContent = 'Valt fält: ' + target.options[target.selectedIndex].textContent + '.'; return true;
             }
-            var ending = target.value === 'row' ? text.trim().replace(/[.!?]+$/, '').match(/^(.+?)\s+(?:punkt|nästa(?: rad)?)$/i) : null;
+            var ending = target.value === 'row' ? text.trim().replace(/[.!?,;:]+$/, '').trim().match(/^(.+?)[\s,;:.!?]+(?:punkt|nästa(?:\s+rad)?)$/i) : null;
             if (ending) {
-                var possible = window.InvoiceVoice.parseRow(ending[1]);
-                if (possible.name && possible.qty && possible.unit && (possible.price || quantityOnlyStrict(ending[1], possible))) {
-                    priorText = transcript.value; transcript.value = ending[1]; parse(); advanceAfterApproval = true;
+                var rowText = ending[1].replace(/[\s,;:.!?]+$/, '');
+                var possible = window.InvoiceVoice.parseRow(rowText);
+                var wantsNext = /nästa(?:\s+rad)?$/i.test(normalized);
+                if (wantsNext || (possible.name && possible.qty && possible.unit && (possible.price || quantityOnlyStrict(rowText, possible)))) {
+                    priorText = transcript.value; transcript.value = rowText; parse(); advanceAfterApproval = true;
                     status.textContent = voiceMessage('Granska och använd förslaget först. Därefter flyttas fokus till nästa rad.', 'Review and apply the proposal first. Focus will then move to the next row.');
-                    return 'dictated';
+                    return wantsNext ? 'dictated-next' : 'dictated';
                 }
             }
             var command = text.match(/^(ersätt med|lägg till)\s+(.+)$/i);
@@ -3595,6 +3905,9 @@ $diagnosticEntries = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPrivacy
             return 'dictated';
         }
         target.addEventListener('change', function () {
+            clearParty();
+            clearRecovery();
+            stopReading(false);
             voiceObservation = null;
             if (numericSuggestions) numericSuggestions.hidden = true;
             closeArticleChoices();
@@ -3606,6 +3919,7 @@ $diagnosticEntries = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPrivacy
             } else status.textContent = '';
         });
         transcript.addEventListener('input', function () {
+            stopReading(false);
             voiceObservation = null;
             if (numericSuggestions) numericSuggestions.hidden = true;
             closeArticleChoices();
@@ -3614,14 +3928,15 @@ $diagnosticEntries = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPrivacy
                 refreshUncertainty();
                 advanceAfterApproval = false;
                 previewPending = transcript.value.trim() !== '';
-                status.textContent = voiceMessage('Texten har ändrats. Välj Tolka text innan du använder förslaget.', 'Text changed. Select Interpret text before applying the suggestion.');
+                status.textContent = voiceMessage(invMsg('Texten har ändrats. Välj Tolka text innan du använder förslaget.', 'The text has changed. Choose Interpret text before you use the suggestion.'), 'Text changed. Select Interpret text before applying the suggestion.');
             }
         });
         document.getElementById('voice-parse').addEventListener('click', parse);
         [name, qty, unit, price].forEach(function (field) {
             function onPreviewEdit() {
+                stopReading(false);
                 previewPending = true;
-                setArticleReason(voiceMessage('Förslaget har ändrats manuellt. Kontrollera artikel, enhet och pris.', 'The proposal was edited manually. Check the item, unit and price.'));
+                setArticleReason(voiceMessage(invMsg('Förslaget har ändrats manuellt. Kontrollera artikel, enhet och pris.', 'The suggestion was changed manually. Check item, unit and price.'), 'The proposal was edited manually. Check the item, unit and price.'));
                 refreshUncertainty();
                 var original = window.InvoiceVoice.parseRow(transcript.value);
                 if (target.value === 'row' && !transcriptNeedsParsing && name.value === learnedDescription(original.name) && unit.value === original.unit) showNumericSuggestions(original);
@@ -3631,7 +3946,10 @@ $diagnosticEntries = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPrivacy
             field.addEventListener('change', onPreviewEdit);
         });
         document.getElementById('voice-clear').addEventListener('click', function () {
-            if (recognition) { status.textContent = voiceMessage('Avsluta eller avbryt inspelningen först.', 'Stop or cancel recording first.'); return; }
+            if (recognition) { status.textContent = voiceMessage(invMsg('Avsluta eller avbryt inspelningen först.', 'Finish or cancel the recording first.'), 'Stop or cancel recording first.'); return; }
+            stopReading(false);
+            recoveryAwaitingReview = false;
+            clearParty();
             transcript.value = ''; name.value = ''; qty.value = ''; unit.value = ''; price.value = ''; voiceObservation = null;
             if (numericSuggestions) numericSuggestions.hidden = true;
             closeArticleChoices();
@@ -3639,68 +3957,131 @@ $diagnosticEntries = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPrivacy
             status.textContent = voiceMessage('Förslaget rensades. Fakturaraderna ändrades inte.', 'The proposal was cleared. Invoice rows were not changed.');
         });
         function setRecording(recording) {
-            start.disabled = recording;
+            if (!recording) {
+                if (microphoneStarted) { microphoneStarted = false; playCue(false); }
+                window.clearTimeout(recordingTimer); recordingTimer = null;
+                if (heard) { heard.hidden = true; heard.textContent = ''; }
+            }
+            if (openVoice) { openVoice.disabled = recording; openVoice.setAttribute('aria-pressed', recording ? 'true' : 'false'); }
+            start.setAttribute('aria-pressed', recording ? 'true' : 'false');
+            start.disabled = recording || (!window.SpeechRecognition && !window.webkitSpeechRecognition);
             if (stop) stop.hidden = !recording;
             if (cancel) cancel.hidden = !recording;
+            var liveCommands = document.getElementById('voice-live-commands');
+            if (liveCommands) liveCommands.hidden = !recording;
         }
-        function cancelHiddenVoice() {
-            if (recognition && cancel && typeof cancel.onclick === 'function') cancel.onclick();
-        }
-        window.addEventListener('pagehide', cancelHiddenVoice);
-        document.addEventListener('visibilitychange', function () { if (document.hidden) cancelHiddenVoice(); });
         if (!window.SpeechRecognition && !window.webkitSpeechRecognition) {
             start.disabled = true;
             status.textContent = voiceMessage('Röstigenkänning stöds inte här. Du kan skriva och tolka texten i stället.', 'Speech recognition is not supported here. You can type and interpret the text instead.');
         } else {
             start.addEventListener('click', function () {
                 if (recognition) return;
+                if (voicePanel) voicePanel.open = true;
                 if (readStop && !readStop.hidden) { status.textContent = voiceMessage('Stoppa uppläsningen innan du startar mikrofonen.', 'Stop reading before starting the microphone.'); return; }
+                voiceSessionGeneration++;
+                prepareSound();
                 var Engine = window.SpeechRecognition || window.webkitSpeechRecognition;
                 var engine;
                 try { engine = new Engine(); } catch (error) {
-                    status.textContent = voiceMessage('Röstigenkänningen kunde inte startas.', 'Speech recognition could not start.'); return;
+                    status.textContent = voiceMessage(invMsg('Röstigenkänningen kunde inte startas.', 'Speech recognition could not start.'), 'Speech recognition could not start.'); return;
                 }
                 recognition = engine;
                 var initialText = transcript.value, initialTarget = target.value;
-                var initialSuggestion = JSON.stringify([name.value, qty.value, unit.value, price.value]);
+                var initialContext = customerContext(), initialReference = document.getElementById('invoice-reference').value;
+                var initialSuggestion = JSON.stringify([name.value, qty.value, unit.value, price.value, partySignature()]);
                 var initialDestination = destinationRow, initialActiveRow = activeVoiceRow;
-                var fragments = [], cancelled = false, failed = false;
-                engine.lang = 'sv-SE'; engine.interimResults = false; engine.maxAlternatives = 1;
+                var fragments = [], cancelled = false, failed = false, voiceFinished = false, finishedText = '', lastHeard = '';
+                function sessionUnchanged() {
+                    return customerContext() === initialContext && document.getElementById('invoice-reference').value === initialReference && transcript.value === initialText && target.value === initialTarget && initialSuggestion === JSON.stringify([name.value, qty.value, unit.value, price.value, partySignature()]) && initialDestination === destinationRow && initialActiveRow === activeVoiceRow;
+                }
+                function recoverDraft() {
+                    var text = lastHeard || collectedSpeech();
+                    if (!text.trim() || !sessionUnchanged() || document.hidden || !recoveryPanel || !recoveryText) return false;
+                    recoveryText.value = Array.from(text.trim()).slice(0,1000).join('');
+                    recoveryContext = initialContext; recoveryPanel.hidden = false;
+                    return true;
+                }
+                function collectedSpeech() {
+                    return fragments.filter(function (part) { return typeof part === 'string' && part.trim(); }).join(' ').trim();
+                }
+                engine.lang = 'sv-SE'; engine.continuous = true; engine.interimResults = true; engine.maxAlternatives = 1;
+                engine.onstart = function () {
+                    if (recognition !== engine || cancelled || failed || microphoneStarted) return;
+                    microphoneStarted = true; playCue(true);
+                };
                 engine.onresult = function (event) {
-                    if (cancelled || failed || recognition !== engine || !event.results) return;
+                    if (cancelled || failed || voiceFinished || recognition !== engine || !event.results) return;
+                    lastHeard = Array.prototype.map.call(event.results, function (item) { return item && item[0] ? String(item[0].transcript || '') : ''; }).join(' ').trim();
                     var first = typeof event.resultIndex === 'number' ? event.resultIndex : 0;
                     for (var i = first; i < event.results.length; i++) {
                         var item = event.results[i];
                         if (item && item.isFinal !== false && item[0] && typeof item[0].transcript === 'string') fragments[i] = item[0].transcript;
                     }
+                    // Act only on finalized words: interim hypotheses can still change.
+                    // A standalone final command or a trailing command ends this session;
+                    // words such as 'slutpris' and commands in the middle stay as text.
+                    var completed = collectedSpeech();
+                    var finish = completed.match(/(?:^|[\s.,!?;:]+)(?:slut|färdigt)[\s.!?,;:]*$/i);
+                    var nextLine = initialTarget === 'row' && /(?:^|[\s.,!?;:]+)nästa(?:\s+rad)?[\s.!?,;:]*$/i.test(completed);
+                    if (finish || nextLine) {
+                        voiceFinished = true;
+                        // Keep nästa for the existing guarded navigation parser. In
+                        // customer/reference modes it remains ordinary dictated text.
+                        finishedText = finish ? completed.slice(0, finish.index).trim() : completed;
+                        if (heard) { heard.hidden = true; heard.textContent = ''; }
+                        status.textContent = voiceMessage('Avslutar och väntar på resultat…', 'Stopping and waiting for the result…');
+                        try { engine.stop(); }
+                        catch (error) {
+                            try { engine.abort(); }
+                            catch (ignored) { recognition = null; setRecording(false); status.textContent = voiceMessage('Kunde inte stoppa mikrofonen. Stäng sidan eller återkalla mikrofontillståndet. Inget förslag användes.', 'Could not stop the microphone. Close the page or revoke microphone permission. No suggestion was applied.'); }
+                        }
+                        return;
+                    }
+                    if (heard) {
+                        var live = Array.prototype.map.call(event.results, function (item) { return item && item[0] ? String(item[0].transcript || '') : ''; }).join(' ').slice(0, 1000);
+                        heard.textContent = voiceMessage('Mikrofonen hör: ', 'Microphone hears: ') + live;
+                        heard.hidden = !live;
+                    }
+
                 };
                 engine.onerror = function (event) {
                     if (recognition !== engine || cancelled) return;
                     failed = true;
                     var code = event && event.error;
                     status.textContent = code === 'not-allowed' || code === 'service-not-allowed'
-                        ? voiceMessage('Mikrofonen eller rösttjänsten är blockerad. Kontrollera behörigheter i webbläsaren.', 'Microphone or speech service blocked. Check browser permissions.')
-                        : code === 'no-speech' ? voiceMessage('Inget tal uppfattades. Försök igen eller skriv manuellt.', 'No speech was detected. Try again or type manually.')
-                        : voiceMessage('Röstinmatningen misslyckades. Försök igen eller skriv manuellt.', 'Voice input failed. Try again or type manually.');
+                        ? voiceMessage(invMsg('Mikrofonen eller rösttjänsten är blockerad. Kontrollera behörigheter i webbläsaren.', 'The microphone or speech service is blocked. Check the browser permissions.'), 'Microphone or speech service blocked. Check browser permissions.')
+                        : code === 'no-speech' ? voiceMessage(invMsg('Inget tal uppfattades. Försök igen eller skriv manuellt.', 'No speech was detected. Try again or type manually.'), 'No speech was detected. Try again or type manually.')
+                        : code === 'network' ? voiceMessage('Rösttjänsten kunde inte nås. Kontrollera anslutningen eller skriv texten manuellt. Befintliga uppgifter är kvar.', 'The speech service could not be reached. Check your connection or type manually. Existing entries are kept.')
+                        : code === 'audio-capture' ? voiceMessage('Ingen mikrofon kunde användas. Kontrollera att den är ansluten och inte upptagen av en annan app.', 'No microphone was available. Check that it is connected and not in use by another app.')
+                        : voiceMessage(invMsg('Röstinmatningen misslyckades. Försök igen eller skriv manuellt.', 'Voice input failed. Try again or type manually.'), 'Voice input failed. Try again or type manually.');
+                    var recovered = recoverDraft();
+                    if (recovered) status.textContent += voiceMessage(' Text som hann uppfattas finns nedan som ett ofärdigt röstutkast. Inget har använts.', ' Text captured before the interruption is below as an unfinished voice draft. Nothing was applied.');
+                    recognition = null; setRecording(false);
+                    try { engine.abort(); } catch (ignored) {}
                 };
                 engine.onend = function () {
                     if (recognition !== engine) return;
                     recognition = null; setRecording(false);
                     if (cancelled || failed) return;
-                    var spoken = fragments.filter(function (part) { return typeof part === 'string' && part.trim(); }).join(' ').trim();
-                    if (!spoken) { status.textContent = voiceMessage('Inget tal uppfattades. Försök igen eller skriv manuellt.', 'No speech was detected. Try again or type manually.'); return; }
-                    if (Array.from(spoken).length > 1000) { status.textContent = voiceMessage('Dikteringen blev för lång. Dela upp den i kortare förslag; inget har använts.', 'Dictation was too long. Split it into shorter suggestions; nothing was applied.'); return; }
-                    if (transcript.value !== initialText || target.value !== initialTarget || initialSuggestion !== JSON.stringify([name.value, qty.value, unit.value, price.value]) || initialDestination !== destinationRow || initialActiveRow !== activeVoiceRow) {
-                        status.textContent = voiceMessage('Förslaget ändrades under inspelningen. Dikteringen användes inte; försök igen.', 'The suggestion changed during recording. Dictation was not applied; try again.'); return;
+                    if (!voiceFinished && lastHeard && lastHeard !== collectedSpeech()) {
+                        if (recoverDraft()) status.textContent = voiceMessage('Rösttjänsten avslutades innan all text blev slutlig. Texten finns som ett ofärdigt röstutkast. Inget har använts.', 'The speech service ended before all text was final. The text is available as an unfinished voice draft. Nothing was applied.');
+                        return;
+                    }
+                    var spoken = voiceFinished ? finishedText : collectedSpeech();
+                    if (voiceFinished && !spoken) { status.textContent = voiceMessage('Inspelningen avslutades. Ingen ny text att tolka; tidigare uppgifter är kvar.', 'Recording finished. No new text to interpret; existing entries are kept.'); return; }
+                    if (!spoken) { status.textContent = voiceMessage(invMsg('Inget tal uppfattades. Försök igen eller skriv manuellt.', 'No speech was detected. Try again or type manually.'), 'No speech was detected. Try again or type manually.'); return; }
+                    if (Array.from(spoken).length > 1000) { status.textContent = voiceMessage(invMsg('Dikteringen blev för lång. Dela upp den i kortare förslag; inget har använts.', 'The dictation became too long. Split it into shorter suggestions; nothing was used.'), 'Dictation was too long. Split it into shorter suggestions; nothing was applied.'); return; }
+                    if (!sessionUnchanged()) {
+                        status.textContent = voiceMessage(invMsg('Förslaget ändrades under inspelningen. Dikteringen användes inte; försök igen.', 'The suggestion changed during recording. The dictation was not used; try again.'), 'The suggestion changed during recording. Dictation was not applied; try again.'); return;
                     }
                     var outcome = acceptSpeech(spoken);
                     if (initialTarget !== 'row' && outcome !== true) status.textContent = voiceMessage('Granska texten innan du använder den.', 'Review the text before applying it.');
-                    if (initialTarget === 'row' && outcome === 'dictated') {
+                    if (initialTarget === 'row' && (outcome === 'dictated' || outcome === 'dictated-next')) {
                         var original = window.InvoiceVoice.parseRow(transcript.value);
                         var id = observationId();
                         voiceObservation = id ? { id: id, heard: original.name && original.qty && original.unit ? original.name : '', qty: original.qty, price: original.price, unit: original.unit } : null;
                         var matchingNumeric = numericMatches(original);
-                        if (matchingNumeric.length && !articleUncertain && !articleNeedsReview) status.textContent = voiceMessage('En tidigare rättning av antal eller pris finns. Granska förslaget manuellt.', 'A previous quantity or price correction exists. Review the proposal manually.');
+                        if (matchingNumeric.length && !articleUncertain && !articleNeedsReview) status.textContent = voiceMessage(invMsg('En tidigare rättning av antal eller pris finns. Granska förslaget manuellt.', 'A previous correction of quantity or price exists. Review the suggestion manually.'), 'A previous quantity or price correction exists. Review the proposal manually.');
                         // Refresh even when a local match already blocks automation, so
                         // corrections learned in another session are not shown stale.
                         if (voiceProfile && voiceProfile.learning && (matchingNumeric.length || !voiceProfile.auto || voiceProfile.reviewed < 50)) {
@@ -3708,33 +4089,35 @@ $diagnosticEntries = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPrivacy
                             var reviewSnapshot = JSON.stringify([transcript.value, name.value, qty.value, unit.value, price.value, target.value]);
                             profileRequest('load').then(function () {
                                 if (recognition || voiceObservation !== reviewObservation || reviewSnapshot !== JSON.stringify([transcript.value, name.value, qty.value, unit.value, price.value, target.value])) return;
-                                if (showNumericSuggestions(original).length) { refreshUncertainty(); status.textContent = voiceMessage('En tidigare rättning av antal eller pris finns. Granska förslaget manuellt.', 'A previous quantity or price correction exists. Review the proposal manually.'); }
-                            }).catch(function () { voiceProfile = null; showLearningState(); status.textContent = voiceMessage('Personliga rättningar kunde inte hämtas. Granska förslaget manuellt.', 'Personal corrections could not be loaded. Review the proposal manually.'); });
+                                if (showNumericSuggestions(original).length) { refreshUncertainty(); status.textContent = voiceMessage(invMsg('En tidigare rättning av antal eller pris finns. Granska förslaget manuellt.', 'A previous correction of quantity or price exists. Review the suggestion manually.'), 'A previous quantity or price correction exists. Review the proposal manually.'); }
+                            }).catch(function () { voiceProfile = null; showLearningState(); status.textContent = voiceMessage(invMsg('Personliga rättningar kunde inte hämtas. Granska förslaget manuellt.', 'Personal corrections could not be fetched. Review the suggestion manually.'), 'Personal corrections could not be loaded. Review the proposal manually.'); });
                         }
-                        if (!matchingNumeric.length && !articleUncertain && !articleNeedsReview && voiceObservation && voiceProfile && voiceProfile.learning && voiceProfile.auto && voiceProfile.reviewed >= 50 && original.name && original.qty && original.unit && price.value) {
+                        if (outcome === 'dictated' && partyPanel.hidden && !matchingNumeric.length && !articleUncertain && !articleNeedsReview && voiceObservation && voiceProfile && voiceProfile.learning && voiceProfile.auto && voiceProfile.reviewed >= 50 && original.name && original.qty && original.unit && price.value) {
                             var observation = voiceObservation;
+                            var automaticGeneration = voiceSessionGeneration;
                             var selectedDestination = destinationRow;
                             var selectedActiveRow = activeVoiceRow;
                             var snapshot = JSON.stringify([transcript.value, name.value, qty.value, unit.value, price.value, target.value]);
                             var trackFields = { heard: original.name, approved: name.value.trim() };
                             if (voiceProfile.numeric_learning) { trackFields.numeric_qty = original.qty; if (original.price) trackFields.numeric_price = original.price; trackFields.numeric_unit = original.unit; }
                             profileRequest('track_auto', trackFields).then(function (current) {
+                                if (voiceSessionGeneration !== automaticGeneration) return;
                                 if (!articleExact && suggestionKey(learnedDescription(original.name)) !== suggestionKey(original.name) && snapshot === JSON.stringify([transcript.value, name.value, qty.value, unit.value, price.value, target.value]) && voiceObservation === observation && !recognition) {
                                     showArticleChoices(original, suggestArticles(original));
-                                    status.textContent = voiceMessage('En tidigare rättning finns. Välj själv och granska raden.', 'A previous correction exists. Choose and review the line yourself.');
+                                    status.textContent = voiceMessage(invMsg('En tidigare rättning finns. Välj själv och granska raden.', 'A previous correction exists. Choose yourself and review the row.'), 'A previous correction exists. Choose and review the line yourself.');
                                     return;
                                 }
-                                if (numericMatches(original).length) { showNumericSuggestions(original); status.textContent = voiceMessage('En tidigare rättning av antal eller pris finns. Granska förslaget manuellt.', 'A previous quantity or price correction exists. Review the proposal manually.'); return; }
+                                if (numericMatches(original).length) { showNumericSuggestions(original); status.textContent = voiceMessage(invMsg('En tidigare rättning av antal eller pris finns. Granska förslaget manuellt.', 'A previous correction of quantity or price exists. Review the suggestion manually.'), 'A previous quantity or price correction exists. Review the proposal manually.'); return; }
                                 if (!current.learning || !current.auto || current.reviewed < 50 || learningBusy || voiceObservation !== observation || recognition || destinationRow !== selectedDestination || activeVoiceRow !== selectedActiveRow || snapshot !== JSON.stringify([transcript.value, name.value, qty.value, unit.value, price.value, target.value]) || articleUncertain || articleNeedsReview || (!articleExact && learnedDescription(original.name) !== name.value) || typeof current._token !== 'string' || !current._token.startsWith(personalVoiceId + '.')) return;
                                 applyVoiceSuggestion(true, current._token);
-                            }).catch(function () { voiceProfile = null; showLearningState(); status.textContent = voiceMessage('Automatiken kunde inte verifieras. Granska och använd förslaget manuellt.', 'Automatic entry could not be verified. Review and apply the proposal manually.'); });
+                            }).catch(function () { voiceProfile = null; showLearningState(); status.textContent = voiceMessage(invMsg('Automatiken kunde inte verifieras. Granska och använd förslaget manuellt.', 'The automation could not be verified. Review and use the suggestion manually.'), 'Automatic entry could not be verified. Review and apply the proposal manually.'); });
                         }
                     }
                 };
                 if (stop) stop.onclick = function () {
                     if (recognition !== engine) return;
                     try { status.textContent = voiceMessage('Avslutar och väntar på resultat…', 'Stopping and waiting for the result…'); engine.stop(); }
-                    catch (error) { status.textContent = voiceMessage('Kunde inte stoppa. Avbryt inspelningen i stället.', 'Could not stop. Cancel the recording instead.'); }
+                    catch (error) { status.textContent = voiceMessage(invMsg('Kunde inte stoppa. Avbryt inspelningen i stället.', 'Could not stop. Cancel the recording instead.'), 'Could not stop. Cancel the recording instead.'); }
                 };
                 if (cancel) cancel.onclick = function () {
                     if (recognition !== engine) return;
@@ -3743,42 +4126,54 @@ $diagnosticEntries = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPrivacy
                     try { engine.abort(); stopped = true; }
                     catch (error) { try { engine.stop(); stopped = true; } catch (stopError) { /* Ignore any late result regardless. */ } }
                     status.textContent = stopped
-                        ? voiceMessage('Inspelningen avbröts. Inget förslag användes.', 'Recording cancelled. No suggestion was applied.')
-                        : voiceMessage('Kunde inte stoppa mikrofonen. Stäng sidan eller återkalla mikrofontillståndet. Inget förslag användes.', 'Could not stop the microphone. Close the page or revoke microphone permission. No suggestion was applied.');
+                        ? voiceMessage(invMsg('Inspelningen avbröts. Inget förslag användes.', 'The recording was cancelled. No suggestion was used.'), 'Recording cancelled. No suggestion was applied.')
+                        : voiceMessage(invMsg('Kunde inte stoppa mikrofonen. Stäng sidan eller återkalla mikrofontillståndet. Inget förslag användes.', 'Could not stop the microphone. Close the page or revoke the microphone permission. No suggestion was used.'), 'Could not stop the microphone. Close the page or revoke microphone permission. No suggestion was applied.');
                 };
-                try { setRecording(true); status.textContent = voiceMessage('Lyssnar…', 'Listening…'); engine.start(); }
-                catch (error) { recognition = null; setRecording(false); status.textContent = voiceMessage('Mikrofonen kunde inte startas.', 'The microphone could not be started.'); }
+                try {
+                    setRecording(true); status.textContent = voiceMessage('Lyssnar… Diktera och säg ”slut” eller ”färdigt” när du är klar.', 'Listening… Dictate in Swedish and say “slut” or “färdigt” when done.');
+                    engine.start();
+                    if (recognition === engine) recordingTimer = window.setTimeout(function () {
+                        if (recognition === engine) stopForContextChange(voiceMessage('Inspelningen pausades efter en minut. Dela upp arbetet i kortare dikteringar.', 'Recording paused after one minute. Use shorter dictations.'));
+                    }, 60000);
+                }
+                catch (error) { recognition = null; setRecording(false); status.textContent = voiceMessage(invMsg('Mikrofonen kunde inte startas.', 'The microphone could not start.'), 'The microphone could not be started.'); }
             });
         }
         function applyVoiceSuggestion(isAuto, provenanceToken) {
-            if (recognition) { status.textContent = voiceMessage('Avsluta eller avbryt inspelningen först.', 'Stop or cancel recording first.'); return; }
+            if (recoveryAwaitingReview) { status.textContent = voiceMessage('Kontrollera det ofärdiga utkastet och välj Tolka text först. Inget har använts.', 'Check the unfinished draft and choose Interpret text first. Nothing was applied.'); return; }
+            if (customerContextChanged) { status.textContent = voiceMessage('Kunden eller röstsessionen ändrades. Granska texten och välj Tolka text igen innan förslaget används.', 'The customer or voice session changed. Review the text and choose Interpret text again before applying it.'); return; }
+            if (recognition) { status.textContent = voiceMessage(invMsg('Avsluta eller avbryt inspelningen först.', 'Finish or cancel the recording first.'), 'Stop or cancel recording first.'); return; }
             if (target.value === 'row') {
-                if (articleUncertain) { status.textContent = voiceMessage('Välj artikel eller bekräfta fritext innan förslaget används.', 'Select an item or confirm free text before applying the proposal.'); return; }
-                if (transcriptNeedsParsing) { status.textContent = voiceMessage('Texten har ändrats. Välj Tolka text först.', 'The text has changed. Select Interpret text first.'); return; }
+                var party = partyPanel.hidden ? null : resolveParty(partyCustomer.value.trim(), partyReference.value.trim());
+                if (party && (isAuto || party.ambiguous || !party.customer || /[\x00-\x1f\x7f]/.test(party.customer + party.reference) || Array.from(party.customer).length > 180 || Array.from(party.reference).length > 160)) { status.textContent = voiceMessage('Kontrollera kund- och referensförslaget. Vid flera träffar krävs exakt val. Inget har använts.', 'Review the customer and reference proposal. Multiple matches require an exact choice. Nothing was applied.'); return; }
+                if (articleUncertain) { status.textContent = voiceMessage(invMsg('Välj artikel eller bekräfta fritext innan förslaget används.', 'Choose an item or confirm free text before the suggestion is used.'), 'Select an item or confirm free text before applying the proposal.'); return; }
+                if (transcriptNeedsParsing) { status.textContent = voiceMessage(invMsg('Texten har ändrats. Välj Tolka text först.', 'The text has changed. Choose Interpret text first.'), 'The text has changed. Select Interpret text first.'); return; }
                 if (!name.value.trim() || !unit.value || !Object.prototype.hasOwnProperty.call(invoiceUnitOptions || {}, unit.value) || !/^\d+(?:[.,]\d{1,2})?$/.test(qty.value.trim()) || !/^\d+(?:[.,]\d{1,2})?$/.test(price.value.trim()) || Number(qty.value.replace(',', '.')) > 100000 || Number(price.value.replace(',', '.')) > 10000000) {
                     status.textContent = <?= json_encode(($portalLanguage ?? 'sv') === 'en' ? "Enter a valid description, quantity and price before adding the line." : "Ange giltig beskrivning, antal och pris innan raden läggs till.", JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>; return;
                 }
                 if (!fixedCatalogAvailable) { status.textContent = voiceMessage('Artikelkatalogen är otillgänglig. Inget röstförslag förs in förrän fasta priser kan kontrolleras.', 'The item catalog is unavailable. No voice proposal is applied until fixed prices can be checked.'); return; }
                 var fixed = fixedArticle(name.value);
                 if (fixed && (fixed.ambiguous || unit.value !== fixed.unit || Number(price.value.replace(',', '.')) !== Number(fixed.price))) {
-                    status.textContent = voiceMessage('Artikeln har fast pris. Välj den i katalogen med rätt enhet och pris; det dikterade priset används inte.', 'This item has a fixed price. Select it in the catalog with the correct unit and price; the dictated price is not used.'); return;
+                    status.textContent = voiceMessage(invMsg('Artikeln har fast pris. Välj den i katalogen med rätt enhet och pris; det dikterade priset används inte.', 'The item has a fixed price. Choose it in the catalogue with the right unit and price; the dictated price is not used.'), 'This item has a fixed price. Select it in the catalog with the correct unit and price; the dictated price is not used.'); return;
                 }
                 var fingerprint = JSON.stringify([name.value.trim().toLocaleLowerCase('sv-SE'), Number(qty.value.trim().replace(',', '.')), unit.value, Number(price.value.trim().replace(',', '.'))]);
                 var duplicateRow = Array.prototype.some.call(body.rows, function (candidate) {
                     return JSON.stringify([candidate.querySelector('.invoice-item-name').value.trim().toLocaleLowerCase('sv-SE'), Number(candidate.querySelector('.invoice-item-qty').value.trim().replace(',', '.')), candidate.querySelector('.invoice-item-unit').value, Number(candidate.querySelector('.invoice-item-price').value.trim().replace(',', '.'))]) === fingerprint;
                 });
-                if (isAuto && duplicateRow) { status.textContent = voiceMessage('Möjlig dubblett. Granska förslaget manuellt.', 'Possible duplicate. Review the proposal manually.'); return; }
-                if (fingerprint === lastRowFingerprint && (isAuto || !window.confirm(voiceMessage('Samma förslag har redan lagts till. Vill du lägga till en likadan rad igen?', 'This suggestion was already added. Add an identical line again?')))) { if (isAuto) status.textContent = voiceMessage('Möjlig dubblett. Granska förslaget manuellt.', 'Possible duplicate. Review the proposal manually.'); return; }
+                if (isAuto && duplicateRow) { status.textContent = voiceMessage(invMsg('Möjlig dubblett. Granska förslaget manuellt.', 'Possible duplicate. Review the suggestion manually.'), 'Possible duplicate. Review the proposal manually.'); return; }
+                if (fingerprint === lastRowFingerprint && (isAuto || !window.confirm(voiceMessage(invMsg('Samma förslag har redan lagts till. Vill du lägga till en likadan rad igen?', 'The same suggestion has already been added. Do you want to add an identical row again?'), 'This suggestion was already added. Add an identical line again?')))) { if (isAuto) status.textContent = voiceMessage(invMsg('Möjlig dubblett. Granska förslaget manuellt.', 'Possible duplicate. Review the suggestion manually.'), 'Possible duplicate. Review the proposal manually.'); return; }
                 if (destinationRow && !body.contains(destinationRow)) destinationRow = null;
                 var row = destinationRow;
                 if (!row) row = Array.prototype.find.call(body.rows, function (candidate) {
                     return !candidate.querySelector('.invoice-item-name').value && !candidate.querySelector('.invoice-item-qty').value && !candidate.querySelector('.invoice-item-price').value;
                 }) || null;
                 var created = false;
-                if (row && ((row.querySelector('.invoice-fixed-lock') && row.querySelector('.invoice-fixed-lock').value) || fixedArticle(row.querySelector('.invoice-item-name').value))) { status.textContent = voiceMessage('Fastprisraden kan inte ersättas med röst. Ta bort raden om den inte ska vara kvar.', 'A fixed-price line cannot be replaced by voice. Remove the line if it is no longer needed.'); return; }
+                if (row && ((row.querySelector('.invoice-fixed-lock') && row.querySelector('.invoice-fixed-lock').value) || fixedArticle(row.querySelector('.invoice-item-name').value))) { status.textContent = voiceMessage(invMsg('Fastprisraden kan inte ersättas med röst. Ta bort raden om den inte ska vara kvar.', 'A fixed-price row cannot be replaced by voice. Delete the row if it should not remain.'), 'A fixed-price line cannot be replaced by voice. Remove the line if it is no longer needed.'); return; }
                 if (row && (row.querySelector('.invoice-item-name').value || row.querySelector('.invoice-item-qty').value || row.querySelector('.invoice-item-price').value)) {
-                    if (isAuto || !window.confirm(voiceMessage('Den valda raden innehåller uppgifter. Vill du ersätta dem med det granskade förslaget?', 'The selected row contains data. Replace it with the reviewed proposal?'))) { if (isAuto) status.textContent = voiceMessage('Vald rad innehåller uppgifter. Granska förslaget manuellt.', 'The selected row contains data. Review the proposal manually.'); return; }
+                    if (isAuto || !window.confirm(voiceMessage('Den valda raden innehåller uppgifter. Vill du ersätta dem med det granskade förslaget?', 'The selected row contains data. Replace it with the reviewed proposal?'))) { if (isAuto) status.textContent = voiceMessage(invMsg('Vald rad innehåller uppgifter. Granska förslaget manuellt.', 'The selected row contains entries. Review the suggestion manually.'), 'The selected row contains data. Review the proposal manually.'); return; }
                 }
+                var previousParty = party ? { customer: customerInput.value, reference: document.getElementById('invoice-reference').value, id: customerRegister ? customerRegister.value : '' } : null;
+                if (party && ((previousParty.customer && previousParty.customer !== party.customer) || (previousParty.reference && previousParty.reference !== party.reference)) && !window.confirm(voiceMessage('Förslaget ändrar kund eller referens för hela underlaget. Vill du använda de granskade uppgifterna?', 'The proposal changes the customer or reference for the entire record. Apply the reviewed entries?'))) return;
                 if (!row) { row = addRow('', '', '', unit.value); created = true; }
                 if (!row) { status.textContent = 'Maximalt antal rader har nåtts.'; return; }
                 var controls = ['.invoice-item-name', '.invoice-item-qty', '.invoice-item-unit', '.invoice-item-price'].map(function (selector) { return row.querySelector(selector); });
@@ -3804,8 +4199,11 @@ $diagnosticEntries = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPrivacy
                         if (row.isConnected && autoRowObservations.get(row) === usedObservation && descriptionField.value.trim()) recordLearning('correction', usedObservation, descriptionField.value.trim());
                     });
                 }
+                if (party) { writeParty(party); customerContextChanged = false; transcriptNeedsParsing = false; }
                 lastApplied = { undo: function () {
                     if (!row.isConnected || controls.some(function (field, index) { return field.value !== after[index]; })) return false;
+                    if (party && (customerInput.value !== party.customer || document.getElementById('invoice-reference').value !== party.reference || (customerRegister && customerRegister.value !== party.id))) return false;
+                    if (party) writeParty(previousParty);
                     if (autoRowObservations.get(row) === usedObservation) autoRowObservations.delete(row);
                     if (!created) { controls.forEach(function (field, index) { field.value = before[index]; }); rowTokenField.value = previousToken; }
                     else row.remove();
@@ -3813,82 +4211,114 @@ $diagnosticEntries = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPrivacy
                     updateRowControls(); recalculate(); refreshPriceHistory(); form.dispatchEvent(new Event('input', { bubbles: true })); return true;
                 } };
                 row.querySelector('.invoice-item-name').dispatchEvent(new Event('input', { bubbles: true }));
+                if (party) clearParty();
                 recalculate(); activeVoiceRow = row; destinationRow = null; refreshVoiceDestination(); previewPending = false; lastRowFingerprint = fingerprint; status.textContent = <?= json_encode(($portalLanguage ?? 'sv') === 'en' ? "The line was added. Review it before saving." : "Raden är tillagd. Granska den innan du sparar.", JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
-                if (isAuto) status.textContent = voiceMessage('Raden lades till automatiskt. Kontrollera antal, enhet och pris före sparning.', 'The row was added automatically. Check quantity, unit and price before saving.');
-                if (advanceAfterApproval) { advanceAfterApproval = false; nextVoiceRow(); status.textContent = voiceMessage('Raden är tillagd. ', 'The row was added. ') + status.textContent; }
+                if (isAuto) status.textContent = voiceMessage(invMsg('Raden lades till automatiskt. Kontrollera antal, enhet och pris före sparning.', 'The row was added automatically. Check quantity, unit and price before saving.'), 'The row was added automatically. Check quantity, unit and price before saving.');
+                if (advanceAfterApproval) { advanceAfterApproval = false; nextVoiceRow(); status.textContent = voiceMessage(invMsg('Raden är tillagd. ', 'The row was added. '), 'The row was added. ') + status.textContent; }
             } else if (target.value === 'catalog') {
                 var select = document.getElementById('invoice-catalog-article');
-                if (!select) { status.textContent = 'Artikelkatalogen är tom.'; return; }
+                if (!select) { status.textContent = invMsg('Artikelkatalogen är tom.', 'The item catalogue is empty.'); return; }
                 var query = transcript.value.trim().toLocaleLowerCase('sv-SE');
                 var matches = Array.prototype.filter.call(select.options, function (option) { return option.value && query && (option.getAttribute('data-name') || '').toLocaleLowerCase('sv-SE').includes(query); });
-                if (matches.length !== 1) { status.textContent = matches.length ? 'Flera artiklar matchar. Välj artikel i katalogen.' : 'Ingen artikel matchar sökningen.'; return; }
+                if (matches.length !== 1) { status.textContent = matches.length ? invMsg('Flera artiklar matchar. Välj artikel i katalogen.', 'Several items match. Choose an item in the catalogue.') : invMsg('Ingen artikel matchar sökningen.', 'No item matches the search.'); return; }
                 select.value = matches[0].value; select.closest('details').open = true;
-                status.textContent = 'Artikeln är vald i katalogen. Kontrollera priset och välj Lägg till på fakturarad.';
+                status.textContent = invMsg('Artikeln är vald i katalogen. Kontrollera priset och välj Lägg till på fakturarad.', 'The item is selected in the catalogue. Check the price and choose Add to invoice row.');
             } else {
                 var field = document.getElementById(target.value === 'customer' ? 'invoice-customer' : 'invoice-reference');
-                if (!transcript.value.trim()) { status.textContent = 'Ange text innan den används.'; return; }
+                if (!transcript.value.trim()) { status.textContent = invMsg('Ange text innan den används.', 'Enter text before it is used.'); return; }
                 var previousValue = field.value;
                 field.value = transcript.value.trim().slice(0, field.maxLength);
                 var appliedValue = field.value;
-                lastApplied = { undo: function () { if (field.value !== appliedValue) return false; field.value = previousValue; field.dispatchEvent(new Event('input', { bubbles: true })); return true; } };
                 field.dispatchEvent(new Event('input', { bubbles: true }));
-                status.textContent = 'Fältet har uppdaterats. Kontrollera uppgiften.';
+                lastApplied = { undo: function () { if (field.value !== appliedValue) return false; field.value = previousValue; field.dispatchEvent(new Event('input', { bubbles: true })); return true; } };
+                status.textContent = invMsg('Fältet har uppdaterats. Kontrollera uppgiften.', 'The field was updated. Check the entry.');
             }
         }
         document.getElementById('voice-apply').addEventListener('click', function () { applyVoiceSuggestion(false); });
+        var voiceTranscriptField = document.getElementById('voice-transcript');
+        if (voiceTranscriptField) {
+            voiceTranscriptField.addEventListener('keydown', function (event) {
+                if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
+                    event.preventDefault();
+                    applyVoiceSuggestion(false);
+                }
+            });
+        }
         var readStop = document.getElementById('voice-read-stop');
         var speechGeneration = 0;
         function stopReading(showMessage) {
             speechGeneration++;
-            if (window.speechSynthesis) window.speechSynthesis.cancel();
+            if (window.speechSynthesis) { try { window.speechSynthesis.cancel(); } catch (ignored) {} }
             if (readStop) readStop.hidden = true;
-            if (showMessage) status.textContent = voiceMessage('Uppläsningen stoppades.', 'Reading stopped.');
+            if (showMessage) status.textContent = voiceMessage(invMsg('Uppläsningen stoppades.', 'The read-out was stopped.'), 'Reading stopped.');
         }
         if (readStop) readStop.addEventListener('click', function () { stopReading(true); });
         window.addEventListener('pagehide', function () { stopReading(false); });
+        function speakPieces(pieces, message, language) {
+            stopReading(false);
+            var generation = speechGeneration, chunks = [];
+            pieces.forEach(function (piece) { var chars=Array.from(piece); while (chars.length) chunks.push(chars.splice(0, 220).join('')); });
+            if (readStop) readStop.hidden = false;
+            status.textContent = message;
+            var index = 0;
+            function speakNext() {
+                if (generation !== speechGeneration) return;
+                if (index >= chunks.length) { if (readStop) readStop.hidden = true; status.textContent = voiceMessage('Uppläsningen är klar.', 'Reading complete.'); return; }
+                var utterance;
+                try {
+                    utterance = new window.SpeechSynthesisUtterance(chunks[index++]); utterance.lang = language;
+                    utterance.onend = speakNext;
+                    utterance.onerror = function () { if (generation === speechGeneration) { stopReading(false); status.textContent = voiceMessage('Uppläsningen avbröts. Kontrollera uppgifterna på skärmen.', 'Reading was interrupted. Check the entries on screen.'); } };
+                    window.speechSynthesis.speak(utterance);
+                } catch (error) { if (generation === speechGeneration) { stopReading(false); status.textContent = voiceMessage('Uppläsningen kunde inte startas. Kontrollera uppgifterna på skärmen.', 'Reading could not start. Check the entries on screen.'); } }
+            }
+            speakNext();
+        }
+        document.getElementById('voice-read-proposal').addEventListener('click', function () {
+            if (recognition) { status.textContent = voiceMessage('Avsluta eller avbryt mikrofonen innan uppläsning.', 'Stop or cancel the microphone before reading.'); return; }
+            voiceSessionGeneration++; // Reading never authorizes a pending automatic insertion.
+            if (!window.speechSynthesis || !window.SpeechSynthesisUtterance) { status.textContent = voiceMessage('Uppläsning stöds inte i den här webbläsaren.', 'Reading aloud is not supported in this browser.'); return; }
+            if (target.value !== 'row' || !previewPending || transcriptNeedsParsing || customerContextChanged) { status.textContent = voiceMessage('Diktera eller tolka ett aktuellt radförslag först.', 'Dictate or interpret a current row proposal first.'); return; }
+            var quantity = window.InvoiceVoice.number(qty.value), amount = window.InvoiceVoice.number(price.value);
+            var spokenUnits = { st:voiceMessage('stycken', 'pieces'), tim:voiceMessage('timmar', 'hours'), km:voiceMessage('kilometer', 'kilometres'), dag:voiceMessage('dagar', 'days'), m:voiceMessage('meter', 'metres'), kg:voiceMessage('kilogram', 'kilograms') };
+            var unitName = unit.value ? (spokenUnits[unit.value] || unit.options[unit.selectedIndex].textContent) : voiceMessage('enhet saknas', 'unit missing');
+            var pieces = [
+                voiceMessage('Röstförslag, inte infört på fakturarad.', 'Voice proposal, not applied to an invoice line.'),
+                voiceMessage('Beskrivning: ', 'Description: ') + (name.value.trim() || voiceMessage('saknas', 'missing')) + '.',
+                voiceMessage('Antal: ', 'Quantity: ') + (quantity === null ? voiceMessage('saknas eller är ogiltigt', 'missing or invalid') : String(quantity).replace('.', voiceEnglish ? '.' : ',')) + '. ' + voiceMessage('Enhet: ', 'Unit: ') + unitName + '.',
+                voiceMessage('Pris per enhet: ', 'Unit price: ') + (amount === null ? voiceMessage('saknas eller är ogiltigt', 'missing or invalid') : String(amount).replace('.', voiceEnglish ? '.' : ',') + voiceMessage(' kronor', ' kronor')) + '.',
+                voiceMessage('Granska även uppgifterna på skärmen innan du använder förslaget.', 'Also review the entries on screen before applying the proposal.')
+            ];
+            speakPieces(pieces, voiceMessage('Läser bara förslaget, inte kunduppgifter eller införda rader.', 'Reading only the proposal, not customer details or applied lines.'), voiceEnglish ? 'en-GB' : 'sv-SE');
+        });
         document.getElementById('voice-read').addEventListener('click', function () {
             if (recognition) { status.textContent = voiceMessage('Avsluta eller avbryt mikrofonen innan uppläsning.', 'Stop or cancel the microphone before reading.'); return; }
+            voiceSessionGeneration++;
             if (!window.speechSynthesis || !window.SpeechSynthesisUtterance) { status.textContent = voiceMessage('Uppläsning stöds inte i den här webbläsaren.', 'Reading aloud is not supported in this browser.'); return; }
-            stopReading(false);
-            var generation = speechGeneration;
             function value(id) { var field=document.getElementById(id); return field ? (typeof field.value === 'string' ? field.value.trim() : field.textContent.trim()) : ''; }
             var pieces = [
-                'Fakturaunderlag. Datum: ' + (value('invoice-date') || 'saknas') + '.',
-                'Kund: ' + (value('invoice-customer') || 'saknas') + '.',
-                'Referens: ' + (value('invoice-reference') || 'saknas') + '.',
-                'Uppdrag: ' + (value('invoice-description') || 'saknas') + '.',
-                'Fortnox fakturanummer: ' + (value('invoice-fortnox-number') || 'saknas') + '.',
-                'Fakturadatum i Fortnox: ' + (value('invoice-fortnox-date') || 'saknas') + '.',
-                'Priserna är ' + (value('invoice-vat-mode') === 'inc' ? 'inklusive' : 'exklusive') + ' moms.'
+                invMsg('Fakturaunderlag. Datum: ', 'Invoice record. Date: ') + (value('invoice-date') || invMsg('saknas', 'missing')) + '.',
+                invMsg('Levererat datum: ', 'Delivered date: ') + (value('invoice-delivery-date') || invMsg('inte angivet', 'not specified')) + '.',
+                invMsg('Kund: ', 'Customer: ') + (value('invoice-customer') || invMsg('saknas', 'missing')) + '.',
+                invMsg('Referens: ', 'Reference: ') + (value('invoice-reference') || invMsg('saknas', 'missing')) + '.',
+                invMsg('Uppdrag: ', 'Assignment: ') + (value('invoice-description') || invMsg('saknas', 'missing')) + '.',
+                invMsg('Fortnox fakturanummer: ', 'Fortnox invoice number: ') + (value('invoice-fortnox-number') || invMsg('saknas', 'missing')) + '.',
+                invMsg('Fakturadatum i Fortnox: ', 'Invoice date in Fortnox: ') + (value('invoice-fortnox-date') || invMsg('saknas', 'missing')) + '.',
+                invMsg('Priserna är ', 'The prices are ') + (value('invoice-vat-mode') === 'inc' ? invMsg('inklusive', 'including') : invMsg('exklusive', 'excluding')) + invMsg(' moms.', ' VAT.')
             ];
             var count = 0, sum = 0, validSum = true;
             Array.prototype.forEach.call(body.rows, function (row, index) {
                 var itemName = row.querySelector('.invoice-item-name'), itemQty = row.querySelector('.invoice-item-qty'), itemUnit = row.querySelector('.invoice-item-unit'), itemPrice = row.querySelector('.invoice-item-price');
                 if (!itemName || !itemQty || !itemUnit || !itemPrice || (!itemName.value && !itemQty.value && !itemPrice.value)) return;
                 count++;
-                var itemUnitText = itemUnit.selectedIndex >= 0 ? itemUnit.options[itemUnit.selectedIndex].textContent : 'saknas';
-                pieces.push('Rad ' + (index + 1) + ': ' + (itemName.value || 'beskrivning saknas') + ', antal ' + (itemQty.value || 'saknas') + ', enhet ' + itemUnitText + ', pris per enhet ' + (itemPrice.value || 'saknas') + ' kronor.');
+                var itemUnitText = itemUnit.selectedIndex >= 0 ? itemUnit.options[itemUnit.selectedIndex].textContent : invMsg('saknas', 'missing');
+                pieces.push(invMsg('Rad ', 'Row ') + (index + 1) + ': ' + (itemName.value || invMsg('beskrivning saknas', 'description missing')) + invMsg(', antal ', ', quantity ') + (itemQty.value || invMsg('saknas', 'missing')) + invMsg(', enhet ', ', unit ') + itemUnitText + invMsg(', pris per enhet ', ', price per unit ') + (itemPrice.value || invMsg('saknas', 'missing')) + ' kronor.');
                 if (itemQty.value === '' || itemPrice.value === '' || !Number.isFinite(Number(itemQty.value)) || !Number.isFinite(Number(itemPrice.value))) validSum = false;
                 else sum += roundCurrency(Number(itemQty.value) * Number(itemPrice.value));
             });
             if (previewPending) pieces.push('Det aktuella röstförslaget är inte infört och ingår inte i uppläsningen.');
-            pieces.push(count ? (validSum ? 'Summa av inmatade rader: ' + sum.toFixed(2) + ' kronor. Kontrollera alltid underlaget före sparning.' : 'Summan kan inte läsas upp eftersom en rad saknar antal eller pris.') : 'Inga rader är ifyllda.');
-            // Chunk long assignment texts without dropping characters. Browsers
-            // often fail silently on one very long utterance.
-            var chunks = [];
-            pieces.forEach(function (piece) { var chars=Array.from(piece); while (chars.length) chunks.push(chars.splice(0, 220).join('')); });
-            if (readStop) readStop.hidden = false;
-            status.textContent = voiceMessage('Läser upp underlaget. Kontrollera även de synliga uppgifterna.', 'Reading the record. Also check the visible details.');
-            var index = 0;
-            function speakNext() {
-                if (generation !== speechGeneration) return;
-                if (index >= chunks.length) { if (readStop) readStop.hidden = true; status.textContent = voiceMessage('Uppläsningen är klar.', 'Reading complete.'); return; }
-                var utterance = new window.SpeechSynthesisUtterance(chunks[index++]); utterance.lang = 'sv-SE';
-                utterance.onend = speakNext;
-                utterance.onerror = function () { if (generation === speechGeneration) { if (readStop) readStop.hidden = true; status.textContent = voiceMessage('Uppläsningen avbröts. Kontrollera underlaget visuellt.', 'Reading was interrupted. Check the record visually.'); } };
-                try { window.speechSynthesis.speak(utterance); } catch (error) { utterance.onerror(); }
-            }
-            speakNext();
+            pieces.push(count ? (validSum ? 'Summa av inmatade rader: ' + sum.toFixed(2) + invMsg(' kronor. Kontrollera alltid underlaget före sparning.', ' kronor. Always check the record before saving.') : invMsg('Summan kan inte läsas upp eftersom en rad saknar antal eller pris.', 'The sum cannot be read aloud because a row lacks quantity or price.')) : 'Inga rader är ifyllda.');
+            speakPieces(pieces, voiceMessage('Läser upp underlaget. Kontrollera även de synliga uppgifterna.', 'Reading the record aloud. Also check the visible entries.'), 'sv-SE');
         });
     }());
 
@@ -3904,7 +4334,7 @@ $diagnosticEntries = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPrivacy
         var match = priorPrices.find(function (item) { return item.name.trim().toLocaleLowerCase('sv-SE') === name && item.unit === unitField.value && item.vat === vatMode.value; });
         if (!name || !match) { hint.textContent = ''; return; }
         var entered = priceField.value === '' ? null : Number(priceField.value);
-        hint.textContent = 'Tidigare sparat pris: ' + money(Number(match.price)) + ' / ' + match.unit + (match.date ? ' (underlagsdatum ' + match.date + ')' : '') + (entered !== null && Math.abs(entered - Number(match.price)) > 0.005 ? ' · Avviker från angivet pris.' : '') + ' Samma momsläge; kontrollera villkoren.';
+        hint.textContent = invMsg('Tidigare sparat pris: ', 'Previously saved price: ') + money(Number(match.price)) + ' / ' + match.unit + (match.date ? ' (underlagsdatum ' + match.date + ')' : '') + (entered !== null && Math.abs(entered - Number(match.price)) > 0.005 ? ' · Avviker från angivet pris.' : '') + invMsg(' Samma momsläge; kontrollera villkoren.', ' Same VAT mode; check the terms.');
     }
     function refreshPriceHistory() { Array.prototype.forEach.call(body.rows, updatePriceHistory); }
     body.addEventListener('input', function (event) { var row = event.target.closest('tr'); if (row) updatePriceHistory(row); });
@@ -3953,7 +4383,7 @@ $diagnosticEntries = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPrivacy
             var option = document.createElement('option');
             option.value = String(index);
             var formattedPrice = formatter ? formatter.format(Number(article.price)) : article.price.replace('.', ',');
-            option.textContent = 'Rad ' + (index + 1) + ': ' + article.name + ' · ' + (invoiceUnitOptions[article.unit] || article.unit) + ' · ' + formattedPrice + ' kr per enhet';
+            option.textContent = invMsg('Rad ', 'Row ') + (index + 1) + ': ' + article.name + ' · ' + (invoiceUnitOptions[article.unit] || article.unit) + ' · ' + formattedPrice + ' kr per enhet';
             catalogSourceRowSelect.appendChild(option);
             if (row === previousRow) selectedOptionValue = option.value;
         });
@@ -3983,14 +4413,14 @@ $diagnosticEntries = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPrivacy
             var sourceRow = selectedCatalogSourceRow;
             var article = sourceRow && sourceRow.parentNode === body ? readCatalogSourceArticle(sourceRow) : null;
             if (!article) {
-                if (catalogSaveStatus) catalogSaveStatus.textContent = 'Välj en rad med beskrivning och giltigt pris först.';
+                if (catalogSaveStatus) catalogSaveStatus.textContent = invMsg('Välj en rad med beskrivning och giltigt pris först.', 'Choose a row with a description and a valid price first.');
                 updateCatalogSourceRows();
                 catalogSourceRowSelect.focus();
                 return;
             }
             var csrfInput = form.querySelector('input[name="csrf_token"]');
             if (!csrfInput || !csrfInput.value) {
-                if (catalogSaveStatus) catalogSaveStatus.textContent = 'Säkerhetskontrollen saknas. Ladda om sidan och försök igen.';
+                if (catalogSaveStatus) catalogSaveStatus.textContent = invMsg('Säkerhetskontrollen saknas. Ladda om sidan och försök igen.', 'The security check is missing. Reload the page and try again.');
                 return;
             }
 
@@ -4022,16 +4452,16 @@ $diagnosticEntries = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPrivacy
                 if (catalogSaveStatus) catalogSaveStatus.textContent = 'Artikeln sparades. Den visas i artikelkatalogen efter omladdning eller när ett nytt underlag öppnas.';
             }).catch(function (error) {
                 var messages = {
-                    invalid_name: 'Artikelns beskrivning kan inte sparas. Kontrollera texten och försök igen.',
-                    invalid_unit: 'Enheten är ogiltig. Välj en av de förvalda enheterna.',
-                    invalid_price: 'Priset är ogiltigt. Ange ett belopp mellan 0 och 10 000 000 kr.',
-                    catalog_full: 'Artikelkatalogen har nått sin gräns på 500 artiklar.',
-                    storage_error: 'Artikelkatalogen kunde inte sparas. Försök igen senare.',
-                    admin_required: 'Endast administratörer kan spara en ny artikel från formuläret.',
+                    invalid_name: invMsg('Artikelns beskrivning kan inte sparas. Kontrollera texten och försök igen.', 'The item description cannot be saved. Check the text and try again.'),
+                    invalid_unit: invMsg('Enheten är ogiltig. Välj en av de förvalda enheterna.', 'The unit is invalid. Choose one of the preset units.'),
+                    invalid_price: invMsg('Priset är ogiltigt. Ange ett belopp mellan 0 och 10 000 000 kr.', 'The price is invalid. Enter an amount between 0 and 10,000,000 kronor.'),
+                    catalog_full: invMsg('Artikelkatalogen har nått sin gräns på 500 artiklar.', 'The item catalogue has reached its limit of 500 items.'),
+                    storage_error: invMsg('Artikelkatalogen kunde inte sparas. Försök igen senare.', 'The item catalogue could not be saved. Try again later.'),
+                    admin_required: invMsg('Endast administratörer kan spara en ny artikel från formuläret.', 'Only administrators can save a new item from the form.'),
                     login_required: 'Inloggningen har gått ut. Logga in igen och försök.',
-                    invalid_tab: 'Artikelkatalogen kunde inte nås från den här appvyn.'
+                    invalid_tab: invMsg('Artikelkatalogen kunde inte nås från den här appvyn.', 'The item catalogue could not be reached from this app view.')
                 };
-                if (catalogSaveStatus) catalogSaveStatus.textContent = messages[error && error.message] || 'Artikeln kunde inte sparas. Kontrollera anslutningen och försök igen.';
+                if (catalogSaveStatus) catalogSaveStatus.textContent = messages[error && error.message] || invMsg('Artikeln kunde inte sparas. Kontrollera anslutningen och försök igen.', 'The item could not be saved. Check the connection and try again.');
             }).finally(function () {
                 catalogSavePending = false;
                 updateCatalogSourceRows();
@@ -4047,7 +4477,7 @@ $diagnosticEntries = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPrivacy
             var price = option ? Number(option.getAttribute('data-price')) : NaN;
             if (!Object.prototype.hasOwnProperty.call(invoiceUnitOptions || {}, unit)) unit = 'st';
             if (!name || !Number.isFinite(price) || price < 0) {
-                catalogArticleStatus.textContent = 'Välj en artikel först.';
+                catalogArticleStatus.textContent = invMsg('Välj en artikel först.', 'Choose an item first.');
                 catalogArticleSelect.focus();
                 return;
             }
@@ -4078,7 +4508,7 @@ $diagnosticEntries = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPrivacy
             }
             if (!targetRow) return;
             updateFixedRow(targetRow, false);
-            catalogArticleStatus.textContent = 'Artikeln lades till med enhet ' + invoiceUnitOptions[unit] + ' och antal 1. Ändra vid behov.';
+            catalogArticleStatus.textContent = invMsg('Artikeln lades till med enhet ', 'The item was added with unit ') + invoiceUnitOptions[unit] + invMsg(' och antal 1. Ändra vid behov.', ' and quantity 1. Adjust it if needed.');
             catalogArticleSelect.value = '';
             targetRow.querySelector('.invoice-item-qty').focus();
             scheduleAutosave();
@@ -4090,6 +4520,24 @@ $diagnosticEntries = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPrivacy
     table.addEventListener('input', recalculate);
     table.addEventListener('change', recalculate);
     table.addEventListener('click', function (event) {
+        var move = event.target.closest('[data-move-line]');
+        if (move && !move.disabled) {
+            var moving = move.closest('tr'), previous = moving.previousElementSibling, next = moving.nextElementSibling;
+            if (move.dataset.moveLine === 'up' && previous) body.insertBefore(moving, previous);
+            else if (move.dataset.moveLine === 'down' && next) body.insertBefore(next, moving);
+            // PHP receives row order through the item keys too. Keep locks,
+            // mirrors and encrypted voice provenance attached to their DOM row.
+            Array.prototype.forEach.call(body.rows, function (row, index) {
+                row.querySelectorAll('input[name],select[name]').forEach(function (field) {
+                    field.name = field.name.replace(/^items\[\d+\]/, 'items[' + index + ']');
+                });
+            });
+            nextIndex = body.rows.length;
+            updateRowControls(); recalculate(); scheduleAutosave();
+            rowNote.textContent = invMsg('Raden flyttades till plats ', 'Row moved to position ') + (Array.prototype.indexOf.call(body.rows, moving) + 1) + '.';
+            moving.querySelector('.invoice-item-name').focus();
+            return;
+        }
         var button = event.target.closest('[data-remove-line]');
         if (!button) return;
 
@@ -4143,7 +4591,7 @@ $diagnosticEntries = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPrivacy
             if (!customerOption || !customerOption.value) {
                 var promptOption = document.createElement('option');
                 promptOption.value = '';
-                promptOption.textContent = 'Välj kund först';
+                promptOption.textContent = invMsg('Välj kund först', 'Choose a customer first');
                 customerReferenceSelect.appendChild(promptOption);
                 customerReferenceSelect.disabled = true;
                 return;
@@ -4238,6 +4686,14 @@ $diagnosticEntries = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPrivacy
     if (stepNextButton) {
         stepNextButton.addEventListener('click', function () {
             if (!mobileStepQuery || !mobileStepQuery.matches) return;
+            if (currentStep === 1) {
+                var wizardCustomerField = document.getElementById('invoice-customer');
+                if (wizardCustomerField && wizardCustomerField.value.trim() === '') {
+                    showFormError(invMsg('Ange kund eller företag innan du går vidare.', 'Enter a customer or company before continuing.'));
+                    wizardCustomerField.focus();
+                    return;
+                }
+            }
             if (currentStep === 2) {
                 var validationMessage = getInvoiceRowValidationMessage();
                 if (validationMessage) {
@@ -4248,6 +4704,15 @@ $diagnosticEntries = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPrivacy
             errorBox.hidden = true;
             errorBox.textContent = '';
             activateStep(currentStep + 1, true);
+        });
+
+        form.addEventListener('keydown', function (event) {
+            if (event.key !== 'Enter' || currentStep !== 1) return;
+            var target = event.target;
+            var tagName = target && target.tagName;
+            if (tagName === 'TEXTAREA' || tagName === 'BUTTON' || (target && target.type === 'submit')) return;
+            event.preventDefault();
+            stepNextButton.click();
         });
     }
 
@@ -4322,6 +4787,8 @@ $diagnosticEntries = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPrivacy
 <script>
 (function () {
     'use strict';
+    var invLang = <?= json_encode(($portalLanguage ?? 'sv') === 'en' ? 'en' : 'sv') ?>;
+    function invMsg(sv, en) { return invLang === 'en' ? en : sv; }
     function normalize(value) {
         return String(value || '').toLocaleLowerCase('sv-SE').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
     }
@@ -4366,6 +4833,7 @@ $diagnosticEntries = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPrivacy
             rows.forEach(function (row) {
                 var content = normalize(row.getAttribute('data-search') || '');
                 var visible = query === '' || content.indexOf(query) !== -1;
+                row.setAttribute('data-sort-filtered', visible ? '0' : '1');
                 row.hidden = !visible;
                 if (visible) visibleCount++;
             });
@@ -4374,6 +4842,7 @@ $diagnosticEntries = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPrivacy
                     ? visibleCount + ' underlag totalt.'
                     : 'Visar ' + visibleCount + ' av ' + rows.length + ' underlag.';
             }
+            if (window.portalTableSort) window.portalTableSort.refresh(table);
             if (empty) empty.hidden = visibleCount > 0;
         }
         input.addEventListener('input', applyFilter);

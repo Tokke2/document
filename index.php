@@ -10,6 +10,7 @@ error_reporting(E_ALL);
 ini_set('display_errors', '0');
 ini_set('log_errors', '1');
 require_once __DIR__ . '/includes/logger.php';
+require_once __DIR__ . '/includes/portal_version.php';
 require_once __DIR__ . '/includes/request_logger.php';
 TadegaRequestLogger::start(__DIR__);
 TadegaPrivacyLogger::registerErrorHandlers();
@@ -218,16 +219,20 @@ $portalTabs = [
     'skadeblankett' => ['Skadeblankett', 'Fyll i skadeunderlag och skapa PDF.'],
     'files' => ['PDF-arkiv', 'Hitta och hantera arkiverade dokument.'],
     'archive' => ['Historik', 'Överblick över sparade dokument och filer.'],
-    'customers' => ['Kundregister', 'Hitta och hantera kunduppgifter.'],
     'settings' => ['Inställningar', 'E-post och företagsinställningar.'],
     'admin' => ['Adminpanel', 'Central behörighet och åtkomst till portalens personalsidor.'],
 ];
 
 if ($portalLanguage === 'en') {
-    $englishTabs = ['calendar'=>['Calendar','Your schedule and daily overview.'], 'protocol'=>['Service report','Create and save service reports.'], 'search'=>['Search','Search authorized documents and registers.'], 'invoice'=>['Invoice basis','Collect time, materials and amounts.'], 'skadeblankett'=>['Damage form','Complete the damage form and create a PDF.'], 'files'=>['PDF archive','Find and manage archived documents.'], 'archive'=>['History','Overview of saved documents and files.'], 'customers'=>['Customers','Find and manage customers.'], 'settings'=>['Settings','Email and company settings.'], 'admin'=>['Administration','Central access and administration.']];
+    $englishTabs = ['calendar'=>['Calendar','Your schedule and daily overview.'], 'protocol'=>['Service report','Create and save service reports.'], 'search'=>['Search','Search authorized documents and registers.'], 'invoice'=>['Invoice basis','Collect time, materials and amounts.'], 'skadeblankett'=>['Damage form','Complete the damage form and create a PDF.'], 'files'=>['PDF archive','Find and manage archived documents.'], 'archive'=>['History','Overview of saved documents and files.'], 'settings'=>['Settings','Email and company settings.'], 'admin'=>['Administration','Central access and administration.']];
     $portalTabs = $englishTabs;
 }
 $activeTab = isset($_GET['tab']) && is_string($_GET['tab']) ? $_GET['tab'] : 'protocol';
+if ($activeTab === 'customers') {
+    // The customer register is the "Kunder" sub-view of the invoice tab now.
+    $activeTab = 'invoice';
+    $_GET['invoice_view'] = 'customers';
+}
 if (!isset($portalTabs[$activeTab])) {
     $activeTab = 'protocol';
 }
@@ -250,7 +255,59 @@ if (!$portalIsScopedPwa && $activeTab === 'admin' && $centralAdminSetupState ===
 $isSkadeCustomerMode = $activeTab === 'skadeblankett'
     && isset($_GET['mode']) && is_string($_GET['mode']) && $_GET['mode'] === 'customer'
     && basename($_SERVER['SCRIPT_NAME'] ?? '') === 'skadeblankett-kund.php';
+// Permanent header shortcut for the central admin: the tab menu scrolls the
+// Adminpanel out of view on narrow screens and the git updater lives inside
+// it. When the cached release check already differs from the installed
+// marker, the shortcut reads "Uppdatera <tag>" and links straight to the
+// one-click button. Cheap: both helpers only read local cache files.
+$portalAdminUpdateTag = null;
+if ($centralAdminCanAccess && !$isSkadeCustomerMode
+    && function_exists('portal_github_release_auto_status')
+    && function_exists('portal_github_release_install_marker')
+    && function_exists('portal_github_release_marker_differs')) {
+    $portalAdminAutoStatus = portal_github_release_auto_status(__DIR__);
+    $portalAdminInstalledMarker = portal_github_release_install_marker(__DIR__);
+    if (is_array($portalAdminAutoStatus) && ($portalAdminAutoStatus['ok'] ?? false) === true
+        && is_string($portalAdminAutoStatus['tag'] ?? null)
+        && is_array($portalAdminInstalledMarker)
+        && portal_github_release_marker_differs($portalAdminAutoStatus, $portalAdminInstalledMarker)) {
+        $portalAdminUpdateTag = $portalAdminAutoStatus['tag'];
+    }
+}
+// Daily register backup is shared by the portal and staff PWAs. Cron covers
+// traffic-free days; an authenticated request is the fallback, before updates.
+$portalRegisterBackupResult = null;
+if (!$isSkadeCustomerMode && ($centralAdminCanAccess || is_array(portal_invoice_auth_current_user()) || is_array(portal_protocol_auth_current_user()))) {
+    $portalRegisterBackupResult = portal_register_backup_daily(__DIR__);
+    if (($portalRegisterBackupResult['ok'] ?? false) !== true && ($portalRegisterBackupResult['code'] ?? '') !== 'backup_busy') {
+        TadegaPrivacyLogger::diagnostic('app_error', null, __FILE__, __LINE__, '', 'settings', 0, 'register.backup_failed');
+    }
+}
+// Release metadata is checked at most every six hours on an authenticated
+// admin visit above. Installing a release always requires the admin button.
+// Version number for Inställningar: the installed release marker first (what is
+// actually running), then the environment label, then the release constant.
+$portalVersionLabel = null;
+if (function_exists('portal_github_release_install_marker')) {
+    $portalVersionInstalled = portal_github_release_install_marker(__DIR__);
+    if (is_array($portalVersionInstalled) && is_string($portalVersionInstalled['tag'] ?? null) && $portalVersionInstalled['tag'] !== '') {
+        $portalVersionLabel = $portalVersionInstalled['tag'];
+    }
+}
+if ($portalVersionLabel === null) {
+    $portalVersionEnv = getenv('TADEGA_PORTAL_RELEASE');
+    if (is_string($portalVersionEnv) && preg_match('/\A[A-Za-z0-9][A-Za-z0-9.+_-]{0,79}\z/D', $portalVersionEnv) === 1) {
+        $portalVersionLabel = $portalVersionEnv;
+    }
+}
+if ($portalVersionLabel === null) {
+    $portalVersionLabel = defined('TADEGA_PORTAL_VERSION') ? TADEGA_PORTAL_VERSION : '-';
+}
 TadegaPrivacyLogger::cleanupDiagnostics(30);
+// Rotated/archived log files are removed seven days after their last write.
+TadegaPrivacyLogger::cleanupArchivedLogs(7);
+// Yesterday's log writes are archived (audit/diagnostics/requests → .1–.3).
+TadegaPrivacyLogger::archiveYesterdayLogs();
 $protocolAuthUser = ($invoiceSetupState === 'configured' || $centralAdminCanAccess)
     ? ($activeTab === 'protocol'
         ? portal_protocol_auth_current_user()
@@ -267,12 +324,14 @@ function portal_redirect(string $tab, string $message = '', array $context = [])
     if (!in_array($tab, $allowed, true)) {
         $tab = 'protocol';
     }
-    $requestedInvoiceView = isset($_GET['invoice_view']) && is_string($_GET['invoice_view']) ? $_GET['invoice_view'] : '';
+    $isCustomerRedirect = $tab === 'customers';
+    if ($isCustomerRedirect) $tab = 'invoice';
+    $requestedInvoiceView = $isCustomerRedirect ? 'customers' : (isset($_GET['invoice_view']) && is_string($_GET['invoice_view']) ? $_GET['invoice_view'] : '');
     $viewSuffix = $tab === 'invoice' && in_array($requestedInvoiceView, ['admin', 'email', 'debug', 'articles', 'customers', 'processing', 'invoice_history'], true)
         ? '&invoice_view=' . rawurlencode($requestedInvoiceView)
         : '';
     $contextSuffix = '';
-    if ($tab === 'invoice') {
+    if ($tab === 'invoice' && $requestedInvoiceView !== 'customers') {
         foreach (['draft_id', 'edit_id', 'copy_id'] as $contextKey) {
             $contextValue = isset($context[$contextKey]) && is_string($context[$contextKey]) ? $context[$contextKey] : (isset($_GET[$contextKey]) && is_string($_GET[$contextKey]) ? $_GET[$contextKey] : '');
             if ($contextValue !== '' && preg_match('/\A[A-Za-z0-9_-]{1,128}\z/D', $contextValue)) {
@@ -924,6 +983,7 @@ function portal_send_invoice_saved_email(array $invoice, string $kind = 'invoice
         'Fortnox fakturanummer: ' . $singleLine($invoice['fortnox_invoice_number'] ?? '', 80),
         'Fortnox fakturadatum: ' . $singleLine($invoice['fortnox_invoice_date'] ?? '', 10),
         'Underlagsdatum: ' . $singleLine($invoice['date'] ?? '', 10),
+        'Levererat datum: ' . $singleLine($invoice['delivery_date'] ?? '', 10),
         'Kund/företag: ' . $singleLine($invoice['customer'] ?? '', 180),
         'Kundens referens: ' . $singleLine($invoice['ref'] ?? '', 160),
         '',
@@ -1024,6 +1084,7 @@ function portal_save_invoice(): bool
         'id' => portal_post_text($i, 'id', 128),
         'vat_mode' => portal_post_text($i, 'vat_mode', 8),
         'date' => portal_post_text($i, 'date', 10),
+        'delivery_date' => portal_post_text($i, 'delivery_date', 10),
         'ref' => portal_post_text($i, 'ref', 160),
         'customer' => portal_post_text($i, 'customer', 180),
         'description' => portal_post_text($i, 'description', 5000),
@@ -1054,7 +1115,8 @@ function portal_save_invoice(): bool
     if (!in_array($fields['vat_mode'], ['ex', 'inc'], true)) {
         return false;
     }
-    if ($fields['date'] !== '' && !preg_match('/\A\d{4}-\d{2}-\d{2}\z/', $fields['date'])) {
+    if (($fields['date'] !== '' && !portal_valid_iso_date($fields['date']))
+        || ($fields['delivery_date'] !== '' && !portal_valid_iso_date($fields['delivery_date']))) {
         return false;
     }
     $items = portal_process_items($_POST['items'] ?? [], 'invoice');
@@ -1135,6 +1197,7 @@ function portal_save_invoice(): bool
         'fortnox_invoice_number' => $isInvoiceAdmin ? $fortnoxNumber : (string) ($old['fortnox_invoice_number'] ?? ''),
         'fortnox_invoice_date' => $isInvoiceAdmin ? $fortnoxDate : (string) ($old['fortnox_invoice_date'] ?? ''),
         'date' => $fields['date'] !== '' ? $fields['date'] : date('Y-m-d'),
+        'delivery_date' => $fields['delivery_date'],
         'ref' => $fields['ref'],
         'customer' => $fields['customer'],
         'description' => $fields['description'],
@@ -1196,8 +1259,8 @@ function portal_sanitize_svg(string $xml): ?string
     if (!$dom->documentElement->hasAttribute('xmlns')) {
         $dom->documentElement->setAttribute('xmlns', 'http://www.w3.org/2000/svg');
     }
-    $allowedElements = ['svg', 'g', 'path', 'rect', 'circle', 'ellipse', 'line', 'polyline', 'polygon', 'title', 'desc'];
-    $allowedAttributes = ['xmlns', 'viewbox', 'width', 'height', 'fill', 'stroke', 'stroke-width', 'stroke-linecap', 'stroke-linejoin', 'fill-rule', 'clip-rule', 'opacity', 'fill-opacity', 'stroke-opacity', 'transform', 'd', 'points', 'cx', 'cy', 'r', 'rx', 'ry', 'x', 'y', 'x1', 'x2', 'y1', 'y2'];
+    $allowedElements = ['svg', 'g', 'path', 'rect', 'circle', 'ellipse', 'line', 'polyline', 'polygon', 'title', 'desc', 'text'];
+    $allowedAttributes = ['xmlns', 'viewbox', 'width', 'height', 'fill', 'stroke', 'stroke-width', 'stroke-linecap', 'stroke-linejoin', 'fill-rule', 'clip-rule', 'opacity', 'fill-opacity', 'stroke-opacity', 'transform', 'd', 'points', 'cx', 'cy', 'r', 'rx', 'ry', 'x', 'y', 'x1', 'x2', 'y1', 'y2', 'id', 'font-family', 'font-size', 'font-weight', 'letter-spacing'];
 
     $cleanNode = static function (DOMNode $node) use (&$cleanNode, $allowedElements, $allowedAttributes): void {
         if (!$node->childNodes) {
@@ -1234,46 +1297,9 @@ function portal_sanitize_svg(string $xml): ?string
 
 function portal_handle_svg_upload(): bool
 {
-    $file = $_FILES['logo_file'] ?? null;
-    $tmpName = is_array($file) ? ($file['tmp_name'] ?? null) : null;
-    $size = is_array($file) ? ($file['size'] ?? null) : null;
-    if (!is_array($file) || ($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK || !is_string($tmpName) || !is_uploaded_file($tmpName) || !is_numeric($size)) {
-        return false;
-    }
-    if ((float) $size <= 0 || (float) $size > 524288) {
-        return false;
-    }
-    $originalName = is_string($file['name'] ?? null) ? $file['name'] : '';
-    if (strtolower(pathinfo($originalName, PATHINFO_EXTENSION)) !== 'svg') {
-        return false;
-    }
-    $contents = @file_get_contents($file['tmp_name']);
-    if (!is_string($contents)) {
-        return false;
-    }
-    $safeSvg = portal_sanitize_svg($contents);
-    if ($safeSvg === null) {
-        return false;
-    }
-    $dir = __DIR__ . '/svg';
-    if (is_link($dir) || (!is_dir($dir) && !@mkdir($dir, 0750, true))) {
-        return false;
-    }
-    try {
-        $name = 'logo-' . bin2hex(random_bytes(8)) . '.svg';
-    } catch (Throwable $e) {
-        return false;
-    }
-    $path = $dir . '/' . $name;
-    $oldUmask = umask(0027);
-    $written = @file_put_contents($path, $safeSvg, LOCK_EX);
-    umask($oldUmask);
-    if ($written === false) {
-        return false;
-    }
-    @chmod($path, 0640);
-    TadegaPrivacyLogger::event('file.uploaded');
-    return true;
+    // Compatibility entry point: branding is fixed, including crafted uploads.
+    // Editable print downloads never change the application's approved mark.
+    return false;
 }
 
 function portal_skade_new_action_token(string $purpose, string $recordId = ''): string
@@ -1398,6 +1424,9 @@ function portal_skade_redirect_submission_result(array $entry): never
         if (!empty($entry['text_fit_warning'])) {
             $url .= '&text_fit_warning=1';
         }
+        if (!empty($entry['text_fit_fields']) && is_array($entry['text_fit_fields'])) {
+            $url .= '&text_fit_fields=' . rawurlencode(implode(',', array_slice($entry['text_fit_fields'], 0, 12)));
+        }
         header('Location: ' . $url, true, 303);
         exit;
     }
@@ -1413,6 +1442,9 @@ function portal_skade_redirect_submission_result(array $entry): never
     }
     if (!empty($entry['text_fit_warning'])) {
         $url .= '&text_fit_warning=1';
+    }
+    if (!empty($entry['text_fit_fields']) && is_array($entry['text_fit_fields'])) {
+        $url .= '&text_fit_fields=' . rawurlencode(implode(',', array_slice($entry['text_fit_fields'], 0, 12)));
     }
     header('Location: ' . $url, true, 303);
     exit;
@@ -1742,7 +1774,8 @@ function portal_handle_skade_email_retry(): never
 
 function portal_handle_skade_submission(): bool
 {
-    global $portalPostError, $portalSkadeTextFitConfirmationRequired, $portalSkadeTextFitMessage;
+    global $portalPostError, $portalSkadeTextFitConfirmationRequired, $portalSkadeTextFitMessage, $portalSkadeInvalidPhotos;
+    $portalSkadeInvalidPhotos = [];
 
     $reject = static function (string $message, string $diagnosticCode = '', array $fieldKeys = [], ?Throwable $exception = null) use (&$portalPostError): bool {
         if ($diagnosticCode !== '') {
@@ -1765,7 +1798,7 @@ function portal_handle_skade_submission(): bool
     $submissionToken = isset($_POST['skade_submission_token']) && is_string($_POST['skade_submission_token']) ? $_POST['skade_submission_token'] : '';
     $tokenEntry = portal_skade_get_action_token($submissionToken, $tokenPurpose);
     if (!is_array($tokenEntry) || ($isEdit && ($tokenEntry['record_id'] ?? '') !== $editId)) {
-        return $reject('Säkerhetskontrollen har gått ut eller kunde inte verifieras. Öppna blanketten igen och försök.', 'skade.token_invalid');
+        return $reject('Säkerhetskontrollen har gått ut. Dina uppgifter är kvar i formuläret – tryck på Skicka igen. Om det inte går, be personalen om hjälp.', 'skade.token_invalid');
     }
     if (($tokenEntry['status'] ?? '') === 'completed') {
         portal_skade_redirect_submission_result($tokenEntry);
@@ -1789,9 +1822,9 @@ function portal_handle_skade_submission(): bool
     }
 
     $versionValue = isset($_POST['form_version']) && is_string($_POST['form_version']) ? $_POST['form_version'] : '';
-    $formVersion = in_array($versionValue, ['skade-customer-v2', 'skade-customer-v3-signature'], true);
-    $digitalSignature = $versionValue === 'skade-customer-v3-signature';
-    if ($isEdit && !$digitalSignature) {
+    $formVersion = in_array($versionValue, ['skade-customer-v2', 'skade-customer-v3-signature', 'skade-customer-v4-photos'], true);
+    $digitalSignature = in_array($versionValue, ['skade-customer-v3-signature', 'skade-customer-v4-photos'], true);
+    if ($isEdit && $versionValue !== 'skade-customer-v4-photos') {
         return $reject('Redigeringsformuläret är gammalt eller ogiltigt. Öppna posten igen från Historik.', 'skade.edit_form_version_invalid');
     }
     $legacySubmission = !$formVersion && !array_key_exists('damage_cause', $data) && !array_key_exists('payment_method', $data) && !array_key_exists('consent', $data);
@@ -1805,6 +1838,9 @@ function portal_handle_skade_submission(): bool
         'solar_price' => 20, 'payment_amount' => 20, 'signature_date' => 10,
         'replacement_date' => 10,
     ];
+    if (portal_skade_is_customer_route()) {
+        $data['signature_date'] = (new DateTimeImmutable('now', new DateTimeZone('Europe/Stockholm')))->format('Y-m-d');
+    }
     $clean = [];
     foreach ($limits as $key => $limit) {
         $value = portal_post_text($data, $key, $limit);
@@ -1858,6 +1894,25 @@ function portal_handle_skade_submission(): bool
             }
             $clean['signature_png_bytes'] = $signatureBytes;
         }
+    }
+
+    // Optional customer photos: validate before $clean['regnr'] so photo keys enter
+    // $clean ahead of $formData=$clean (edit round-trip) and PDF generation.
+    require_once __DIR__ . '/includes/skadeblankett_pdf.php';
+    foreach (['photo_damage', 'photo_front'] as $photoKey) {
+        $photoValue = isset($data[$photoKey]) && is_string($data[$photoKey]) ? $data[$photoKey] : '';
+        if ($photoValue === '') {
+            $clean[$photoKey] = '';
+            continue;
+        }
+        $photoFailureCode = 'skade.photo_invalid';
+        $photoInfo = skade_photo_data_uri_bytes($photoValue, $photoFailureCode);
+        if ($photoInfo === null) {
+            $portalSkadeInvalidPhotos[] = $photoKey;
+            return $reject('Bilden kunde inte användas. Välj en JPG eller PNG på 200–4000 pixlar och högst 550 kB, eller lämna fältet tomt.', $photoFailureCode, [$photoKey]);
+        }
+        $clean[$photoKey] = $photoValue;
+        $clean[$photoKey . '_bytes'] = $photoInfo['bytes'];
     }
 
     $clean['regnr'] = strtoupper(preg_replace('/[^A-Z0-9-]/i', '', $clean['regnr']));
@@ -1933,6 +1988,7 @@ function portal_handle_skade_submission(): bool
         return sprintf('%04d-%02d-%02d', $year, $month, $day);
     };
     $clean['skadedatum'] = $normalizeSkadeDate($clean['skadedatum']);
+    $clean['signature_date'] = $normalizeSkadeDate($clean['signature_date']);
 
     $validDate = static function (string $value): bool {
         if (!preg_match('/\A\d{4}-\d{2}-\d{2}\z/', $value)) {
@@ -2127,7 +2183,7 @@ function portal_handle_skade_submission(): bool
     $signatureDrawn = isset($clean['signature_png_bytes']);
     $signatureBase64 = $signatureDrawn ? base64_encode($clean['signature_png_bytes']) : '';
     $formData = $clean;
-    unset($formData['signature_png_bytes']);
+    unset($formData['signature_png_bytes'], $formData['photo_damage_bytes'], $formData['photo_front_bytes']);
     $pdfException = null;
     try {
         $result = create_skadeblankett_pdf_php($clean, $templatePath, $outputPath, 'pdf');
@@ -2135,12 +2191,23 @@ function portal_handle_skade_submission(): bool
         $result = null;
         $pdfException = $exception;
     }
-    unset($clean['signature_png_bytes']);
+    unset($clean['signature_png_bytes'], $clean['photo_damage_bytes'], $clean['photo_front_bytes']);
     $pdfFailureCode = 'skade.pdf_generation_failed';
     $pdfFailureFields = [];
     $pdfTextFitWarning = false;
+    $pdfTextFitFields = [];
     if (is_array($result)) {
         $pdfTextFitWarning = is_array($result[2] ?? null) && (int) ($result[2]['below_5pt_fields'] ?? 0) > 0;
+        $pdfTextFitFields = [];
+        if (is_array($result[2] ?? null)) {
+            foreach (['below_5pt_labels', 'unfit_labels'] as $fitLabelKey) {
+                foreach ((array) ($result[2][$fitLabelKey] ?? []) as $fitLabel) {
+                    if (is_string($fitLabel) && $fitLabel !== '' && !in_array($fitLabel, $pdfTextFitFields, true) && count($pdfTextFitFields) < 12) {
+                        $pdfTextFitFields[] = $fitLabel;
+                    }
+                }
+            }
+        }
         if (is_string($result[2] ?? null)) {
             $pdfFailureCode = $result[2];
         }
@@ -2157,7 +2224,16 @@ function portal_handle_skade_submission(): bool
         TadegaPrivacyLogger::event('skade.pdf_failed');
         $pdfFailureMessage = $pdfFailureCode === 'skade.pdf_text_unfit'
             ? 'Ett eller flera fält innehåller text som inte ryms i PDF-mallen utan att kapas. Ingen PDF har sparats eller skickats. Förkorta texten eller lägg in mellanslag där långa ord kan delas, och försök igen.'
-            : 'PDF-filen kunde inte skapas. Inga uppgifter sparades; be personalen kontrollera PDF-mall och skrivbehörighet.';
+            : (str_starts_with($pdfFailureCode, 'skade.pdf_photo')
+                ? 'Bilden kunde inte läggas in i PDFen. Ta bort bilden eller välj en annan och försök igen. Inga uppgifter har sparats.'
+                : 'PDF-filen kunde inte skapas. Inga uppgifter sparades; be personalen kontrollera PDF-mall och skrivbehörighet.');
+        if (str_starts_with($pdfFailureCode, 'skade.pdf_photo')) {
+            foreach ($pdfFailureFields as $failureField) {
+                if (in_array($failureField, ['photo_damage', 'photo_front'], true) && !in_array($failureField, $portalSkadeInvalidPhotos, true)) {
+                    $portalSkadeInvalidPhotos[] = $failureField;
+                }
+            }
+        }
         return $reject($pdfFailureMessage, $pdfFailureCode, $pdfFailureFields, $pdfException);
     }
 
@@ -2169,7 +2245,8 @@ function portal_handle_skade_submission(): bool
         $smallFieldCount = max(1, (int) ($warningStats['below_5pt_fields'] ?? 1));
         $smallestFontPt = is_numeric($warningStats['minimum_font_pt'] ?? null) ? number_format((float) $warningStats['minimum_font_pt'], 1, ',', '') : '';
         $fontDetail = $smallestFontPt !== '' ? ' Minsta storlek är ' . $smallestFontPt . ' pt.' : '';
-        $portalSkadeTextFitMessage = 'PDF-förhandskontrollen visar att ' . $smallFieldCount . ' textfält behöver mindre än 5 pt.' . $fontDetail . ' Ingen PDF har sparats eller skickats. Granska uppgifterna och välj sedan uttryckligen om du vill fortsätta.';
+        $fitFieldDetail = $pdfTextFitFields !== [] ? ' Kontrollera: ' . implode(', ', $pdfTextFitFields) . '.' : '';
+        $portalSkadeTextFitMessage = 'PDF-förhandskontrollen visar att ' . $smallFieldCount . ' textfält behöver mindre än 5 pt.' . $fontDetail . $fitFieldDetail . ' Ingen PDF har sparats eller skickats. Granska uppgifterna och välj sedan uttryckligen om du vill fortsätta.';
         $portalSkadeTextFitConfirmationRequired = true;
         TadegaPrivacyLogger::event('skade.pdf_text_fit_confirmation_required');
         return false;
@@ -2202,6 +2279,7 @@ function portal_handle_skade_submission(): bool
         'email_last_attempt_at' => $createdAt,
         'signature_drawn' => $signatureDrawn,
         'pdf_text_fit_warning' => $pdfTextFitWarning,
+        'pdf_text_fit_fields' => $pdfTextFitFields,
         'form_data' => $formData,
         'signature_png_base64' => $signatureBase64,
         'history' => [['action' => 'created', 'at' => $createdAt]],
@@ -2278,6 +2356,7 @@ function portal_handle_skade_submission(): bool
         'record_id' => $recordId,
         'updated' => $isEdit,
         'text_fit_warning' => $pdfTextFitWarning,
+        'text_fit_fields' => $pdfTextFitFields,
     ]);
 
     require_once __DIR__ . '/includes/send_skade_email.php';
@@ -2318,6 +2397,7 @@ function portal_handle_skade_submission(): bool
         'record_id' => $recordId,
         'updated' => $isEdit,
         'text_fit_warning' => $pdfTextFitWarning,
+        'text_fit_fields' => $pdfTextFitFields,
     ]);
 
     if ($digitalSignature) {
@@ -2331,6 +2411,7 @@ function portal_handle_skade_submission(): bool
         'signature_status' => $signatureStatus,
         'updated' => $isEdit,
         'text_fit_warning' => $pdfTextFitWarning,
+        'text_fit_fields' => $pdfTextFitFields,
     ]);
 }
 function portal_serve_asset_route(): void
@@ -2454,16 +2535,15 @@ function portal_serve_asset_route(): void
     if (
         $baseName === 'assets' &&
         (($extension === 'css' && basename($real) !== 'portal.css') ||
-            ($extension === 'js' && !in_array(basename($real), ['signature_pad.js', 'invoice_voice.js'], true)) ||
-            ($extension === 'svg' && !in_array(basename($real), ['tadega-icon.svg', 'tadega-logo.svg'], true)))
+            ($extension === 'js' && !in_array(basename($real), ['signature_pad.js', 'invoice_voice.js', 'table_sort.js'], true)) ||
+            ($extension === 'svg' && !in_array(basename($real), ['tadega-icon.svg', 'tadega-logo.svg', 'tadega-logo-tryck.svg'], true)))
     ) {
         http_response_code(404);
         exit;
     }
-    if (
-        $baseName === 'assets' &&
-        (basename($real) === 'tadega-logo-fpdf.png' || ($download && basename($real) === 'tadega-logo.svg'))
-    ) {
+    if ($baseName === 'assets' && basename($real) === 'tadega-logo-fpdf.png') {
+        // Raster print mark stays server-side; the editable vector logo is
+        // downloadable so staff can take it to a print shop.
         http_response_code(404);
         exit;
     }
@@ -2536,6 +2616,20 @@ if ($portalIsScopedPwa && isset($_GET['download_backup'])) {
     exit;
 }
 
+// Daily register snapshots contain customer data: central admin, full portal only.
+if (isset($_GET['download_register_backup'])) {
+    if ($portalIsScopedPwa || !$centralAdminCanAccess || $centralAdminNeedsPinChange || !is_string($_GET['download_register_backup'])) { http_response_code(403); exit; }
+    $registerBackupPath = portal_register_backup_path(__DIR__, $_GET['download_register_backup']);
+    if ($registerBackupPath === null) { http_response_code(404); exit; }
+    header('Content-Type: application/json; charset=UTF-8');
+    header('X-Content-Type-Options: nosniff');
+    header('Cache-Control: private, no-store, max-age=0');
+    header('Content-Disposition: attachment; filename="' . basename($registerBackupPath) . '"');
+    header('Content-Length: ' . filesize($registerBackupPath));
+    readfile($registerBackupPath);
+    exit;
+}
+
 // Download private application-generated backups through this controller only.
 if (isset($_GET['download_backup']) && is_string($_GET['download_backup'])) {
     $name = $_GET['download_backup'];
@@ -2560,15 +2654,15 @@ $portalPostError = '';
 $portalSkadeTextFitConfirmationRequired = false;
 $portalSkadeTextFitMessage = '';
 $portalCsrfFailed = false;
+$portalCustomerPostAllowed = false; // The nested customer tab may mutate only after this controller's guards.
 $portalReleaseResult = null;
-$invoiceCustomerSaveAllowed = false;
 if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
     $action = isset($_POST['action']) && is_string($_POST['action']) ? $_POST['action'] : '';
     $pwaAllowedActions = match ($portalPwaApp) {
         'protocol' => ['client_diagnostic', 'autosave_draft', 'delete_autosaved_draft', 'protocol_pin_login', 'protocol_pin_logout', 'save_protocol', 'protocol_catalog_quick_save'],
         'invoice' => [
             'client_diagnostic', 'autosave_draft', 'voice_learning', 'delete_autosaved_draft', 'invoice_first_admin_setup',
-            'invoice_pin_login', 'invoice_pin_logout', 'save_invoice', 'save_customer', 'invoice_catalog_save_article',
+            'invoice_pin_login', 'invoice_pin_logout', 'save_invoice', 'save_customer', 'delete_customer', 'invoice_catalog_save_article',
             'invoice_catalog_delete_article', 'invoice_catalog_quick_save', 'invoice_shared_approve', 'retry_invoice_email',
             'invoice_admin_set_fortnox_number', 'invoice_admin_save_email_transport',
             'invoice_admin_lock_email_transport', 'invoice_admin_unlock_email_transport',
@@ -2591,12 +2685,13 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
     } elseif ($portalIsScopedPwa && !in_array($action, $pwaAllowedActions, true)) {
         http_response_code(404);
         $portalPostError = 'Åtgärden finns inte i den här fristående formulärappen.';
-    } elseif ($centralAdminNeedsPinChange && !in_array($action, ['central_admin_change_pin', 'central_admin_logout'], true)) {
+    } elseif ($centralAdminNeedsPinChange && !in_array($action, ['central_admin_change_pin', 'central_admin_logout', 'portal_logout_all'], true)) {
         portal_redirect('admin', 'central_admin_pin_expired');
     } elseif (
         $invoiceSetupState === 'unconfigured' && $action !== 'invoice_first_admin_setup' &&
+        !$portalIsScopedPwa &&
         !$centralAdminCanAccess &&
-        !in_array($action, ['central_admin_login', 'central_admin_logout', 'central_admin_enroll', 'central_admin_change_pin'], true)
+        !in_array($action, ['central_admin_login', 'central_admin_logout', 'central_admin_enroll', 'central_admin_change_pin', 'portal_logout_all'], true)
     ) {
         portal_redirect('invoice');
     } else {
@@ -2610,6 +2705,14 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
         } elseif ($action === 'calendar_logout') {
             if ($activeTab !== 'calendar' || ($portalIsScopedPwa && $portalPwaApp !== 'calendar')) { http_response_code(403); $portalPostError = 'Åtkomst nekad.'; }
             else { portal_invoice_auth_logout(); portal_redirect('calendar'); }
+        } elseif ($action === 'portal_logout_all') {
+            if ($portalIsScopedPwa) { http_response_code(403); $portalPostError = 'Åtkomst nekad.'; }
+            else {
+                portal_central_admin_auth_logout();
+                portal_invoice_auth_logout();
+                portal_protocol_auth_logout();
+                portal_redirect('protocol', 'portal_logout');
+            }
         } elseif (in_array($action, ['calendar_save', 'calendar_delete'], true)) {
             $actor = $activeTab === 'calendar' && (!$portalIsScopedPwa || $portalPwaApp === 'calendar') ? portal_invoice_auth_personal_user() : null;
             if (!is_array($actor) || !portal_calendar_valid_id($actor['id'] ?? null)) { http_response_code(403); $portalPostError = 'Åtkomst nekad.'; }
@@ -2825,6 +2928,24 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
             echo json_encode($draftResult, JSON_INVALID_UTF8_SUBSTITUTE);
             exit;
         }
+        if ($action === 'resolve_diagnostic') {
+            // Admin-only: mark active errors as resolved and remove them from
+            // the fellogg (active list + raw diagnostics entries).
+            $diagnosticResolver = portal_invoice_auth_current_user();
+            if (
+                $activeTab !== 'invoice' || ($_GET['invoice_view'] ?? '') !== 'debug' ||
+                !is_array($diagnosticResolver) || ($diagnosticResolver['role'] ?? '') !== 'admin'
+            ) {
+                http_response_code(403);
+                $portalPostError = 'Åtkomst nekad.';
+            } else {
+                $resolveSignatures = isset($_POST['signature']) && is_string($_POST['signature'])
+                    ? explode(',', $_POST['signature'])
+                    : [];
+                $resolvedCount = TadegaPrivacyLogger::resolveActiveErrors($resolveSignatures);
+                portal_redirect('invoice', $resolvedCount > 0 ? 'diagnostic_resolved' : 'diagnostic_resolve_nothing');
+            }
+        }
         if ($action === 'delete_autosaved_draft') {
             if (!in_array($activeTab, ['invoice', 'protocol'], true)) {
                 portal_redirect('protocol');
@@ -2839,7 +2960,6 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
             portal_redirect($draftType, ($deleted['ok'] ?? false) === true ? 'draft_deleted' : 'draft_delete_error');
         }
         $localActions = [
-            'save_customer' => 'customers', 'delete_customer' => 'customers',
             'upload_pdf_file' => 'files',
         ];
         if ($action === 'invoice_first_admin_setup') {
@@ -3150,6 +3270,33 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
                 ['ok' => false, 'code' => $quickProtocolCode],
                 $quickProtocolCode === 'storage_error' ? 503 : 422
             );
+        } elseif ($action === 'protocol_catalog_add' || $action === 'protocol_catalog_delete') {
+            if ($activeTab !== 'protocol') {
+                http_response_code(403);
+                $portalPostError = 'Åtkomst nekad.';
+            } else {
+                $protocolCatalogActor = portal_protocol_auth_current_user();
+                if (!is_array($protocolCatalogActor)) {
+                    portal_redirect('protocol', 'protocol_login_required');
+                }
+                if (($protocolCatalogActor['role'] ?? '') !== 'admin') {
+                    portal_redirect('protocol', 'protocol_catalog_admin_required');
+                }
+                if ($action === 'protocol_catalog_add') {
+                    $protocolCatalogAddResult = portal_protocol_catalog_save($_POST);
+                    $protocolCatalogAddCode = (string) ($protocolCatalogAddResult['code'] ?? 'error');
+                    portal_redirect('protocol', ($protocolCatalogAddResult['ok'] ?? false) !== true
+                        ? 'protocol_catalog_error'
+                        : ($protocolCatalogAddCode === 'exists' ? 'protocol_catalog_exists' : 'protocol_catalog_saved'));
+                }
+                $protocolCatalogDeleteId = $_POST['id'] ?? '';
+                $protocolCatalogDeleteResult = is_string($protocolCatalogDeleteId)
+                    ? portal_protocol_catalog_delete($protocolCatalogDeleteId)
+                    : ['ok' => false];
+                portal_redirect('protocol', ($protocolCatalogDeleteResult['ok'] ?? false) === true
+                    ? 'protocol_catalog_deleted'
+                    : 'protocol_catalog_error');
+            }
         } elseif ($action === 'invoice_shared_approve') {
             $sharedAdmin = $activeTab === 'invoice' ? portal_invoice_auth_current_user() : null;
             if ($activeTab !== 'invoice' || ($_GET['invoice_view'] ?? '') !== 'articles' || !portal_voice_shared_is_admin($sharedAdmin)) {
@@ -3264,7 +3411,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
                 http_response_code(403);
                 $portalPostError = 'Endast central admin kan ta bort filer i arkivet.';
             } else {
-                $archiveSub = isset($_POST['archive_sub']) && is_string($_POST['archive_sub']) && in_array($_POST['archive_sub'], ['all', 'templates', 'skade', 'overlatelse', 'service', 'invoice'], true) ? $_POST['archive_sub'] : 'all';
+                $archiveSub = isset($_POST['archive_sub']) && is_string($_POST['archive_sub']) && in_array($_POST['archive_sub'], ['all', 'templates', 'skade', 'overlatelse', 'service', 'invoice', 'ovrigt'], true) ? $_POST['archive_sub'] : 'all';
                 $deleted = ($_POST['confirm_delete'] ?? '') === '1'
                     && portal_archive_delete_file(__DIR__ . '/pdf', $_POST['archive_file'] ?? null);
                 if ($deleted) {
@@ -3276,12 +3423,14 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
                 header('Location: ?tab=files&sub=' . rawurlencode($archiveSub) . '&msg=' . ($deleted ? 'delete_ok' : 'delete_error'), true, 303);
                 exit;
             }
-        } elseif ($action === 'save_customer' && $activeTab === 'invoice') {
-            if (($_GET['invoice_view'] ?? '') !== 'customers' || !is_array($invoiceAuthUser) || ($_POST['id'] ?? '') !== '') {
+        } elseif (in_array($action, ['save_customer', 'delete_customer'], true)) {
+            // The register moved to an invoice sub-view. Redirecting to the old
+            // top-level tab here used to discard the POST before it was saved.
+            if ($activeTab !== 'invoice' || ($_GET['invoice_view'] ?? '') !== 'customers' || !is_array($invoiceAuthUser) || ($portalIsScopedPwa && $portalPwaApp !== 'invoice')) {
                 http_response_code(403);
-                $portalPostError = 'Åtkomst nekad. Kunden har inte sparats.';
+                $portalPostError = $portalLanguage === 'en' ? 'Open the customer register and sign in before changing customers.' : 'Öppna Kundregistret och logga in innan du ändrar kunder.';
             } else {
-                $invoiceCustomerSaveAllowed = true;
+                $portalCustomerPostAllowed = true;
             }
         } elseif (isset($localActions[$action])) {
             if ($activeTab !== $localActions[$action]) {
@@ -3294,14 +3443,12 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
             } else {
                 $companyName = portal_post_text($_POST, 'company_name', 100);
                 $skadeRecipient = portal_post_text($_POST, 'skade_recipient_email', 254);
-                $companyLogo = $_POST['company_logo'] ?? '';
-                if (!is_string($companyLogo) || ($companyLogo !== '' && (!preg_match('/\Alogo-[a-f0-9]{16}\.svg\z/D', $companyLogo) || is_link(__DIR__ . '/svg') || is_link(__DIR__ . '/svg/' . $companyLogo) || !is_file(__DIR__ . '/svg/' . $companyLogo)))) portal_redirect('admin', 'company_settings_invalid');
                 if ($companyName === null || str_contains($companyName, "\n") || $skadeRecipient === null || ($skadeRecipient !== '' && !filter_var($skadeRecipient, FILTER_VALIDATE_EMAIL))) {
                     portal_redirect('admin', 'company_settings_invalid');
                 }
                 $settings = load_settings();
                 $settings['company_name'] = $companyName;
-                $settings['company_logo'] = $companyLogo;
+                unset($settings['company_logo']); // Legacy overrides no longer affect the locked brand.
                 $settings['skade_recipient_email'] = $skadeRecipient;
                 if (!save_data(SETTINGS_FILE, $settings)) {
                     portal_redirect('admin', 'company_settings_error');
@@ -3320,7 +3467,8 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
             TadegaPrivacyLogger::event('settings.updated');
             portal_redirect('settings', 'success');
         } elseif ($action === 'upload_logo') {
-            portal_redirect('settings', portal_handle_svg_upload() ? 'logo_ok' : 'logo_error');
+            http_response_code(403);
+            $portalPostError = 'Logotypen är låst och kan inte ersättas i appen. Tryck-SVG kan laddas ner från Inställningar.';
         } elseif ($action === 'trigger_backup') {
             $backup = create_backup();
             if (!is_string($backup) || !is_file($backup)) {
@@ -3491,6 +3639,8 @@ $noticeMessages = [
     'protocol_email_status_storage_error' => 'Serviceprotokollet har sparats, men mejlets status kunde inte sparas. Kontrollera om PDF-mejlet kom fram innan du försöker skicka igen. Protokollet är kvar i Historik.',
     'protocol_email_status_storage_and_draft_cleanup_error' => 'Serviceprotokollet har sparats, men mejlets status kunde inte sparas och det autosparade utkastet kunde inte tas bort. Kontrollera inkorgen innan nytt mejlförsök och ta vid behov bort utkastet manuellt.',
     'draft_deleted' => 'Utkastet har raderats.',
+    'diagnostic_resolved' => 'Felen är markerade som åtgärdade och borttagna ur felloggen.',
+    'diagnostic_resolve_nothing' => 'Inga fel valdes bort – loggen är oförändrad.',
     'draft_delete_error' => 'Utkastet kunde inte raderas. Ladda om sidan och försök igen.',
     'saved_email_sent' => 'Underlaget har sparats och e-posttransporten accepterade den interna aviseringen till portalens primära mottagaradress. Det bekräftar inte leverans till mottagarens inkorg. Ingen kundkopia skickades.',
     'saved_email_failed' => 'Underlaget har sparats, men e-posttransporten kunde inte acceptera aviseringen. Kontrollera primär mottagaradress och webbhotellets e-postfunktion. Ingen kundkopia skickades.',
@@ -3513,6 +3663,11 @@ $noticeMessages = [
     'invoice_setup_closed' => 'Första adminkontot är redan skapat. Logga in med ditt konto.',
     'invoice_setup_storage_error' => 'Kontot kunde inte skapas eftersom privat lagring inte kunde läsas eller skrivas. Kontrollera filrättigheterna eller kontakta administratören.',
     'invoice_login_required' => 'Logga in med din personliga PIN för att använda fakturaunderlaget och Kundregistret.',
+    'protocol_catalog_saved' => 'Artikeln sparades i Serviceprotokollets artikelregister.',
+    'protocol_catalog_exists' => 'Artikeln finns redan i Serviceprotokollets artikelregister.',
+    'protocol_catalog_deleted' => 'Artikeln togs bort från Serviceprotokollets artikelregister.',
+    'protocol_catalog_admin_required' => 'Endast serviceprotokolladmin kan ändra artikelregistret.',
+    'protocol_catalog_error' => 'Artikelregistret kunde inte uppdateras. Försök igen.',
     'protocol_login_success' => 'Du är inloggad för serviceprotokoll.',
     'protocol_logout' => 'Du är utloggad från serviceprotokoll.',
     'protocol_login_failed' => 'Fel användarnamn eller PIN för serviceprotokoll. Kontrollera uppgifterna och försök igen.',
@@ -3526,6 +3681,7 @@ $noticeMessages = [
     'invoice_admin_required' => 'Den här åtgärden är endast tillgänglig för admin.',
     'central_admin_login_success' => 'Du är inloggad som central admin. Admin-PIN fungerar nu på personalsidorna; kund-PWA:erna förblir separata.',
     'central_admin_logout' => 'Du är utloggad från den centrala Adminpanelen.',
+    'portal_logout' => 'Du är utloggad från portalen.',
     'central_admin_setup_success' => 'Den centrala admin-PIN:en är skapad. Den ger åtkomst till personalsidorna utan att ändra de separata faktura- och protokollkontona.',
     'central_admin_pin_changed' => 'Den centrala admin-PIN:en har bytts. Övriga aktiva centrala admins-sessioner har ogiltigförklarats.',
     'central_admin_pin_expired' => 'Den centrala PIN-koden måste uppdateras innan adminåtkomsten kan fortsätta. Bekräfta den nuvarande koden och välj en ny enligt kraven på sidan.',
@@ -3607,6 +3763,8 @@ if ($portalLanguage === 'en') {
         'protocol_email_failed' => 'The service report was saved, but the PDF email was not accepted. Check the primary recipient address and email transport. No customer copy was sent.',
         'protocol_email_not_configured' => 'The service report was saved, but no valid primary internal recipient is configured. No email or customer copy was sent.',
         'draft_deleted' => 'Draft deleted.',
+        'diagnostic_resolved' => 'The errors were marked resolved and removed from the error log.',
+        'diagnostic_resolve_nothing' => 'No errors were selected – the log is unchanged.',
         'draft_delete_error' => 'Draft could not be deleted. Reload the page and try again.',
         'saved_email_sent' => 'The record was saved and the email transport accepted the internal notification to the primary recipient. This does not confirm inbox delivery. No customer copy was sent.',
         'saved_email_failed' => 'The record was saved, but the email transport did not accept the notification. Check the primary recipient and email function. No customer copy was sent.',
@@ -3616,6 +3774,11 @@ if ($portalLanguage === 'en') {
         'invoice_login_success' => 'You are signed in to invoice records.',
         'invoice_login_remembered' => 'You are signed in. This device stays signed in until you sign out.',
         'invoice_logout' => 'You are signed out of invoice records.',
+        'protocol_catalog_saved' => 'The item was saved to the service report item register.',
+        'protocol_catalog_exists' => 'That item already exists in the service report item register.',
+        'protocol_catalog_deleted' => 'The item was removed from the service report item register.',
+        'protocol_catalog_admin_required' => 'Only a service report administrator can change the item register.',
+        'protocol_catalog_error' => 'The item register could not be updated. Try again.',
         'invoice_login_failed' => 'Incorrect username or PIN. Check your credentials and try again.',
         'invoice_login_locked' => 'Too many failed attempts. Sign-in is temporarily locked; try again later.',
         'invoice_setup_success' => 'The first administrator account was created. Sign in with your chosen username and PIN.',
@@ -3637,6 +3800,7 @@ if ($portalLanguage === 'en') {
         'invoice_admin_required' => 'This action is available only to administrators.',
         'central_admin_login_success' => 'You are signed in as central administrator. The administrator PIN works on staff pages; customer standalone apps remain separate.',
         'central_admin_logout' => 'You are signed out of central administration.',
+        'portal_logout' => 'You are signed out of the portal.',
         'central_admin_setup_success' => 'The central administrator PIN was created. It grants access to staff pages without changing the separate invoice and service report accounts.',
         'central_admin_pin_changed' => 'The central administrator PIN was changed. Other active central administrator sessions were invalidated.',
         'central_admin_pin_expired' => 'The central PIN must be updated before administrator access can continue. Confirm the current PIN and choose a new one as instructed.',
@@ -3753,7 +3917,7 @@ if (!$isSkadeCustomerMode) {
             'processing' => 'Under behandling',
             'invoice_history' => 'Historik',
             'articles' => 'Artikelkatalog',
-            'customers' => 'Kunder',
+            'customers' => 'Kundregister',
             'admin' => 'Konton',
             'email' => 'E-poststatus',
             'debug' => 'Diagnostik',
@@ -3785,8 +3949,6 @@ $portalPwaNames = [
 ];
 $companySettingsForDisplay = load_settings();
 $portalCompanyName = is_string($companySettingsForDisplay['company_name'] ?? null) ? trim($companySettingsForDisplay['company_name']) : '';
-$portalCompanyLogo = $companySettingsForDisplay['company_logo'] ?? '';
-if (!is_string($portalCompanyLogo) || !preg_match('/\Alogo-[a-f0-9]{16}\.svg\z/D', $portalCompanyLogo) || is_link(__DIR__ . '/svg') || is_link(__DIR__ . '/svg/' . $portalCompanyLogo) || !is_file(__DIR__ . '/svg/' . $portalCompanyLogo)) $portalCompanyLogo = '';
 $portalCompanyName = $portalCompanyName !== '' ? $portalCompanyName : 'Dokumentportalen';
 $portalPwaName = $portalIsScopedPwa ? ($portalPwaNames[$portalPwaApp] ?? 'Dokumentportalen') : 'Dokumentportalen';
 $portalManifestHref = $portalIsScopedPwa
@@ -3803,13 +3965,12 @@ $languageLink = static function (string $language): string {
 ?>
 <?php
         $tabIcons = [
-            'protocol' => '<svg class="tab-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7 3.5h7l4 4v13H7z"/><path d="M14 3.5v4h4M10 12h5M10 16h5"/></svg>',
+            'protocol' => '<svg class="tab-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>',
             'search' => '<svg class="tab-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 4.2 4.2"/></svg>',
             'invoice' => '<svg class="tab-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 3.5h12v17l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6M9 16h3"/></svg>',
-            'skadeblankett' => '<svg class="tab-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3 5 6v5c0 4.6 2.8 7.7 7 10 4.2-2.3 7-5.4 7-10V6z"/><path d="M12 8v4M12 15h.01"/></svg>',
-            'files' => '<svg class="tab-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3.5 7.5h6l2 2h9v9h-17z"/><path d="M3.5 7.5v-2h6l2 2"/></svg>',
+            'skadeblankett' => '<svg class="tab-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="4.5" y="4" width="15" height="16" rx="2.5"/><path d="M12 8.5v4.5M9.8 10.3l2.6 2.2M14.2 10.3l-2.6 2.2M12 14.5v1.5"/></svg>',
+            'files' => '<svg class="tab-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5.5 4.5A1.5 1.5 0 0 1 7 3h6.5L18.5 8v11.5A1.5 1.5 0 0 1 17 21H7a1.5 1.5 0 0 1-1.5-1.5z"/><path d="M13.5 3v5h5"/><path d="M8.5 15.5l6-6M12 17.5l4.5-4.5"/></svg>',
             'archive' => '<svg class="tab-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3 2"/></svg>',
-            'customers' => '<svg class="tab-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="9" cy="8" r="3"/><path d="M3.5 20v-1.5a5.5 5.5 0 0 1 11 0V20M16 5.5a3 3 0 0 1 0 5.8M17 15.5a5 5 0 0 1 3.5 4.5"/></svg>',
             'calendar' => '<svg class="tab-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M7.5 3v4M16.5 3v4M3.5 9h17M8 13h2M14 13h2M8 17h2"/></svg>',
             'settings' => '<svg class="tab-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1-1.8 3.1-.2-.1a1.7 1.7 0 0 0-1.9.1l-.2.1h-3.6l-.1-.2a1.7 1.7 0 0 0-1.7-1l-.2.1-3.1-1.8.1-.2a1.7 1.7 0 0 0-.1-1.9L7 15v-3.6l.2-.1a1.7 1.7 0 0 0 1-1.7l-.1-.2 1.8-3.1.2.1a1.7 1.7 0 0 0 1.9-.1l.2-.1h3.6l.1.2a1.7 1.7 0 0 0 1.7 1l.2-.1 3.1 1.8-.1.2a1.7 1.7 0 0 0 .1 1.9l.1.2V15z"/></svg>',
             'admin' => '<svg class="tab-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3 5 6v5c0 4.6 2.8 7.7 7 10 4.2-2.3 7-5.4 7-10V6z"/><path d="m9.2 12.2 1.8 1.8 3.9-4"/></svg>',
@@ -3854,13 +4015,13 @@ $languageLink = static function (string $language): string {
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="<?= h($isSkadeCustomerMode ? 'Skadeblankett' : ($portalIsScopedPwa ? $portalPwaName : 'Dokumentportalen')) ?>">
     <meta name="msapplication-TileColor" content="#07172d">
-    <meta name="msapplication-TileImage" content="<?= h($portalAssetEntry . '?view_file=assets/pwa-icon-192.png') ?>">
+    <meta name="msapplication-TileImage" content="<?= h($portalAssetEntry . '?view_file=assets/pwa-icon-192.png&v=windshield-1') ?>">
     <meta name="msapplication-config" content="./browserconfig.xml">
     <title><?= h($isSkadeCustomerMode ? 'Skadeblankett · Dokumentportalen' : ($portalIsScopedPwa ? $portalPwaName . ' · Dokumentportalen' : $pageTitle . ' · Dokumentportalen')) ?></title>
     <link rel="manifest" href="<?= h($portalManifestHref) ?>">
     <link rel="icon" type="image/x-icon" href="./favicon.ico?v=<?= (string) (@filemtime(__DIR__ . '/favicon.ico') ?: '1') ?>">
-    <link rel="icon" type="image/png" sizes="192x192" href="<?= h($portalAssetEntry . '?view_file=assets/pwa-icon-192.png') ?>">
-    <link rel="shortcut icon" type="image/png" href="<?= h($portalAssetEntry . '?view_file=assets/pwa-icon-192.png') ?>">
+    <link rel="icon" type="image/png" sizes="192x192" href="<?= h($portalAssetEntry . '?view_file=assets/pwa-icon-192.png&v=windshield-1') ?>">
+    <link rel="shortcut icon" type="image/png" href="<?= h($portalAssetEntry . '?view_file=assets/pwa-icon-192.png&v=windshield-1') ?>">
     <link rel="apple-touch-icon" sizes="180x180" href="<?= h($portalAssetEntry . '?view_file=assets/apple-touch-icon.png&v=' . (string) (@filemtime(__DIR__ . '/assets/apple-touch-icon.png') ?: '1')) ?>">
     <link rel="stylesheet" href="<?= h($portalAssetEntry . '?view_file=assets/portal.css&v=' . (string) (@filemtime(__DIR__ . '/assets/portal.css') ?: '1')) ?>">
     <script>
@@ -3932,13 +4093,33 @@ $languageLink = static function (string $language): string {
 <header class="app-header">
     <div class="app-header-inner">
         <a class="brand" href="?tab=<?= h($activeTab) ?>" aria-label="<?= h($portalIsScopedPwa ? $portalPwaName . ' startsida' : 'Dokumentportalen startsida') ?>">
-            <?php if (!$portalIsScopedPwa && $portalCompanyLogo !== ''): ?><img class="brand-company-logo" src="?view_file=<?= rawurlencode('svg/' . $portalCompanyLogo) ?>" alt=""><?php else: ?><img class="brand-icon" src="<?= h($portalAssetEntry . '?view_file=assets/tadega-icon.svg') ?>" alt=""><?php endif; ?>
+            <img class="brand-icon" src="<?= h($portalAssetEntry . '?view_file=assets/tadega-icon.svg&v=' . (string) (@filemtime(__DIR__ . '/assets/tadega-icon.svg') ?: '1')) ?>" width="60" height="60" alt="">
             <span><span class="brand-name"><?= h($portalCompanyName) ?></span><span class="brand-caption"><?= h($portalIsScopedPwa ? $portalPwaName : 'Dokumentportalen') ?></span></span>
         </a>
         <div class="header-actions">
+            <?php if ($centralAdminCanAccess): ?><a class="btn header-admin-btn<?= $portalAdminUpdateTag !== null ? ' is-update' : '' ?>" href="<?= $portalAdminUpdateTag !== null ? '?tab=admin#central-admin-release-title' : '?tab=admin' ?>"<?= $portalAdminUpdateTag !== null ? ' aria-label="' . h(($portalLanguage ?? 'sv') === 'en' ? 'Update to release ' . $portalAdminUpdateTag : 'Uppdatera till release ' . $portalAdminUpdateTag) . '"' : '' ?>><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3 5 6v5c0 4.6 2.8 7.7 7 10 4.2-2.3 7-5.4 7-10V6z"/><path d="m9.2 12.2 1.8 1.8 3.9-4"/></svg><span><?= $portalAdminUpdateTag !== null ? (($portalLanguage ?? 'sv') === 'en' ? 'Update ' : 'Uppdatera ') . h($portalAdminUpdateTag) : (($portalLanguage ?? 'sv') === 'en' ? 'Admin' : 'Adminpanel') ?></span></a><?php endif; ?>
+            <?php if (!$portalIsScopedPwa && (is_array(portal_central_admin_auth_current_user()) || is_array(portal_invoice_auth_current_user()) || is_array(portal_protocol_auth_current_user()))): ?><form method="post" action="?tab=<?= h($activeTab) ?>" class="header-logout-form"><?= csrf_field() ?><input type="hidden" name="action" value="portal_logout_all" /><button class="btn header-logout-btn" type="submit"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Log out' : 'Logga ut' ?></button></form><?php endif; ?>
             <span class="header-language"><a href="<?= h($languageLink('sv')) ?>" onclick="return confirm(<?= h(json_encode($languageChangeWarning, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT)) ?>)" lang="sv" <?= $portalLanguage === 'sv' ? 'aria-current="true"' : '' ?>>Svenska</a> · <a href="<?= h($languageLink('en')) ?>" onclick="return confirm(<?= h(json_encode($languageChangeWarning, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT)) ?>)" lang="en" <?= $portalLanguage === 'en' ? 'aria-current="true"' : '' ?>>English</a></span>
-            <button class="btn pwa-install-btn" id="pwa-install-button" type="button" hidden><?= ($portalLanguage ?? 'sv') === 'en' ? 'Install app' : 'Installera app' ?></button>
+            <!-- App installation picker: only the full portal may link between apps. -->
+            <?php if (!$portalIsScopedPwa): ?>
+            <details class="pwa-app-picker" id="pwa-app-picker">
+                <summary class="btn pwa-install-btn" aria-controls="pwa-app-picker-panel"><?= $portalLanguage === 'en' ? 'Install app' : 'Installera app' ?></summary>
+                <div class="pwa-app-picker-panel" id="pwa-app-picker-panel">
+                    <strong><?= $portalLanguage === 'en' ? 'Which app would you like to install?' : 'Vilken app vill du installera?' ?></strong>
+                    <p><?= $portalLanguage === 'en' ? 'Open the app you want, then install it from that page. Each app has its own home screen icon. Unsaved entries stay on this page when you open an app in a new tab.' : 'Öppna önskad app och installera den från den sidan. Varje app får en egen ikon på hemskärmen. Inmatning som inte sparats ligger kvar här när appen öppnas i en ny flik.' ?></p>
+                    <a href="./pwa-underlag.php" target="_blank" rel="noopener"><?= $portalLanguage === 'en' ? 'Invoice records' : 'Fakturaunderlag' ?> ↗</a>
+                    <a href="./pwa-protokoll.php" target="_blank" rel="noopener"><?= $portalLanguage === 'en' ? 'Service protocols' : 'Serviceprotokoll' ?> ↗</a>
+                    <a href="./pwa-kalender.php" target="_blank" rel="noopener"><?= $portalLanguage === 'en' ? 'Calendar' : 'Kalender' ?> ↗</a>
+                    <a href="./skadeblankett-kund.php" target="_blank" rel="noopener"><?= $portalLanguage === 'en' ? 'Damage form (customer mode)' : 'Skadeblankett (kundläge)' ?> ↗</a>
+                    <p><?= $portalLanguage === 'en' ? 'The links open in a new tab. Or install the entire staff portal here:' : 'Länkarna öppnas i en ny flik. Eller installera hela personalportalen här:' ?></p>
+            <?php endif; ?>
+            <button class="btn pwa-install-btn" id="pwa-install-button" type="button"><?= h(($portalLanguage === 'en' ? 'Install ' : 'Installera ') . $portalPwaName) ?></button>
             <p class="pwa-install-help" id="pwa-install-help" role="status" aria-live="polite" hidden></p>
+            <?php if (!$portalIsScopedPwa): ?>
+                </div>
+            </details>
+            <?php endif; ?>
+            <!-- End app installation picker. -->
             <details class="ui-preferences" id="portal-ui-preferences">
                 <summary class="btn ui-preferences-toggle" aria-label="<?= ($portalLanguage ?? 'sv') === 'en' ? 'Display settings' : 'Visningsinställningar' ?>" aria-controls="portal-ui-preferences-panel">
                     <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1-1.8 3.1-.2-.1a1.7 1.7 0 0 0-1.9.1l-.2.1h-3.6l-.1-.2a1.7 1.7 0 0 0-1.7-1l-.2.1-3.1-1.8.1-.2a1.7 1.7 0 0 0-.1-1.9L7 15v-3.6l.2-.1a1.7 1.7 0 0 0 1-1.7l-.1-.2 1.8-3.1.2.1a1.7 1.7 0 0 0 1.9-.1l.2-.1h3.6l.1.2a1.7 1.7 0 0 0 1.7 1l.2-.1 3.1 1.8-.1.2a1.7 1.7 0 0 0 .1 1.9l.1.2V15z"/></svg>
@@ -4023,6 +4204,9 @@ $languageLink = static function (string $language): string {
         <?php if ($notice !== ''): ?>
             <?= portal_ui_alert($notice, $noticeTone) ?>
         <?php endif; ?>
+        <?php if (is_array($portalRegisterBackupResult) && !($portalRegisterBackupResult['ok'] ?? false) && ($portalRegisterBackupResult['code'] ?? '') !== 'backup_busy' && ($centralAdminCanAccess || ($invoiceAuthUser['role'] ?? '') === 'admin')): ?>
+            <?= portal_ui_alert($portalLanguage === 'en' ? 'The daily customer/item backup failed. The registers are unchanged. Check storage and the scheduled server job; program updates are blocked until today’s backup is valid.' : 'Dagens backup av kunder och artiklar misslyckades. Registren är oförändrade. Kontrollera lagring och schemalagt serverjobb; programuppdateringar stoppas tills dagens backup är giltig.', 'error', $portalLanguage === 'en' ? 'Register backup needs attention' : 'Registerbackup behöver åtgärdas') ?>
+        <?php endif; ?>
         <?php if ($portalPostError !== ''): ?>
             <?= portal_ui_alert($portalPostError, 'error', 'Åtgärden kunde inte genomföras') ?>
         <?php endif; ?>
@@ -4031,7 +4215,7 @@ $languageLink = static function (string $language): string {
         <?php endif; ?>
     <?php endif; ?>
     <div class="page-content">
-        <?php if ($portalCsrfFailed): ?>
+        <?php if ($portalCsrfFailed && $activeTab !== 'skadeblankett' && !($activeTab === 'invoice' && ($_GET['invoice_view'] ?? '') === 'customers' && is_array($invoiceAuthUser))): ?>
             <?= portal_ui_alert('Gå tillbaka till formuläret, ladda om sidan och försök igen.', 'error', 'Begäran kunde inte verifieras') ?>
         <?php elseif ($activeTab === 'invoice' && $invoiceSetupState === 'unconfigured' && !is_array($invoiceAuthUser)): ?>
             <section class="invoice-auth-card" aria-labelledby="invoice-first-admin-title">
@@ -4105,6 +4289,9 @@ $languageLink = static function (string $language): string {
                 <p class="invoice-auth-help" id="invoice-login-help"><?= ($portalLanguage ?? 'sv') === 'en' ? 'This six-digit PIN applies to invoice records and the customer register. Central administrator access to staff pages is managed separately in Administration. Keep the hosting provider\'s or proxy\'s access protection enabled.' : 'Den här sexsiffriga PIN-koden gäller fakturaunderlaget och Kundregistret. Central adminåtkomst till personalsidorna sköts separat via Adminpanelen, och webbhotellets/proxyns grundskydd ska vara kvar.' ?></p>
             </section>
         <?php else: ?>
+            <?php if ($portalCsrfFailed && !$isSkadeCustomerMode): ?>
+                <?= portal_ui_alert($activeTab === 'invoice' && ($_GET['invoice_view'] ?? '') === 'customers' ? ($portalLanguage === 'en' ? 'The security check failed. Your entries are kept. Review them and try again.' : 'Säkerhetskontrollen misslyckades. Dina uppgifter är kvar i formuläret. Kontrollera dem och försök igen.') : 'Säkerhetskontrollen misslyckades. Dina uppgifter är kvar i formuläret – tryck på Skicka igen. Om det inte går, be personalen om hjälp.', 'error', 'Begäran kunde inte verifieras') ?>
+            <?php endif; ?>
             <?php if (in_array($activeTab, ['invoice', 'customers', 'search'], true) && is_array($invoiceAuthUser)): ?>
                 <div class="invoice-session-bar">
                     <div class="invoice-session-person">
@@ -4166,32 +4353,44 @@ $languageLink = static function (string $language): string {
             });
     }
 
-    if (!installButton || isStandalone) return;
-    if (isIOS) {
-        installButton.hidden = false;
-        installButton.textContent = 'Lägg till app';
+    var picker = document.getElementById('pwa-app-picker');
+    if (picker) {
+        picker.addEventListener('keydown', function (event) {
+            if (event.key === 'Escape') { picker.open = false; picker.querySelector('summary').focus(); }
+        });
+        document.addEventListener('click', function (event) {
+            if (!picker.contains(event.target)) picker.open = false;
+        });
     }
-
+    if (!installButton) return;
+    if (isStandalone) { installButton.hidden = true; return; }
+    var english = document.documentElement.lang === 'en';
+    function showInstallInstructions() {
+        if (!installHelp) return;
+        installHelp.textContent = isIOS
+            ? (english ? 'In Safari: tap Share, then Add to Home Screen. Install the app named on this page. Forms and saved data still require a network connection.' : 'I Safari: tryck på Dela och välj ”Lägg till på hemskärmen”. Installera appen som visas på den här sidan. Formulär och sparade uppgifter kräver fortfarande nätverksanslutning.')
+            : (english ? 'Open the browser menu and choose Install app or Add to Home Screen if available. Installation requires HTTPS and browser support; otherwise use the app in the browser. Forms and saved data require a network connection.' : 'Öppna webbläsarens meny och välj Installera app eller Lägg till på startskärmen om valet finns. Installation kräver HTTPS och webbläsarstöd; annars kan appen användas i webbläsaren. Formulär och sparade uppgifter kräver nätverksanslutning.');
+        installHelp.hidden = false;
+    }
     window.addEventListener('beforeinstallprompt', function (event) {
         event.preventDefault();
         deferredInstallPrompt = event;
         installButton.hidden = false;
-        installButton.textContent = 'Installera app';
     });
 
     installButton.addEventListener('click', function () {
-        if (deferredInstallPrompt) {
-            deferredInstallPrompt.prompt();
-            deferredInstallPrompt.userChoice.finally(function () {
-                deferredInstallPrompt = null;
-                installButton.hidden = true;
-            });
-            return;
-        }
-        if (isIOS && installHelp) {
-            installHelp.textContent = 'I Safari: tryck på Dela och välj ”Lägg till på hemskärmen”. Appens formulär och sparade uppgifter kräver fortfarande nätverksanslutning.';
-            installHelp.hidden = false;
-        }
+        if (!deferredInstallPrompt) { showInstallInstructions(); return; }
+        var prompt = deferredInstallPrompt;
+        deferredInstallPrompt = null;
+        installButton.disabled = true;
+        try {
+            Promise.resolve(prompt.prompt()).then(function () { return prompt.userChoice; }).then(function (choice) {
+                if (choice && choice.outcome === 'accepted') {
+                    installButton.hidden = true;
+                    if (installHelp) installHelp.hidden = true;
+                } else showInstallInstructions();
+            }).catch(showInstallInstructions).finally(function () { installButton.disabled = false; });
+        } catch (error) { installButton.disabled = false; showInstallInstructions(); }
     });
 
     window.addEventListener('appinstalled', function () {

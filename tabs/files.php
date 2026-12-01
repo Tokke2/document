@@ -7,6 +7,7 @@ $archiveCategories = [
     'overlatelse' => ['label' => 'Överlåtelseavtal', 'folder' => 'overlatelseavtal'],
     'service' => ['label' => 'Service', 'folder' => 'service'],
     'invoice' => ['label' => 'Fakturaunderlag', 'folder' => 'fakturaunderlag'],
+    'ovrigt' => ['label' => 'Övriga filer', 'folder' => 'ovrigt'],
 ];
 $validArchiveSubtabs = array_merge(['all'], array_keys($archiveCategories));
 $sub = isset($_GET['sub']) && is_string($_GET['sub']) ? $_GET['sub'] : 'all';
@@ -46,9 +47,15 @@ $archiveCategoryFolderNames = array_map('strtolower', array_column($archiveCateg
 
 if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && ($_POST['action'] ?? '') === 'upload_pdf_file') {
     $file = $_FILES['new_file'] ?? null;
+    if (!empty($portalIsScopedPwa)) {
+        $uploadResult = 'upload_denied';
+        $file = null;
+    }
     $tmpName = is_array($file) ? ($file['tmp_name'] ?? null) : null;
     $uploadSize = is_array($file) ? ($file['size'] ?? null) : null;
-    if (!in_array($uploadCategory, $validArchiveSubtabs, true)) {
+    if ($uploadResult !== '') {
+        // Scoped PWA already set upload_denied above.
+    } elseif (!in_array($uploadCategory, $validArchiveSubtabs, true)) {
         $uploadResult = 'upload_error';
     } elseif (is_array($file) && in_array($file['error'] ?? null, [UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE], true)) {
         $uploadResult = 'upload_size';
@@ -133,6 +140,7 @@ $noticeMap = [
     'delete_error' => ['error', 'Filen kunde inte tas bort. Kontrollera bekräftelsen och att filen inte är en skyddad originalmall.'],
     'upload_ok' => ['success', 'Filen har laddats upp. En befintlig fil har inte skrivits över.'],
     'upload_error' => ['error', 'Filen kunde inte laddas upp. Försök igen.'],
+    'upload_denied' => ['error', 'Endast inloggade användare i portalen kan ladda upp filer till PDF-arkivet.'],
     'upload_size' => ['error', 'Filstorleken överskrider serverns gräns eller portalens maxgräns på 12 MB. Prova en mindre fil eller kontrollera PHP-inställningarna.'],
     'upload_type' => ['error', 'Endast giltiga PDF-, PNG- och JPG-filer kan laddas upp.'],
 ];
@@ -176,14 +184,19 @@ if ($sub !== 'all') {
     <?php if ($notice): ?><div class="file-alert <?= h($notice[0]) ?>" role="status"><?= h($notice[1]) ?></div><?php endif; ?>
     <div class="file-panel file-upload">
         <div>
-            <h2 class="file-panel-title"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Upload to PDF archive' : 'Ladda upp till PDF-arkivet' ?></h2>
+            <h2 class="file-panel-title"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Upload file' : 'Ladda upp fil' ?></h2>
+            <small><?= ($portalLanguage ?? 'sv') === 'en' ? 'PDF, JPG or PNG · up to 12 MB.' : 'PDF, JPG eller PNG · högst 12 MB.' ?></small>
+            <details class="portal-list-help"><summary><?= ($portalLanguage ?? 'sv') === 'en' ? 'About uploads' : 'Om uppladdning' ?></summary>
             <?php if ($sub === 'all'): ?>
-                <small>Välj dokumenttyp för att placera filen i rätt underflik. Giltiga PDF/JPG/PNG · max 12 MB · befintliga filer skrivs inte över.</small>
+                <small><?= ($portalLanguage ?? 'sv') === 'en' ? 'Choose a document type to place the file in the right sub-tab. Valid PDF/JPG/PNG · max 12 MB · existing files are never overwritten.' : 'Välj dokumenttyp för att placera filen i rätt underflik. Giltiga PDF/JPG/PNG · max 12 MB · befintliga filer skrivs inte över.' ?></small>
             <?php elseif ($sub === 'templates'): ?>
-                <small>Originalmallar visas här utan att befintliga filer flyttas. Nya uppladdningar sparas i mallmappen. PDF/JPG/PNG · max 12 MB.</small>
+                <small><?= ($portalLanguage ?? 'sv') === 'en' ? 'Original templates are shown here without moving existing files. New uploads are saved in the template folder. PDF/JPG/PNG · max 12 MB.' : 'Originalmallar visas här utan att befintliga filer flyttas. Nya uppladdningar sparas i mallmappen. PDF/JPG/PNG · max 12 MB.' ?></small>
+            <?php elseif ($sub === 'ovrigt'): ?>
+                <small><?= ($portalLanguage ?? 'sv') === 'en' ? 'Files uploaded here are saved in the Other files sub-tab and are filled in manually from the app; only signed-in users can upload. Valid PDF/JPG/PNG · max 12 MB.' : 'Filer som laddas upp här sparas i underfliken Övriga filer och fylls på manuellt från appen; endast inloggade användare kan ladda upp. Giltiga PDF/JPG/PNG · max 12 MB.' ?></small>
             <?php else: ?>
-                <small>Filer som laddas upp här sparas i underfliken <?= h($archiveCategories[$sub]['label']) ?>. Giltiga PDF/JPG/PNG · max 12 MB.</small>
+                <small><?= ($portalLanguage ?? 'sv') === 'en' ? 'Files uploaded here are saved in the ' . h($archiveCategories[$sub]['label']) . ' sub-tab. Valid PDF/JPG/PNG · max 12 MB.' : 'Filer som laddas upp här sparas i underfliken ' . h($archiveCategories[$sub]['label']) . '. Giltiga PDF/JPG/PNG · max 12 MB.' ?></small>
             <?php endif; ?>
+            </details>
         </div>
         <form method="post" action="?tab=files&amp;sub=<?= h($sub) ?>" enctype="multipart/form-data">
             <input type="hidden" name="action" value="upload_pdf_file">
@@ -196,15 +209,15 @@ if ($sub !== 'all') {
                 <input type="hidden" name="upload_category" value="<?= h($sub) ?>">
             <?php endif; ?>
             <?= csrf_field() ?>
-            <input type="file" name="new_file" accept=".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg" required>
-            <button class="btn btn-main" type="submit"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Upload' : 'Ladda upp' ?></button>
+            <input type="file" name="new_file" aria-label="<?= ($portalLanguage ?? 'sv') === 'en' ? 'Choose file' : 'Välj fil' ?>" accept=".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg" required>
+            <button class="btn btn-main" type="submit" data-list-primary-action><?= ($portalLanguage ?? 'sv') === 'en' ? 'Upload' : 'Ladda upp' ?></button>
         </form>
     </div>
     <div class="file-panel file-filter-panel" aria-labelledby="file-filter-title">
         <div class="file-filter-heading">
             <div>
                 <h2 class="file-panel-title" id="file-filter-title"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Search and filter' : 'Sök och filtrera' ?></h2>
-                <p><?= $sub === 'all' ? 'Filtrera på filnamn, registreringsnummer, datum och dokumenttyp. Resultaten ändrar inte eller flyttar några filer.' : 'Filtrera ' . h($archiveCategories[$sub]['label']) . ' på filnamn, registreringsnummer och datum.' ?></p>
+                <p><?= ($portalLanguage ?? 'sv') === 'en' ? 'Search the files in this view. Your files are not moved or changed.' : 'Sök bland filerna i den här vyn. Filerna flyttas eller ändras inte.' ?></p>
             </div>
         </div>
         <div class="file-filter-grid">
@@ -243,7 +256,7 @@ if ($sub !== 'all') {
         </div>
     </div>
     <?php if ($allFiles): ?>
-        <div class="file-table-wrap"><table class="file-table"><thead><tr><th><?= ($portalLanguage ?? 'sv') === 'en' ? 'Folder' : 'Mapp' ?></th><th><?= ($portalLanguage ?? 'sv') === 'en' ? 'File' : 'Fil' ?></th><th><?= ($portalLanguage ?? 'sv') === 'en' ? 'Type' : 'Typ' ?></th><th><?= ($portalLanguage ?? 'sv') === 'en' ? 'Date' : 'Datum' ?></th><th><?= ($portalLanguage ?? 'sv') === 'en' ? 'Size' : 'Storlek' ?></th><th></th></tr></thead><tbody id="file-rows">
+        <div class="file-table-wrap"><table class="file-table" id="archive-file-table" data-sortable data-sort-advanced data-group-keys="folder,month" data-default-sort="date" data-sort-lang="<?= h($portalLanguage ?? 'sv') ?>"><thead><tr><th scope="col" data-sort-key="folder" data-sort-type="text" aria-sort="none"><button type="button" class="file-sort-button"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Folder' : 'Mapp' ?></button></th><th scope="col" data-sort-key="name" data-sort-type="text" aria-sort="none"><button type="button" class="file-sort-button"><?= ($portalLanguage ?? 'sv') === 'en' ? 'File' : 'Fil' ?></button></th><th scope="col" data-sort-key="type" data-sort-type="text" aria-sort="none"><button type="button" class="file-sort-button"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Type' : 'Typ' ?></button></th><th scope="col" data-sort-key="date" data-sort-type="date" aria-sort="none"><button type="button" class="file-sort-button"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Date' : 'Datum' ?></button></th><th scope="col" data-sort-key="size" data-sort-type="number" aria-sort="none"><button type="button" class="file-sort-button"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Size' : 'Storlek' ?></button></th><th></th></tr></thead><tbody id="file-rows">
         <?php foreach ($allFiles as $file):
             $relativeFile = str_replace(chr(92), '/', is_string($file['rel'] ?? null) ? $file['rel'] : '');
             $parts = explode('/', $relativeFile);
@@ -262,7 +275,7 @@ if ($sub !== 'all') {
             $fileDateLabel = is_string($file['date'] ?? null) ? $file['date'] : '';
             $fileSize = is_numeric($file['size'] ?? null) ? (float) $file['size'] : 0.0;
         ?>
-            <tr class="file-row" data-category="<?= h($fileCategory) ?>" data-date="<?= h($archiveDate) ?>" data-regnr="<?= h($registrationNumber) ?>" data-search="<?= h($folder . ' ' . $fileName) ?>"><td data-label="Mapp"><?= h($folder) ?></td><td class="file-name" data-label="Fil"><?= h($fileName) ?></td><td data-label="Typ"><span class="file-kind"><?= h(strtoupper(pathinfo($fileName, PATHINFO_EXTENSION))) ?></span></td><td data-label="Datum"><?= h($fileDateLabel) ?></td><td data-label="Storlek"><?= h(number_format($fileSize, 1, ',', ' ')) ?> KB</td><td data-label="Åtgärder"><div class="file-actions"><a class="btn btn-outline" href="?view_file=<?= rawurlencode('pdf/' . $relativeFile) ?>" target="_blank" rel="noopener noreferrer"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Open' : 'Öppna' ?></a><a class="btn btn-outline" href="?download_file=<?= rawurlencode('pdf/' . $relativeFile) ?>"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Download' : 'Ladda ner' ?></a><?php if (!empty($centralAdminCanAccess) && empty($centralAdminNeedsPinChange) && $fileCategory !== 'templates'): ?><form method="post" action="?tab=files&amp;sub=<?= h($sub) ?>" class="file-delete-form"><?= csrf_field() ?><input type="hidden" name="action" value="delete_archive_file"><input type="hidden" name="archive_sub" value="<?= h($sub) ?>"><input type="hidden" name="archive_file" value="<?= h($relativeFile) ?>"><label><input type="checkbox" name="confirm_delete" value="1" required> <?= ($portalLanguage ?? 'sv') === 'en' ? 'Confirm permanent deletion' : 'Bekräfta permanent radering' ?></label><button type="submit" class="btn btn-outline" aria-label="Ta bort <?= h($fileName) ?>"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Remove' : 'Ta bort' ?></button></form><?php endif; ?></div></td></tr>
+            <tr class="file-row" data-category="<?= h($fileCategory) ?>" data-date="<?= h($archiveDate) ?>" data-regnr="<?= h($registrationNumber) ?>" data-search="<?= h($folder . ' ' . $fileName) ?>" data-folder="<?= h($folder) ?>" data-name="<?= h($fileName) ?>" data-type="<?= h(strtolower(pathinfo($fileName, PATHINFO_EXTENSION))) ?>" data-size="<?= h((string) $fileSize) ?>"><td data-label="Mapp"><?= h($folder) ?></td><td class="file-name" data-label="Fil"><?= h($fileName) ?></td><td data-label="Typ"><span class="file-kind"><?= h(strtoupper(pathinfo($fileName, PATHINFO_EXTENSION))) ?></span></td><td data-label="Datum"><?= h($fileDateLabel) ?></td><td data-label="Storlek"><?= h(number_format($fileSize, 1, ',', ' ')) ?> KB</td><td data-label="Åtgärder"><div class="file-actions"><a class="btn btn-outline" href="?view_file=<?= rawurlencode('pdf/' . $relativeFile) ?>" target="_blank" rel="noopener noreferrer"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Open' : 'Öppna' ?></a><a class="btn btn-outline" href="?download_file=<?= rawurlencode('pdf/' . $relativeFile) ?>"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Download' : 'Ladda ner' ?></a><?php if (!empty($centralAdminCanAccess) && empty($centralAdminNeedsPinChange) && $fileCategory !== 'templates'): ?><form method="post" action="?tab=files&amp;sub=<?= h($sub) ?>" class="file-delete-form"><?= csrf_field() ?><input type="hidden" name="action" value="delete_archive_file"><input type="hidden" name="archive_sub" value="<?= h($sub) ?>"><input type="hidden" name="archive_file" value="<?= h($relativeFile) ?>"><label><input type="checkbox" name="confirm_delete" value="1" required> <?= ($portalLanguage ?? 'sv') === 'en' ? 'Confirm permanent deletion' : 'Bekräfta permanent radering' ?></label><button type="submit" class="btn btn-outline" aria-label="Ta bort <?= h($fileName) ?>"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Remove' : 'Ta bort' ?></button></form><?php endif; ?></div></td></tr>
         <?php endforeach; ?>
         </tbody></table></div>
         <div class="file-empty" id="file-no-results" hidden><?= ($portalLanguage ?? 'sv') === 'en' ? 'No files match the filters.' : 'Inga filer matchar filtren.' ?></div>
@@ -272,6 +285,7 @@ if ($sub !== 'all') {
         </div>
     <?php endif; ?>
 </section>
+<script src="<?= h($portalAssetEntry ?? './index.php') ?>?view_file=assets/table_sort.js&amp;v=<?= (string) (@filemtime(__DIR__ . '/../assets/table_sort.js') ?: '1') ?>"></script>
 <script>
 (function () {
     'use strict';
@@ -312,10 +326,12 @@ if ($sub !== 'all') {
                 && (!registrationQuery || registrationSearch.indexOf(registrationQuery) !== -1)
                 && matchesDate
                 && (!categoryQuery || rowCategory === categoryQuery);
+            row.setAttribute('data-sort-filtered', matches ? '0' : '1');
             row.hidden = !matches;
             if (matches) matchedCount++;
         });
 
+        if (window.portalTableSort) window.portalTableSort.refresh(document.getElementById('archive-file-table'));
         if (visibleCount) visibleCount.textContent = String(matchedCount);
         if (results) {
             results.textContent = invalidDateRange

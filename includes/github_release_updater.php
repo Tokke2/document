@@ -236,3 +236,9 @@ function portal_github_release_install_latest(string $root, ?callable $check = n
     }
     return $result;
 }
+
+/** Legacy entry point retained for compatibility. Installation is manual only. */
+function portal_github_release_auto_update_if_due(string $root, int $intervalSeconds = 3600): array
+{
+    return ['ok' => false, 'code' => 'skipped'];
+}
