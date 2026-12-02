@@ -40,6 +40,7 @@ $portalPwaConfig = [
     'invoice' => ['tab' => 'invoice', 'entry' => 'pwa-underlag.php', 'manifest' => 'manifest-underlag.webmanifest'],
     'calendar' => ['tab' => 'calendar', 'entry' => 'pwa-kalender.php', 'manifest' => 'manifest-kalender.webmanifest'],
     'skadeblankett' => ['tab' => 'skadeblankett', 'entry' => 'skadeblankett-kund.php', 'manifest' => 'manifest-skadeblankett.webmanifest'],
+    'overlatelseavtal' => ['tab' => 'overlatelseavtal', 'entry' => 'overlatelseavtal-kund.php', 'manifest' => 'manifest-overlatelseavtal.webmanifest'],
 ];
 $portalPwaApp = defined('TADEGA_PWA_APP') && is_string(TADEGA_PWA_APP) && isset($portalPwaConfig[TADEGA_PWA_APP])
     ? TADEGA_PWA_APP
@@ -56,7 +57,7 @@ if ($portalIsScopedPwa) {
 // separately; the customer register continues to share the invoice PIN session.
 // During first-admin setup, keep the default portal session for its CSRF token.
 $requestedSessionTab = isset($_GET['tab']) && is_string($_GET['tab']) ? $_GET['tab'] : 'protocol';
-if (!in_array($requestedSessionTab, ['protocol', 'search', 'invoice', 'skadeblankett', 'files', 'archive', 'customers', 'settings', 'admin', 'calendar'], true)) {
+if (!in_array($requestedSessionTab, ['protocol', 'search', 'invoice', 'skadeblankett', 'overlatelseavtal', 'files', 'archive', 'customers', 'settings', 'admin', 'calendar'], true)) {
     $requestedSessionTab = 'protocol';
 }
 $useProtocolSession = false;
@@ -217,6 +218,7 @@ $portalTabs = [
     'search' => ['Sök', 'Sök i de dokument och register du har behörighet att se.'],
     'invoice' => ['Fakturaunderlag', 'Samla arbetstid, material och belopp.'],
     'skadeblankett' => ['Skadeblankett', 'Fyll i skadeunderlag och skapa PDF.'],
+    'overlatelseavtal' => ['Överlåtelseavtal', 'Fyll i överlåtelseavtal för försäkringsbolag och skapa PDF.'],
     'files' => ['PDF-arkiv', 'Hitta och hantera arkiverade dokument.'],
     'archive' => ['Historik', 'Överblick över sparade dokument och filer.'],
     'settings' => ['Inställningar', 'E-post och företagsinställningar.'],
@@ -224,7 +226,7 @@ $portalTabs = [
 ];
 
 if ($portalLanguage === 'en') {
-    $englishTabs = ['calendar'=>['Calendar','Your schedule and daily overview.'], 'protocol'=>['Service report','Create and save service reports.'], 'search'=>['Search','Search authorized documents and registers.'], 'invoice'=>['Invoice basis','Collect time, materials and amounts.'], 'skadeblankett'=>['Damage form','Complete the damage form and create a PDF.'], 'files'=>['PDF archive','Find and manage archived documents.'], 'archive'=>['History','Overview of saved documents and files.'], 'settings'=>['Settings','Email and company settings.'], 'admin'=>['Administration','Central access and administration.']];
+    $englishTabs = ['calendar'=>['Calendar','Your schedule and daily overview.'], 'protocol'=>['Service report','Create and save service reports.'], 'search'=>['Search','Search authorized documents and registers.'], 'invoice'=>['Invoice basis','Collect time, materials and amounts.'], 'skadeblankett'=>['Damage form','Complete the damage form and create a PDF.'], 'overlatelseavtal'=>['Transfer agreement','Complete the transfer agreement for insurers and create a PDF.'], 'files'=>['PDF archive','Find and manage archived documents.'], 'archive'=>['History','Overview of saved documents and files.'], 'settings'=>['Settings','Email and company settings.'], 'admin'=>['Administration','Central access and administration.']];
     $portalTabs = $englishTabs;
 }
 $activeTab = isset($_GET['tab']) && is_string($_GET['tab']) ? $_GET['tab'] : 'protocol';
@@ -252,9 +254,9 @@ if (!$portalIsScopedPwa && $activeTab === 'admin' && $centralAdminSetupState ===
     // one-time central-admin enrollment (also across first invoice setup).
     $_SESSION['portal_invoice_login_return_tab'] = 'admin';
 }
-$isSkadeCustomerMode = $activeTab === 'skadeblankett'
+$isSkadeCustomerMode = in_array($activeTab, ['skadeblankett', 'overlatelseavtal'], true)
     && isset($_GET['mode']) && is_string($_GET['mode']) && $_GET['mode'] === 'customer'
-    && basename($_SERVER['SCRIPT_NAME'] ?? '') === 'skadeblankett-kund.php';
+    && in_array(basename($_SERVER['SCRIPT_NAME'] ?? ''), ['skadeblankett-kund.php', 'overlatelseavtal-kund.php'], true);
 // Permanent header shortcut for the central admin: the tab menu scrolls the
 // Adminpanel out of view on narrow screens and the git updater lives inside
 // it. When the cached release check already differs from the installed
@@ -1407,6 +1409,232 @@ function portal_skade_is_customer_route(): bool
     return ($_GET['mode'] ?? '') === 'customer' && basename($_SERVER['SCRIPT_NAME'] ?? '') === 'skadeblankett-kund.php';
 }
 
+/** The overlåtelseavtal customer PWA uses its own route and token namespace. */
+function portal_overlatelse_is_customer_route(): bool
+{
+    return ($_GET['mode'] ?? '') === 'customer' && basename($_SERVER['SCRIPT_NAME'] ?? '') === 'overlatelseavtal-kund.php';
+}
+
+function portal_overlatelse_new_action_token(string $purpose, string $recordId = ''): string
+{
+    if (session_status() !== PHP_SESSION_ACTIVE || !in_array($purpose, ['submission', 'email_retry', 'edit'], true)) {
+        return '';
+    }
+    if (in_array($purpose, ['email_retry', 'edit'], true) && !preg_match('/\\A[a-f0-9]{32}\\z/', $recordId)) {
+        return '';
+    }
+
+    $key = 'tadega_overlatelse_action_tokens_v1';
+    $tokens = $_SESSION[$key] ?? [];
+    if (!is_array($tokens)) {
+        $tokens = [];
+    }
+    $now = time();
+    foreach ($tokens as $existingToken => $entry) {
+        if (!is_array($entry) || !isset($entry['created_at']) || (int) $entry['created_at'] < $now - 86400) {
+            unset($tokens[$existingToken]);
+        }
+    }
+    try {
+        $token = bin2hex(random_bytes(32));
+    } catch (Throwable $e) {
+        return '';
+    }
+    $tokens[$token] = [
+        'purpose' => $purpose,
+        'status' => 'pending',
+        'created_at' => $now,
+    ];
+    if (in_array($purpose, ['email_retry', 'edit'], true)) {
+        $tokens[$token]['record_id'] = $recordId;
+    }
+    if (count($tokens) > 48) {
+        uasort($tokens, static fn (array $a, array $b): int => ((int) ($a['created_at'] ?? 0)) <=> ((int) ($b['created_at'] ?? 0)));
+        while (count($tokens) > 48) {
+            $oldestToken = array_key_first($tokens);
+            if (!is_string($oldestToken)) {
+                break;
+            }
+            unset($tokens[$oldestToken]);
+        }
+    }
+    $_SESSION[$key] = $tokens;
+    return $token;
+}
+
+function portal_overlatelse_get_action_token(string $token, string $purpose): ?array
+{
+    if (session_status() !== PHP_SESSION_ACTIVE || !preg_match('/\\A[a-f0-9]{64}\\z/', $token)) {
+        return null;
+    }
+    $entry = $_SESSION['tadega_overlatelse_action_tokens_v1'][$token] ?? null;
+    if (!is_array($entry) || ($entry['purpose'] ?? '') !== $purpose || (int) ($entry['created_at'] ?? 0) < time() - 86400) {
+        return null;
+    }
+    return $entry;
+}
+
+function portal_overlatelse_update_action_token(string $token, array $changes): bool
+{
+    if (session_status() !== PHP_SESSION_ACTIVE || !preg_match('/\\A[a-f0-9]{64}\\z/', $token)) {
+        return false;
+    }
+    $key = 'tadega_overlatelse_action_tokens_v1';
+    $tokens = $_SESSION[$key] ?? null;
+    if (!is_array($tokens) || !isset($tokens[$token]) || !is_array($tokens[$token])) {
+        return false;
+    }
+    $_SESSION[$key][$token] = array_merge($tokens[$token], $changes, ['updated_at' => time()]);
+    return true;
+}
+
+function portal_overlatelse_set_action_token_processing(string $token, string $purpose = 'submission'): bool
+{
+    if (!in_array($purpose, ['submission', 'edit'], true)) {
+        return false;
+    }
+    $entry = portal_overlatelse_get_action_token($token, $purpose);
+    if (!is_array($entry) || ($entry['status'] ?? '') !== 'pending') {
+        return false;
+    }
+    return portal_overlatelse_update_action_token($token, ['status' => 'processing']);
+}
+
+function portal_update_overlatelse_records(callable $mutator): array|false
+{
+    $storageDir = __DIR__ . '/storage';
+    if (is_link($storageDir) || !is_dir($storageDir)) {
+        return false;
+    }
+    $storageRoot = realpath($storageDir);
+    if ($storageRoot === false) {
+        return false;
+    }
+    $lockPath = $storageRoot . DIRECTORY_SEPARATOR . 'overlatelse_records_update.lock';
+    if (is_link($lockPath)) {
+        return false;
+    }
+    $oldUmask = umask(0077);
+    $lock = @fopen($lockPath, 'c+');
+    umask($oldUmask);
+    if (!is_resource($lock)) {
+        return false;
+    }
+    @chmod($lockPath, 0600);
+    if (!@flock($lock, LOCK_EX)) {
+        fclose($lock);
+        return false;
+    }
+    try {
+        $recordsPath = app_safe_data_path(OVERLATELSE_FILE);
+        if ($recordsPath === null || is_link($recordsPath)) {
+            return false;
+        }
+        $records = [];
+        if (is_file($recordsPath)) {
+            $json = @file_get_contents($recordsPath);
+            if (!is_string($json) || trim($json) === '') {
+                return false;
+            }
+            try {
+                $decoded = json_decode($json, true, 512, JSON_THROW_ON_ERROR);
+            } catch (JsonException) {
+                return false;
+            }
+            if (!is_array($decoded)) {
+                return false;
+            }
+            $records = $decoded;
+        }
+        $updated = $mutator($records);
+        if (!is_array($updated) || !save_data(OVERLATELSE_FILE, $updated)) {
+            return false;
+        }
+        return $updated;
+    } finally {
+        @flock($lock, LOCK_UN);
+        fclose($lock);
+    }
+}
+
+function portal_overlatelse_record_file_path(array $record): ?string
+{
+    $regnr = isset($record['regnr']) && is_string($record['regnr']) ? strtoupper($record['regnr']) : '';
+    $bolag = isset($record['bolag']) && is_string($record['bolag']) ? $record['bolag'] : '';
+    $relativeFile = isset($record['file']) && is_string($record['file']) ? $record['file'] : '';
+    if (
+        !preg_match('/\\A[A-Z0-9-]{2,12}\\z/', $regnr) || $bolag === '' ||
+        !preg_match('~\\Apdf/([A-Z0-9-]{2,12})/Överlåtelseavtal-([a-z0-9-]+)-\\1-\\d{8}-\\d{6}-[a-f0-9]{6}\\.pdf\\z~D', $relativeFile, $matches) ||
+        ($matches[1] ?? '') !== $regnr ||
+        strtolower($matches[2] ?? '') !== strtolower($bolag)
+    ) {
+        return null;
+    }
+    $pdfPath = __DIR__ . '/pdf';
+    $pdfRoot = realpath($pdfPath);
+    $fullPath = __DIR__ . '/' . $relativeFile;
+    if ($pdfRoot === false || is_link($pdfPath) || is_link(dirname($fullPath)) || is_link($fullPath)) {
+        return null;
+    }
+    $expectedDir = $pdfRoot . DIRECTORY_SEPARATOR . $regnr;
+    $realDir = realpath(dirname($fullPath));
+    $realFile = realpath($fullPath);
+    $prefix = rtrim($pdfRoot, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR;
+    if ($realDir !== $expectedDir || $realFile === false || strpos($realFile, $prefix) !== 0 || !is_file($realFile)) {
+        return null;
+    }
+    $size = @filesize($realFile);
+    if (!is_int($size) || $size < 1000 || $size > 52428800) {
+        return null;
+    }
+    return $realFile;
+}
+
+function portal_overlatelse_editable_record_by_id(string $recordId): ?array
+{
+    if (!preg_match('/\\A[a-f0-9]{32}\\z/', $recordId)) {
+        return null;
+    }
+    foreach (load_overlatelseavtal() as $record) {
+        if (!is_array($record) || ($record['id'] ?? '') !== $recordId) {
+            continue;
+        }
+        if (!is_array($record['form_data'] ?? null) || portal_overlatelse_record_file_path($record) === null) {
+            return null;
+        }
+        return $record;
+    }
+    return null;
+}
+
+function portal_overlatelse_signature_data_uri_from_record(array $record): ?string
+{
+    $encoded = $record['signature_png_base64'] ?? '';
+    if (!is_string($encoded)) {
+        return null;
+    }
+    if ($encoded === '') {
+        return '';
+    }
+    if (strlen($encoded) > 540000 || (strlen($encoded) % 4) !== 0 || !function_exists('getimagesizefromstring')) {
+        return null;
+    }
+    $bytes = base64_decode($encoded, true);
+    if (!is_string($bytes) || strlen($bytes) < 100 || strlen($bytes) > 400000 || substr($bytes, 0, 8) !== "\x89PNG\r\n\x1a\n") {
+        return null;
+    }
+    $info = @getimagesizefromstring($bytes);
+    if (
+        !is_array($info) || ($info['mime'] ?? '') !== 'image/png' ||
+        (int) ($info[0] ?? 0) < 25 || (int) ($info[0] ?? 0) > 1600 ||
+        (int) ($info[1] ?? 0) < 20 || (int) ($info[1] ?? 0) > 800 ||
+        (int) $info[0] * (int) $info[1] > 1200000
+    ) {
+        return null;
+    }
+    return 'data:image/png;base64,' . base64_encode($bytes);
+}
+
 /** Only an authenticated central admin or existing invoice-admin may omit the date internally. */
 function portal_skade_admin_can_omit_accident_date(): bool
 {
@@ -1572,6 +1800,55 @@ function portal_skade_run_retention_cleanup(): void
 
 portal_skade_run_retention_cleanup();
 
+function portal_overlatelse_run_retention_cleanup(): void
+{
+    $now = time();
+    $status = load_json('overlatelse_retention_status.json');
+    $lastRunAt = is_array($status) ? (int) ($status['last_run_at'] ?? 0) : 0;
+    if ($lastRunAt > 0 && $now - $lastRunAt < 86400) {
+        return;
+    }
+
+    $cutoff = skade_private_data_cutoff_timestamp($now);
+    $recordsOk = true;
+    $recordsPath = app_safe_data_path(OVERLATELSE_FILE);
+    $records = [];
+    if ($recordsPath === null || is_link($recordsPath)) {
+        $recordsOk = false;
+    } elseif (is_file($recordsPath)) {
+        $recordsJson = @file_get_contents($recordsPath);
+        if (!is_string($recordsJson) || trim($recordsJson) === '') {
+            $recordsOk = false;
+        } else {
+            try {
+                $decodedRecords = json_decode($recordsJson, true, 512, JSON_THROW_ON_ERROR);
+                if (!is_array($decodedRecords)) {
+                    $recordsOk = false;
+                } else {
+                    $records = $decodedRecords;
+                }
+            } catch (JsonException) {
+                $recordsOk = false;
+            }
+        }
+    }
+
+    $purgeResult = skade_purge_expired_private_data($records, $cutoff, $now);
+    if ($recordsOk && (int) ($purgeResult['purged_count'] ?? 0) > 0) {
+        $recordsOk = portal_update_overlatelse_records(static function (array $currentRecords) use ($cutoff, $now): array {
+            $currentPurgeResult = skade_purge_expired_private_data($currentRecords, $cutoff, $now);
+            return $currentPurgeResult['records'];
+        }) !== false;
+    }
+
+    $backupsOk = skade_purge_backup_archives($cutoff, $now);
+    if ($recordsOk && $backupsOk) {
+        save_json('overlatelse_retention_status.json', ['last_run_at' => $now]);
+    }
+}
+
+portal_overlatelse_run_retention_cleanup();
+
 function portal_skade_record_file_path(array $record): ?string
 {
     $regnr = isset($record['regnr']) && is_string($record['regnr']) ? strtoupper($record['regnr']) : '';
@@ -1655,6 +1932,123 @@ function portal_skade_redirect_email_retry_result(string $relativeFile, string $
     }
     header('Location: ' . $url, true, 303);
     exit;
+}
+
+function portal_handle_overlatelse_email_retry(): never
+{
+    global $activeTab, $isSkadeCustomerMode;
+
+    if ($isSkadeCustomerMode || portal_overlatelse_is_customer_route()) {
+        header('Location: overlatelseavtal-kund.php', true, 303);
+        exit;
+    }
+    if ($activeTab !== 'overlatelseavtal') {
+        portal_redirect('overlatelseavtal', 'overlatelse_email_retry_error');
+    }
+    $recordId = isset($_POST['record_id']) && is_string($_POST['record_id']) ? $_POST['record_id'] : '';
+    $retryToken = isset($_POST['retry_token']) && is_string($_POST['retry_token']) ? $_POST['retry_token'] : '';
+    $tokenEntry = portal_overlatelse_get_action_token($retryToken, 'email_retry');
+    if (!preg_match('/\\A[a-f0-9]{32}\\z/', $recordId) || !is_array($tokenEntry) || ($tokenEntry['record_id'] ?? '') !== $recordId) {
+        portal_redirect('overlatelseavtal', 'overlatelse_email_retry_error');
+    }
+    if (($tokenEntry['status'] ?? '') === 'completed') {
+        $file = isset($tokenEntry['file']) && is_string($tokenEntry['file']) ? $tokenEntry['file'] : '';
+        $status = in_array($tokenEntry['mail_status'] ?? '', ['sent', 'failed', 'pending'], true) ? $tokenEntry['mail_status'] : 'pending';
+        $retryResult = in_array($tokenEntry['retry_result'] ?? '', ['sent', 'failed', 'pending'], true) ? $tokenEntry['retry_result'] : $status;
+        portal_overlatelse_redirect_email_retry_result($file, $status, $retryResult);
+    }
+    if (($tokenEntry['status'] ?? '') !== 'pending') {
+        portal_redirect('overlatelseavtal', 'overlatelse_email_retry_error');
+    }
+    if (!portal_overlatelse_update_action_token($retryToken, ['status' => 'processing'])) {
+        portal_redirect('overlatelseavtal', 'overlatelse_email_retry_error');
+    }
+
+    $claimStatus = 'missing';
+    $retryRecord = null;
+    $updatedRecords = portal_update_overlatelse_records(static function (array $currentRecords) use (&$claimStatus, &$retryRecord, $recordId): array|false {
+        foreach ($currentRecords as &$record) {
+            if (!is_array($record) || ($record['id'] ?? '') !== $recordId) {
+                continue;
+            }
+            $retryRecord = $record;
+            if (portal_overlatelse_record_file_path($record) === null) {
+                $claimStatus = 'invalid_file';
+                unset($record);
+                return false;
+            }
+            if (!empty($record['signature_pending'])) {
+                $claimStatus = 'awaiting_signature';
+                unset($record);
+                return false;
+            }
+            if (!empty($record['email_accepted']) || !empty($record['email_sent']) || in_array($record['email_status'] ?? '', ['accepted', 'sent'], true)) {
+                $claimStatus = 'sent';
+                unset($record);
+                return false;
+            }
+            if (!empty($record['email_retry_pending']) || in_array($record['email_status'] ?? '', ['sending', 'retrying'], true)) {
+                $claimStatus = 'pending';
+                unset($record);
+                return false;
+            }
+            $record['email_retry_pending'] = true;
+            $record['email_status'] = 'retrying';
+            $record['email_attempts'] = max(1, (int) ($record['email_attempts'] ?? 1)) + 1;
+            $record['email_last_attempt_at'] = gmdate('Y-m-d\\TH:i:s\\Z');
+            $retryRecord = $record;
+            $claimStatus = 'claimed';
+            unset($record);
+            return $currentRecords;
+        }
+        unset($record);
+        return false;
+    });
+    if (!is_array($updatedRecords) || !is_array($retryRecord)) {
+        portal_redirect('overlatelseavtal', 'overlatelse_email_retry_error');
+    }
+
+    $relativeFile = (string) ($retryRecord['file'] ?? '');
+    $pdfPath = portal_overlatelse_record_file_path($retryRecord);
+    if ($pdfPath === null) {
+        portal_redirect('overlatelseavtal', 'overlatelse_email_retry_error');
+    }
+    $bolag = isset($retryRecord['bolag']) && is_string($retryRecord['bolag']) ? $retryRecord['bolag'] : 'trygg-hansa';
+    $bolagLabel = isset($retryRecord['bolag_label']) && is_string($retryRecord['bolag_label']) ? $retryRecord['bolag_label'] : $bolag;
+
+    require_once __DIR__ . '/includes/send_overlatelseavtal_email.php';
+    $emailData = is_array($retryRecord['form_data'] ?? null) ? $retryRecord['form_data'] : [];
+    $emailData['retry_attempt'] = true;
+    $emailData['bolag_label'] = $bolagLabel;
+    $sent = send_overlatelseavtal_email($pdfPath, $emailData, $bolag);
+    $emailAccepted = is_array($sent) && ($sent['accepted'] ?? false) === true;
+    $emailTransport = is_array($sent) && is_string($sent['transport'] ?? null) && in_array($sent['transport'], ['smtp', 'php_mail'], true) ? $sent['transport'] : 'none';
+    $emailCode = is_array($sent) && is_string($sent['code'] ?? null) ? $sent['code'] : 'preparation_failed';
+    portal_email_status_record('overlatelseavtal', $emailAccepted ? 'accepted' : 'failed', 'overlatelse_email_retry', $emailTransport, $emailCode);
+    $emailStatus = $emailAccepted ? 'sent' : 'failed';
+    $attemptAt = gmdate('Y-m-d\\TH:i:s\\Z');
+    $statusSaved = portal_update_overlatelse_records(static function (array $currentRecords) use ($recordId, $relativeFile, $emailAccepted, $attemptAt): array|false {
+        foreach ($currentRecords as &$record) {
+            if (is_array($record) && ($record['id'] ?? '') === $recordId && ($record['file'] ?? '') === $relativeFile) {
+                $record['email_accepted'] = $emailAccepted;
+                $record['email_sent'] = $emailAccepted;
+                $record['email_status'] = $emailAccepted ? 'accepted' : 'failed';
+                $record['email_retry_pending'] = false;
+                $record['email_last_attempt_at'] = $attemptAt;
+                unset($record);
+                return $currentRecords;
+            }
+        }
+        unset($record);
+        return false;
+    });
+    if (!is_array($statusSaved)) {
+        $emailStatus = 'pending';
+        TadegaPrivacyLogger::event('overlatelse.email_status_save_failed');
+    }
+    portal_overlatelse_update_action_token($retryToken, ['status' => 'completed', 'retry_result' => $emailStatus, 'mail_status' => $emailStatus, 'file' => $relativeFile]);
+    TadegaPrivacyLogger::event($emailAccepted ? 'overlatelse.email_accepted' : 'overlatelse.email_failed');
+    portal_overlatelse_redirect_email_retry_result($relativeFile, $emailStatus, $emailStatus);
 }
 
 function portal_handle_skade_email_retry(): never
@@ -2484,6 +2878,574 @@ function portal_handle_skade_submission(): bool
         'text_fit_fields' => $pdfTextFitFields,
     ]);
 }
+
+/** Redirects an overlåtelseavtal email-retry result back to the tab. */
+function portal_overlatelse_redirect_email_retry_result(string $relativeFile, string $mailStatus, string $retryResult = ''): never
+{
+    if (!preg_match('~\\Apdf/[A-Z0-9-]{2,12}/Överlåtelseavtal-[a-z0-9-]+-[A-Z0-9-]{2,12}-\d{8}-\d{6}-[a-f0-9]{6}\.pdf\\z~D', $relativeFile) || !in_array($mailStatus, ['sent', 'failed', 'pending'], true)) {
+        portal_redirect('overlatelseavtal', 'overlatelse_email_retry_error');
+    }
+    $url = '?tab=overlatelseavtal&pdf=' . rawurlencode($relativeFile) . '&mail=' . rawurlencode($mailStatus);
+    if (in_array($retryResult, ['sent', 'failed', 'pending'], true)) {
+        $url .= '&email_retry=' . rawurlencode($retryResult);
+    }
+    header('Location: ' . $url, true, 303);
+    exit;
+}
+
+/** Redirects a completed overlåtelseavtal submission to the right result view. */
+function portal_overlatelse_redirect_submission_result(array $entry): never
+{
+    $mailStatus = in_array($entry['mail_status'] ?? '', ['sent', 'failed', 'pending', 'deferred'], true) ? $entry['mail_status'] : 'pending';
+    if (portal_overlatelse_is_customer_route()) {
+        $url = 'overlatelseavtal-kund.php?done=1';
+        if (in_array($mailStatus, ['sent', 'failed'], true)) {
+            $url .= '&mail=' . $mailStatus;
+        }
+        if (!empty($entry['text_fit_warning'])) {
+            $url .= '&text_fit_warning=1';
+        }
+        if (!empty($entry['text_fit_fields']) && is_array($entry['text_fit_fields'])) {
+            $url .= '&text_fit_fields=' . rawurlencode(implode(',', array_slice($entry['text_fit_fields'], 0, 12)));
+        }
+        header('Location: ' . $url, true, 303);
+        exit;
+    }
+
+    $relativeFile = $entry['file'] ?? '';
+    if (!is_string($relativeFile) || !preg_match('~\\Apdf/[A-Z0-9-]{2,12}/Överlåtelseavtal-[a-z0-9-]+-[A-Z0-9-]{2,12}-\d{8}-\d{6}-[a-f0-9]{6}\.pdf\\z~D', $relativeFile)) {
+        portal_redirect('overlatelseavtal', 'overlatelse_submit_error');
+    }
+    $signatureStatus = in_array($entry['signature_status'] ?? '', ['drawn', 'missing'], true) ? $entry['signature_status'] : 'missing';
+    $url = '?tab=overlatelseavtal&pdf=' . rawurlencode($relativeFile) . '&mail=' . rawurlencode($mailStatus) . '&sig=' . $signatureStatus;
+    if (!empty($entry['updated'])) {
+        $url .= '&updated=1';
+    }
+    if (!empty($entry['text_fit_warning'])) {
+        $url .= '&text_fit_warning=1';
+    }
+    if (!empty($entry['text_fit_fields']) && is_array($entry['text_fit_fields'])) {
+        $url .= '&text_fit_fields=' . rawurlencode(implode(',', array_slice($entry['text_fit_fields'], 0, 12)));
+    }
+    header('Location: ' . $url, true, 303);
+    exit;
+}
+
+function portal_handle_overlatelseavtal_submission(): bool
+{
+    global $portalPostError, $portalOverlatelseTextFitConfirmationRequired, $portalOverlatelseTextFitMessage;
+    $portalOverlatelseTextFitConfirmationRequired = false;
+    $portalOverlatelseTextFitMessage = '';
+
+    $reject = static function (string $message, string $diagnosticCode = '', array $fieldKeys = [], ?Throwable $exception = null) use (&$portalPostError): bool {
+        if ($diagnosticCode !== '') {
+            TadegaPrivacyLogger::applicationError($diagnosticCode, $fieldKeys, $exception);
+        }
+        $portalPostError = $message;
+        return false;
+    };
+    $data = $_POST['o'] ?? null;
+    if (!is_array($data)) {
+        return $reject('Formuläret saknar uppgifter. Ladda om sidan och försök igen.', 'overlatelse.form_missing');
+    }
+
+    // The active company subtab selects the template. Only known companies are
+    // accepted; the value must match the PDF template file in the archive.
+    $bolagRaw = isset($data['bolag']) && is_string($data['bolag']) ? trim($data['bolag']) : '';
+    $bolagSlug = strtolower(preg_replace('/[^a-z0-9]+/', '-', $bolagRaw) ?? '');
+    $knownBolag = ['trygg-hansa' => 'Trygg Hansa', 'lansforsakringar' => 'Länsförsäkringar'];
+    $bolagKey = array_key_first(array_filter($knownBolag, static fn (string $_label, string $key): bool => $key === $bolagSlug, ARRAY_FILTER_USE_BOTH));
+    if ($bolagKey === null) {
+        return $reject('Välj försäkringsbolaget för överlåtelseavtalet.', 'overlatelse.bolag_invalid', ['bolag']);
+    }
+    $bolagLabel = $knownBolag[$bolagKey];
+
+    $editId = isset($_POST['edit_id']) && is_string($_POST['edit_id']) ? trim($_POST['edit_id']) : '';
+    $editSourceFile = isset($_POST['edit_source_file']) && is_string($_POST['edit_source_file']) ? $_POST['edit_source_file'] : '';
+    $isEdit = $editId !== '';
+    if ($isEdit && (portal_overlatelse_is_customer_route() || !preg_match('/\\A[a-f0-9]{32}\\z/', $editId))) {
+        return $reject('Redigeringslänken kunde inte verifieras. Öppna överlåtelseavtalet igen från Historik.', 'overlatelse.edit_id_invalid');
+    }
+    $tokenPurpose = $isEdit ? 'edit' : 'submission';
+    $submissionToken = isset($_POST['overlatelse_submission_token']) && is_string($_POST['overlatelse_submission_token']) ? $_POST['overlatelse_submission_token'] : '';
+    $tokenEntry = portal_overlatelse_get_action_token($submissionToken, $tokenPurpose);
+    if (!is_array($tokenEntry) || ($isEdit && ($tokenEntry['record_id'] ?? '') !== $editId)) {
+        return $reject('Säkerhetskontrollen har gått ut. Dina uppgifter är kvar i formuläret – tryck på Skicka igen. Om det inte går, be personalen om hjälp.', 'overlatelse.token_invalid');
+    }
+    if (($tokenEntry['status'] ?? '') === 'completed') {
+        portal_overlatelse_redirect_submission_result($tokenEntry);
+    }
+    if (($tokenEntry['status'] ?? '') === 'processing') {
+        return $reject($isEdit ? 'Redigeringen pågår redan. Skicka inte igen; kontrollera den aktuella posten i Historik.' : 'Överlåtelseavtalet har redan påbörjats. Skicka inte in det igen; be personalen kontrollera statusen.', 'overlatelse.duplicate_submission');
+    }
+    if (($tokenEntry['status'] ?? '') !== 'pending') {
+        return $reject('Överlåtelseavtalet kunde inte verifieras. Öppna det igen och försök.', 'overlatelse.token_state_invalid');
+    }
+
+    $editRecord = null;
+    if ($isEdit) {
+        $editRecord = portal_overlatelse_editable_record_by_id($editId);
+        if (!is_array($editRecord)) {
+            return $reject('Den här historikposten saknar redigerbara formuläruppgifter eller PDF-filen finns inte längre. Äldre poster kan öppnas som PDF, men kan inte fyllas i automatiskt.', 'overlatelse.edit_record_unavailable');
+        }
+        $currentFile = isset($editRecord['file']) && is_string($editRecord['file']) ? $editRecord['file'] : '';
+        if ($editSourceFile === '' || !hash_equals($currentFile, $editSourceFile)) {
+            return $reject('Posten har ändrats sedan du öppnade den. Öppna den på nytt från Historik innan du sparar.', 'overlatelse.edit_stale');
+        }
+    }
+
+    // Signature intent policy mirrors the damage form: staff may save for later
+    // signing; the customer route always signs.
+    $signatureIntent = isset($_POST['signature_intent']) && is_string($_POST['signature_intent']) ? $_POST['signature_intent'] : '';
+    if (!in_array($signatureIntent, ['', 'later', 'sign'], true)) {
+        return $reject('Signeringsvalet kunde inte verifieras. Dina uppgifter är kvar.', 'overlatelse.signature_intent_invalid');
+    }
+    $customerRoute = portal_overlatelse_is_customer_route();
+    $authenticated = is_array(portal_invoice_auth_current_user()) || is_array(portal_protocol_auth_current_user()) || is_array(portal_central_admin_auth_current_user());
+    if ($signatureIntent !== '' && ($customerRoute || !$authenticated)) {
+        return $reject('Senare signering kräver inloggad personal i portalen.', 'overlatelse.signature_intent_auth_required');
+    }
+    $deferSignature = $signatureIntent === 'later';
+    if ($deferSignature && (!empty($data['signature_png']) || !empty($editRecord['signature_drawn'] ?? false))) {
+        return $reject('En signatur finns redan. Spara den signerade versionen i stället; signaturen tas inte bort av Spara – signera senare.', 'overlatelse.signature_required', ['signature_png']);
+    }
+    if ($deferSignature && !empty($data['signature_date'] ?? '')) {
+        return $reject('Lämna Påskrivet datum tomt när överlåtelseavtalet ska signeras senare.', 'overlatelse.field_invalid', ['signature_date']);
+    }
+
+    $limits = [
+        'namn_adress' => 250, 'person_orgnr' => 40, 'telefon' => 40, 'epost' => 254,
+        'regnr' => 16, 'modell' => 70, 'forsakringsbolag' => 70, 'skadenummer' => 80,
+        'avtalsdatum' => 32, 'signature_date' => 10, 'avtalets_objekt' => 120,
+    ];
+    if ($customerRoute) {
+        $data['signature_date'] = (new DateTimeImmutable('now', new DateTimeZone('Europe/Stockholm')))->format('Y-m-d');
+    }
+    $clean = [];
+    foreach ($limits as $key => $limit) {
+        $value = portal_post_text($data, $key, $limit);
+        if ($value === null) {
+            return $reject('En uppgift är för lång eller har ett ogiltigt format. Kontrollera de markerade fälten och försök igen.', 'overlatelse.field_invalid', [$key]);
+        }
+        $clean[$key] = $value;
+    }
+    $clean['bolag'] = $bolagKey;
+    $clean['bolag_label'] = $bolagLabel;
+
+    $signatureRequired = $customerRoute;
+    if ($signatureIntent === 'sign' || ($isEdit && !empty($editRecord['signature_pending']) && !$deferSignature)) {
+        $signatureRequired = true;
+    }
+    $versionValue = isset($_POST['form_version']) && is_string($_POST['form_version']) ? $_POST['form_version'] : '';
+    $digitalSignature = in_array($versionValue, ['overlatelse-customer-v1', 'overlatelse-customer-v2-signature'], true);
+    if ($signatureRequired && !$digitalSignature) {
+        return $reject('Kundläget kräver en ritad signatur och bekräftelse. Ladda om kundformuläret och försök igen.', 'overlatelse.signature_required', ['signature_png', 'signature_confirmed']);
+    }
+    if ($digitalSignature) {
+        $signatureDataUrl = $data['signature_png'] ?? '';
+        $signatureConfirmation = $data['signature_confirmed'] ?? '';
+        $prefix = 'data:image/png;base64,';
+        if (!is_string($signatureDataUrl)) {
+            return $reject('Signaturbilden kunde inte läsas. Rita om signaturen och försök igen.', 'overlatelse.signature_data_invalid', ['signature_png']);
+        }
+        if ($signatureDataUrl === '') {
+            if ($signatureRequired) {
+                return $reject('Rita signaturen och kryssa i bekräftelserutan innan du skickar.', 'overlatelse.signature_required', ['signature_png', 'signature_confirmed']);
+            }
+        } else {
+            if (strlen($signatureDataUrl) > 550000 || strpos($signatureDataUrl, $prefix) !== 0) {
+                return $reject('Signaturbilden kunde inte läsas. Rita om signaturen och försök igen.', 'overlatelse.signature_data_invalid', ['signature_png']);
+            }
+            if (!is_string($signatureConfirmation) || $signatureConfirmation !== '1') {
+                return $reject('Bekräfta att uppgifterna stämmer och att den ritade signaturen tillhör kunden.', 'overlatelse.signature_required', ['signature_confirmed']);
+            }
+            if (!function_exists('getimagesizefromstring')) {
+                return $reject('Servern kan inte kontrollera signaturbilden just nu. Be personalen kontrollera PHP-bildstödet.', 'overlatelse.signature_processor_unavailable', ['signature_png']);
+            }
+            $encodedSignature = substr($signatureDataUrl, strlen($prefix));
+            if ($encodedSignature === '' || (strlen($encodedSignature) % 4) !== 0) {
+                return $reject('Signaturen kunde inte läsas. Rita om signaturen och försök igen.', 'overlatelse.signature_data_invalid', ['signature_png']);
+            }
+            $signatureBytes = base64_decode($encodedSignature, true);
+            if (!is_string($signatureBytes) || strlen($signatureBytes) < 100 || strlen($signatureBytes) > 400000 || substr($signatureBytes, 0, 8) !== "\x89PNG\r\n\x1a\n") {
+                return $reject('Signaturbilden kunde inte läsas. Rensa rutan, rita om signaturen och försök igen.', 'overlatelse.signature_data_invalid', ['signature_png']);
+            }
+            $signatureInfo = @getimagesizefromstring($signatureBytes);
+            if (
+                !is_array($signatureInfo) || ($signatureInfo['mime'] ?? '') !== 'image/png' ||
+                (int) ($signatureInfo[0] ?? 0) < 25 || (int) ($signatureInfo[0] ?? 0) > 1600 ||
+                (int) ($signatureInfo[1] ?? 0) < 20 || (int) ($signatureInfo[1] ?? 0) > 800 ||
+                (int) $signatureInfo[0] * (int) $signatureInfo[1] > 1200000
+            ) {
+                return $reject('Signaturbildens format eller storlek är ogiltig. Rensa rutan och rita en ny signatur.', 'overlatelse.signature_image_invalid', ['signature_png']);
+            }
+            $clean['signature_png_bytes'] = $signatureBytes;
+        }
+    }
+
+    $clean['regnr'] = strtoupper(preg_replace('/[^A-Z0-9-]/i', '', $clean['regnr']));
+    if (strlen($clean['regnr']) < 2 || strlen($clean['regnr']) > 12) {
+        return $reject('Ange ett giltigt registreringsnummer med 2–12 bokstäver, siffror eller bindestreck.', 'overlatelse.registration_invalid', ['regnr']);
+    }
+    $normalizeDate = static function (string $value): string {
+        $value = trim($value);
+        if ($value === '') {
+            return '';
+        }
+        if (preg_match('/\\A(\\d{4})[.\\s\\/-](\\d{1,2})[.\\s\\/-](\\d{1,2})\\z/', $value, $parts)) {
+            $year = (int) $parts[1]; $month = (int) $parts[2]; $day = (int) $parts[3];
+        } elseif (preg_match('/\\A(\\d{1,2})[.\\s\\/-](\\d{1,2})[.\\s\\/-](\\d{4})\\z/', $value, $parts)) {
+            $day = (int) $parts[1]; $month = (int) $parts[2]; $year = (int) $parts[3];
+        } elseif (preg_match('/\\A\\d{6}\\z/', $value)) {
+            $shortYear = (int) substr($value, 0, 2);
+            $year = $shortYear <= 49 ? 2000 + $shortYear : 1900 + $shortYear;
+            $month = (int) substr($value, 2, 2);
+            $day = (int) substr($value, 4, 2);
+        } elseif (preg_match('/\\A\\d{8}\\z/', $value)) {
+            $year = (int) substr($value, 0, 4);
+            $month = (int) substr($value, 4, 2);
+            $day = (int) substr($value, 6, 2);
+        } else {
+            return $value;
+        }
+        if ($year < 1 || $year > 9999 || !checkdate($month, $day, $year)) {
+            return $value;
+        }
+        return sprintf('%04d-%02d-%02d', $year, $month, $day);
+    };
+    $clean['avtalsdatum'] = $normalizeDate($clean['avtalsdatum']);
+    $clean['signature_date'] = $normalizeDate($clean['signature_date']);
+    $validDate = static function (string $value): bool {
+        if (!preg_match('/\\A\\d{4}-\\d{2}-\\d{2}\\z/', $value)) {
+            return false;
+        }
+        $parts = explode('-', $value);
+        return count($parts) === 3 && checkdate((int) $parts[1], (int) $parts[2], (int) $parts[0]);
+    };
+    if ($clean['avtalsdatum'] !== '' && !$validDate($clean['avtalsdatum'])) {
+        return $reject('Ange ett giltigt avtalsdatum.', 'overlatelse.avtalsdatum_invalid', ['avtalsdatum']);
+    }
+    if ($clean['signature_date'] !== '' && !$validDate($clean['signature_date'])) {
+        return $reject('Ange ett giltigt signaturdatum eller lämna fältet tomt.', 'overlatelse.signature_date_invalid', ['signature_date']);
+    }
+
+    $requiredFields = ['namn_adress', 'person_orgnr', 'regnr', 'modell', 'avtalsdatum'];
+    if ($customerRoute) {
+        $requiredFields[] = 'telefon';
+    }
+    $requiredLabels = [
+        'namn_adress' => 'namn och adress', 'person_orgnr' => 'person-/organisationsnummer',
+        'telefon' => 'telefonnummer', 'regnr' => 'registreringsnummer', 'modell' => 'fabrikat och modell',
+        'avtalsdatum' => 'avtalsdatum',
+    ];
+    $missingRequired = [];
+    $missingRequiredFields = [];
+    foreach ($requiredFields as $required) {
+        if (($clean[$required] ?? '') === '') {
+            $missingRequired[] = $requiredLabels[$required] ?? 'obligatoriska uppgifter';
+            $missingRequiredFields[] = $required;
+        }
+    }
+    if ($missingRequired !== []) {
+        return $reject('Fyll i obligatoriska fält: ' . implode(', ', $missingRequired) . '.', 'overlatelse.required_fields_missing', $missingRequiredFields);
+    }
+    if ($clean['epost'] !== '' && filter_var($clean['epost'], FILTER_VALIDATE_EMAIL) === false) {
+        return $reject('E-postadressen är frivillig, men måste ha ett giltigt format om du fyller i den. Rätta adressen eller lämna fältet tomt.', 'overlatelse.email_invalid', ['epost']);
+    }
+    if ($clean['telefon'] !== '' && strlen((string) preg_replace('/\\D+/', '', $clean['telefon'])) < 5) {
+        return $reject('Telefonnumret är frivilligt, men måste innehålla minst fem siffror om du fyller i det. Rätta numret eller lämna fältet tomt.', 'overlatelse.phone_invalid', ['telefon']);
+    }
+
+    if (isset($clean['signature_png_bytes']) && $clean['signature_date'] === '') {
+        $clean['signature_date'] = (new DateTimeImmutable('now', new DateTimeZone('Europe/Stockholm')))->format('Y-m-d');
+    }
+
+    // Locate the uploaded PDF template for this company. The archive holds one
+    // template per insurer inside pdf/overlatelseavtal/.
+    $appRoot = realpath(__DIR__);
+    $templatePath = '';
+    if ($appRoot !== false) {
+        $templateDir = $appRoot . '/pdf/overlatelseavtal';
+        $templateFileNames = [
+            'trygg-hansa' => ['Overlatelseavtal_Trygg-Hansa_Bilglas_Stenskott_Rutbyte.pdf', 'Överlåtelseavtal Trygg Hansa.pdf', 'Överlåtelseavtal_Trygg-Hansa.pdf'],
+            'lansforsakringar' => ['ÖVERLÄTELSEAVTAL AV FÖRSÄKRINGSERSÄTTNING LF.pdf', 'Överlåtelseavtal Länsförsäkringar.pdf', 'Överlåtelseavtal_Länsförsäkringar.pdf', 'Överlåtelseavtal_Lansforsakringar.pdf'],
+        ];
+        foreach ($templateFileNames[$bolagKey] ?? [] as $candidateName) {
+            $candidate = $templateDir . '/' . $candidateName;
+            if (is_file($candidate) && !is_link($candidate) && @filesize($candidate) > 1000 && strtolower(pathinfo($candidate, PATHINFO_EXTENSION)) === 'pdf') {
+                $templatePath = $candidate;
+                break;
+            }
+        }
+    }
+    if ($appRoot === false || $templatePath === '') {
+        TadegaPrivacyLogger::event('overlatelse.pdf_failed');
+        return $reject('PDF-mallen för ' . $bolagLabel . ' saknas eller kan inte läsas. Inga uppgifter sparades; ladda upp mall-PDF:en i PDF-arkivet och försök igen.', 'overlatelse.template_missing');
+    }
+
+    $outputDir = $appRoot . '/pdf/' . $clean['regnr'];
+    if (is_link($appRoot . '/pdf') || is_link($outputDir)) {
+        TadegaPrivacyLogger::event('overlatelse.pdf_failed');
+        return $reject('PDF-arkivets sökväg kan inte användas säkert. Inga uppgifter sparades; be personalen kontrollera lagringen.', 'overlatelse.archive_path_invalid');
+    }
+    if (!is_dir($outputDir) && !@mkdir($outputDir, 0750, true)) {
+        TadegaPrivacyLogger::event('overlatelse.pdf_failed');
+        return $reject('Appen saknar skrivbehörighet i PDF-arkivet. Inga uppgifter sparades; be personalen kontrollera mappbehörigheterna.', 'overlatelse.pdf_directory_create_failed');
+    }
+    if (!is_writable($outputDir)) {
+        TadegaPrivacyLogger::event('overlatelse.pdf_failed');
+        return $reject('Appen kan inte skriva i PDF-arkivet. Inga uppgifter sparades; be personalen kontrollera mappbehörigheterna.', 'overlatelse.pdf_directory_unwritable');
+    }
+    try {
+        $fileName = 'Överlåtelseavtal-' . $bolagKey . '-' . $clean['regnr'] . '-' . gmdate('Ymd-His') . '-' . bin2hex(random_bytes(3)) . '.pdf';
+    } catch (Throwable $e) {
+        return $reject('Ett säkert PDF-filnamn kunde inte skapas. Försök igen; om felet kvarstår, be personalen kontrollera servern.', 'overlatelse.secure_filename_failed', [], $e);
+    }
+    $outputPath = $outputDir . '/' . $fileName;
+    if (!portal_overlatelse_set_action_token_processing($submissionToken, $tokenPurpose)) {
+        return $reject('Säkerhetskontrollen har gått ut. Öppna överlåtelseavtalet igen och försök.', 'overlatelse.token_processing_failed');
+    }
+
+    require_once __DIR__ . '/includes/overlatelseavtal_pdf.php';
+    $signatureDrawn = isset($clean['signature_png_bytes']);
+    $signatureBase64 = $signatureDrawn ? base64_encode($clean['signature_png_bytes']) : '';
+    $formData = $clean;
+    unset($formData['signature_png_bytes']);
+    $pdfException = null;
+    try {
+        $result = create_overlatelseavtal_pdf_php($clean, $templatePath, $outputPath, $bolagKey);
+    } catch (Throwable $exception) {
+        $result = null;
+        $pdfException = $exception;
+    }
+    unset($clean['signature_png_bytes']);
+    $pdfFailureCode = 'overlatelse.pdf_generation_failed';
+    $pdfFailureFields = [];
+    $pdfTextFitWarning = false;
+    $pdfTextFitFields = [];
+    if (is_array($result)) {
+        $pdfTextFitWarning = is_array($result[2] ?? null) && (int) ($result[2]['below_5pt_fields'] ?? 0) > 0;
+        $pdfTextFitFields = [];
+        if (is_array($result[2] ?? null)) {
+            foreach (['below_5pt_labels', 'unfit_labels'] as $fitLabelKey) {
+                foreach ((array) ($result[2][$fitLabelKey] ?? []) as $fitLabel) {
+                    if (is_string($fitLabel) && $fitLabel !== '' && !in_array($fitLabel, $pdfTextFitFields, true) && count($pdfTextFitFields) < 12) {
+                        $pdfTextFitFields[] = $fitLabel;
+                    }
+                }
+            }
+        }
+        if (is_string($result[2] ?? null)) {
+            $pdfFailureCode = $result[2];
+        }
+        if (($result[3] ?? null) instanceof Throwable) {
+            $pdfException = $result[3];
+        }
+        if (is_array($result[4] ?? null)) {
+            $pdfFailureFields = $result[4];
+        }
+    }
+    if (!is_array($result) || empty($result[0]) || !is_file($outputPath) || filesize($outputPath) < 1000) {
+        @unlink($outputPath);
+        portal_overlatelse_update_action_token($submissionToken, ['status' => 'pending']);
+        TadegaPrivacyLogger::event('overlatelse.pdf_failed');
+        $pdfFailureMessage = $pdfFailureCode === 'overlatelse.pdf_text_unfit'
+            ? 'Ett eller flera fält innehåller text som inte ryms i PDF-mallen utan att kapas. Ingen PDF har sparats eller skickats. Förkorta texten eller lägg in mellanslag där långa ord kan delas, och försök igen.'
+            : 'PDF-filen kunde inte skapas. Inga uppgifter sparades; be personalen kontrollera PDF-mall och skrivbehörighet.';
+        return $reject($pdfFailureMessage, $pdfFailureCode, $pdfFailureFields, $pdfException);
+    }
+
+    $confirmSmallText = isset($_POST['confirm_small_text']) && is_string($_POST['confirm_small_text']) && $_POST['confirm_small_text'] === '1';
+    if ($pdfTextFitWarning && !$confirmSmallText) {
+        @unlink($outputPath);
+        portal_overlatelse_update_action_token($submissionToken, ['status' => 'pending']);
+        $warningStats = is_array($result[2] ?? null) ? $result[2] : [];
+        $smallFieldCount = max(1, (int) ($warningStats['below_5pt_fields'] ?? 1));
+        $smallestFontPt = is_numeric($warningStats['minimum_font_pt'] ?? null) ? number_format((float) $warningStats['minimum_font_pt'], 1, ',', '') : '';
+        $fontDetail = $smallestFontPt !== '' ? ' Minsta storlek är ' . $smallestFontPt . ' pt.' : '';
+        $fitFieldDetail = $pdfTextFitFields !== [] ? ' Kontrollera: ' . implode(', ', $pdfTextFitFields) . '.' : '';
+        $portalOverlatelseTextFitMessage = 'PDF-förhandskontrollen visar att ' . $smallFieldCount . ' textfält behöver mindre än 5 pt.' . $fontDetail . $fitFieldDetail . ' Ingen PDF har sparats eller skickats. Granska uppgifterna och välj sedan uttryckligen om du vill fortsätta.';
+        $portalOverlatelseTextFitConfirmationRequired = true;
+        TadegaPrivacyLogger::event('overlatelse.pdf_text_fit_confirmation_required');
+        return false;
+    }
+
+    $relativeFile = 'pdf/' . $clean['regnr'] . '/' . $fileName;
+    if ($isEdit) {
+        $recordId = $editId;
+    } else {
+        try {
+            $recordId = portal_random_id();
+        } catch (Throwable $e) {
+            @unlink($outputPath);
+            portal_overlatelse_update_action_token($submissionToken, ['status' => 'pending']);
+            TadegaPrivacyLogger::event('overlatelse.pdf_failed');
+            return $reject('PDF-filen kunde registreras säkert och har tagits bort. Inga uppgifter sparades; be personalen kontrollera lagringen.', 'overlatelse.record_id_failed', [], $e);
+        }
+    }
+    $createdAt = gmdate('Y-m-d\\TH:i:s\\Z');
+    $initialRecord = [
+        'id' => $recordId,
+        'bolag' => $bolagKey,
+        'bolag_label' => $bolagLabel,
+        'regnr' => $clean['regnr'],
+        'file' => $relativeFile,
+        'created_at' => $createdAt,
+        'email_accepted' => false,
+        'email_sent' => false,
+        'email_status' => $deferSignature ? 'awaiting_signature' : 'sending',
+        'email_retry_pending' => !$deferSignature,
+        'email_attempts' => $deferSignature ? 0 : 1,
+        'email_last_attempt_at' => $deferSignature ? '' : $createdAt,
+        'signature_drawn' => $signatureDrawn,
+        'signature_pending' => $deferSignature,
+        'pdf_text_fit_warning' => $pdfTextFitWarning,
+        'pdf_text_fit_fields' => $pdfTextFitFields,
+        'form_data' => $formData,
+        'signature_png_base64' => $signatureBase64,
+        'history' => [['action' => 'created', 'at' => $createdAt]],
+        'versions' => [],
+    ];
+    $records = portal_update_overlatelse_records(static function (array $currentRecords) use ($initialRecord, $isEdit, $editId, $editSourceFile, $relativeFile, $clean, $formData, $signatureBase64, $signatureDrawn, $pdfTextFitWarning, $createdAt, $deferSignature): array|false {
+        if (!$isEdit) {
+            $currentRecords[] = $initialRecord;
+            return $currentRecords;
+        }
+        foreach ($currentRecords as &$record) {
+            if (!is_array($record) || ($record['id'] ?? '') !== $editId) {
+                continue;
+            }
+            $currentFile = isset($record['file']) && is_string($record['file']) ? $record['file'] : '';
+            if (
+                !is_array($record['form_data'] ?? null) || $currentFile === '' ||
+                !hash_equals($currentFile, $editSourceFile) || portal_overlatelse_record_file_path($record) === null
+            ) {
+                unset($record);
+                return false;
+            }
+            $currentRegnr = isset($record['regnr']) && is_string($record['regnr']) ? $record['regnr'] : '';
+            $currentVersionDate = (string) ($record['updated_at'] ?? $record['created_at'] ?? $createdAt);
+            $versions = is_array($record['versions'] ?? null) ? array_values(array_filter($record['versions'], 'is_array')) : [];
+            $versions[] = [
+                'file' => $currentFile,
+                'regnr' => $currentRegnr,
+                'created_at' => $currentVersionDate,
+                'archived_at' => $createdAt,
+            ];
+            $record['versions'] = array_slice($versions, -100);
+            $history = is_array($record['history'] ?? null) ? array_values(array_filter($record['history'], 'is_array')) : [];
+            $history[] = ['action' => 'updated', 'at' => $createdAt];
+            $record['history'] = array_slice($history, -100);
+            $record['regnr'] = $clean['regnr'];
+            $record['bolag'] = $clean['bolag'];
+            $record['bolag_label'] = $clean['bolag_label'];
+            $record['file'] = $relativeFile;
+            $record['updated_at'] = $createdAt;
+            $record['form_data'] = $formData;
+            $record['signature_png_base64'] = $signatureBase64;
+            $record['signature_drawn'] = $signatureDrawn;
+            $record['signature_pending'] = $deferSignature;
+            $record['pdf_text_fit_warning'] = $pdfTextFitWarning;
+            unset($record['private_data_purged_at']);
+            $record['email_accepted'] = false;
+            $record['email_sent'] = false;
+            $record['email_status'] = $deferSignature ? 'awaiting_signature' : 'sending';
+            $record['email_retry_pending'] = !$deferSignature;
+            $record['email_attempts'] = max(0, (int) ($record['email_attempts'] ?? 0)) + ($deferSignature ? 0 : 1);
+            $record['email_last_attempt_at'] = $deferSignature ? (string) ($record['email_last_attempt_at'] ?? '') : $createdAt;
+            unset($record);
+            return $currentRecords;
+        }
+        unset($record);
+        return false;
+    });
+    if (!is_array($records)) {
+        @unlink($outputPath);
+        portal_overlatelse_update_action_token($submissionToken, ['status' => 'pending']);
+        TadegaPrivacyLogger::event('overlatelse.pdf_failed');
+        return $reject(
+            $isEdit
+                ? 'Ändringen kunde inte sparas. Den tidigare PDF:en finns kvar; ladda om posten från Historik och försök igen.'
+                : 'PDF-arkivet kunde inte spara posten. PDF-filen har tagits bort; inga uppgifter sparades. Be personalen kontrollera privat lagring.',
+            'overlatelse.record_save_failed'
+        );
+    }
+
+    if ($deferSignature) {
+        $deferredResult = ['status' => 'completed', 'file' => $relativeFile, 'mail_status' => 'deferred', 'signature_status' => 'missing', 'record_id' => $recordId, 'updated' => $isEdit, 'text_fit_warning' => $pdfTextFitWarning, 'text_fit_fields' => $pdfTextFitFields];
+        portal_overlatelse_update_action_token($submissionToken, $deferredResult);
+        TadegaPrivacyLogger::event('overlatelse.pdf_generated');
+        portal_overlatelse_redirect_submission_result($deferredResult);
+    }
+
+    $signatureStatus = $signatureDrawn ? 'drawn' : 'missing';
+    portal_overlatelse_update_action_token($submissionToken, [
+        'status' => 'completed',
+        'file' => $relativeFile,
+        'mail_status' => 'pending',
+        'signature_status' => $signatureStatus,
+        'record_id' => $recordId,
+        'updated' => $isEdit,
+        'text_fit_warning' => $pdfTextFitWarning,
+        'text_fit_fields' => $pdfTextFitFields,
+    ]);
+
+    require_once __DIR__ . '/includes/send_overlatelseavtal_email.php';
+    $emailData = $clean;
+    $emailData['signature_drawn'] = $signatureDrawn;
+    $emailData['pdf_text_fit_warning'] = $pdfTextFitWarning;
+    $emailData['bolag_label'] = $bolagLabel;
+    $sent = send_overlatelseavtal_email($outputPath, $emailData, $bolagKey);
+    $emailAccepted = is_array($sent) && ($sent['accepted'] ?? false) === true;
+    $emailTransport = is_array($sent) && is_string($sent['transport'] ?? null) && in_array($sent['transport'], ['smtp', 'php_mail'], true) ? $sent['transport'] : 'none';
+    $emailCode = is_array($sent) && is_string($sent['code'] ?? null) ? $sent['code'] : 'preparation_failed';
+    portal_email_status_record('overlatelseavtal', $emailAccepted ? 'accepted' : 'failed', 'overlatelse_submission', $emailTransport, $emailCode);
+    $emailStatus = $emailAccepted ? 'sent' : 'failed';
+    $attemptAt = gmdate('Y-m-d\\TH:i:s\\Z');
+    $statusSaved = portal_update_overlatelse_records(static function (array $currentRecords) use ($recordId, $relativeFile, $emailAccepted, $attemptAt): array|false {
+        foreach ($currentRecords as &$record) {
+            if (is_array($record) && ($record['id'] ?? '') === $recordId && ($record['file'] ?? '') === $relativeFile) {
+                $record['email_accepted'] = $emailAccepted;
+                $record['email_sent'] = $emailAccepted;
+                $record['email_status'] = $emailAccepted ? 'accepted' : 'failed';
+                $record['email_retry_pending'] = false;
+                $record['email_last_attempt_at'] = $attemptAt;
+                unset($record);
+                return $currentRecords;
+            }
+        }
+        unset($record);
+        return false;
+    });
+    if (!is_array($statusSaved)) {
+        $emailStatus = 'pending';
+        TadegaPrivacyLogger::event('overlatelse.email_status_save_failed');
+    }
+    portal_overlatelse_update_action_token($submissionToken, [
+        'status' => 'completed',
+        'file' => $relativeFile,
+        'mail_status' => $emailStatus,
+        'signature_status' => $signatureStatus,
+        'record_id' => $recordId,
+        'updated' => $isEdit,
+        'text_fit_warning' => $pdfTextFitWarning,
+        'text_fit_fields' => $pdfTextFitFields,
+    ]);
+
+    if ($digitalSignature) {
+        TadegaPrivacyLogger::event('overlatelse.signature_drawn');
+    }
+    TadegaPrivacyLogger::event('overlatelse.pdf_generated');
+    TadegaPrivacyLogger::event($emailAccepted ? 'overlatelse.email_accepted' : 'overlatelse.email_failed');
+    portal_overlatelse_redirect_submission_result([
+        'file' => $relativeFile,
+        'mail_status' => $emailStatus,
+        'signature_status' => $signatureStatus,
+        'updated' => $isEdit,
+        'text_fit_warning' => $pdfTextFitWarning,
+        'text_fit_fields' => $pdfTextFitFields,
+    ]);
+}
 function portal_serve_asset_route(): void
 {
     global $activeTab, $portalIsScopedPwa, $portalPwaApp, $protocolAuthUser;
@@ -2509,6 +3471,7 @@ function portal_serve_asset_route(): void
             'protocol' => ['assets', 'uploads'],
             'invoice', 'calendar' => ['assets'],
             'skadeblankett' => ['assets', 'pdf'],
+            'overlatelseavtal' => ['assets', 'pdf'],
             default => [],
         };
         if (!in_array($baseName, $pwaAssetBases, true)) {
@@ -2739,6 +3702,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
             'invoice_admin_test_email', 'invoice_admin_create_user', 'invoice_admin_reset_pin',
         ],
         'skadeblankett' => ['client_diagnostic', 'generate_skadeblankett'],
+        'overlatelseavtal' => ['client_diagnostic', 'generate_overlatelseavtal'],
         'calendar' => ['client_diagnostic', 'calendar_login', 'calendar_logout', 'calendar_save', 'calendar_delete'],
         default => [],
     };
@@ -3677,8 +4641,18 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
                     $portalPostError = 'Blanketten kunde inte färdigställas. Kontrollera uppgifterna och försök igen. Om inga fält markeras, be personalen kontrollera PDF-mall och lagringsbehörigheter. Inga uppgifter har sparats.';
                 }
             }
+        } elseif ($action === 'generate_overlatelseavtal') {
+            $ok = portal_handle_overlatelseavtal_submission();
+            if (!$ok) {
+                http_response_code(422);
+                if ($portalPostError === '' && !$portalOverlatelseTextFitConfirmationRequired) {
+                    $portalPostError = 'Överlåtelseavtalet kunde inte färdigställas. Kontrollera uppgifterna och försök igen. Om inga fält markeras, be personalen kontrollera PDF-mall och lagringsbehörigheter. Inga uppgifter har sparats.';
+                }
+            }
         } elseif ($action === 'retry_skade_email') {
             portal_handle_skade_email_retry();
+        } elseif ($action === 'retry_overlatelse_email') {
+            portal_handle_overlatelse_email_retry();
         } else {
             http_response_code(400);
             $portalPostError = 'Kontrollera fält med felmarkering och försök igen. Om felet återkommer, kontakta administratören och ange flik och tidpunkt. Skicka inte en ny begäran om åtgärden redan verkar vara klar.';
@@ -3818,6 +4792,8 @@ $noticeMessages = [
     'submit_error' => 'Skadeblanketten kunde inte skapas. Kontrollera fält med felmarkering och försök igen. Om det fortsätter, ange flik och tidpunkt till administratören.',
     'skade_submit_error' => 'Skadeblanketten kunde inte visas. Öppna skadeblankettfliken igen. Om felet återkommer, ange flik och tidpunkt till administratören.',
     'skade_email_retry_error' => 'Mejlet kunde inte skickas om. Kontrollera att skadeblanketten finns kvar och att dess utskicksstatus inte är oklar.',
+    'overlatelse_submit_error' => 'Överlåtelseavtalet kunde inte visas. Öppna överlåtelseavtalsfliken igen. Om felet återkommer, ange flik och tidpunkt till administratören.',
+    'overlatelse_email_retry_error' => 'Mejlet kunde inte skickas om. Kontrollera att överlåtelseavtalet finns kvar och att dess utskicksstatus inte är oklar.',
 ];
 if ($portalLanguage === 'en') {
     // Translate fixed system messages by their code, never user or document text.
@@ -3924,6 +4900,8 @@ if ($portalLanguage === 'en') {
         'submit_error' => 'The damage form could not be created. Check fields marked with errors and try again. If it recurs, give the administrator the tab and time.',
         'skade_submit_error' => 'The damage form could not be displayed. Open the damage form tab again. If it recurs, give the administrator the tab and time.',
         'skade_email_retry_error' => 'The email could not be resent. Check that the damage form still exists and that its delivery status is not uncertain.',
+        'overlatelse_submit_error' => 'The transfer agreement could not be displayed. Open the transfer agreement tab again. If it recurs, give the administrator the tab and time.',
+        'overlatelse_email_retry_error' => 'The email could not be resent. Check that the transfer agreement still exists and that its delivery status is not uncertain.',
     ]);
 }
 $msgKey = isset($_GET['msg']) && is_string($_GET['msg']) ? $_GET['msg'] : '';
@@ -3962,8 +4940,13 @@ if ($activeTab === 'invoice' && $invoiceSetupState === 'unconfigured' && !is_arr
     $pageSubtitle = 'Skapa portalens första adminkonto för fakturaunderlaget.';
 }
 if ($isSkadeCustomerMode) {
-    $pageTitle = 'Skadeblankett';
-    $pageSubtitle = 'Fyll i uppgifterna och signera.';
+    if ($activeTab === 'overlatelseavtal') {
+        $pageTitle = 'Överlåtelseavtal';
+        $pageSubtitle = 'Fyll i uppgifterna och signera.';
+    } else {
+        $pageTitle = 'Skadeblankett';
+        $pageSubtitle = 'Fyll i uppgifterna och signera.';
+    }
 }
 $breadcrumbItems = [];
 if (!$isSkadeCustomerMode) {
@@ -4016,6 +4999,7 @@ $portalPwaNames = [
     'invoice' => 'Fakturaunderlag',
     'calendar' => 'Kalender',
     'skadeblankett' => 'Skadeblankett',
+    'overlatelseavtal' => 'Överlåtelseavtal',
 ];
 $companySettingsForDisplay = load_settings();
 $portalCompanyName = is_string($companySettingsForDisplay['company_name'] ?? null) ? trim($companySettingsForDisplay['company_name']) : '';
@@ -4023,7 +5007,7 @@ $portalCompanyName = $portalCompanyName !== '' ? $portalCompanyName : 'Dokumentp
 $portalPwaName = $portalIsScopedPwa ? ($portalPwaNames[$portalPwaApp] ?? 'Dokumentportalen') : 'Dokumentportalen';
 $portalManifestHref = $portalIsScopedPwa
     ? './' . $portalPwaManifest
-    : ($isSkadeCustomerMode ? './manifest-skadeblankett.webmanifest' : './manifest.webmanifest');
+    : ($isSkadeCustomerMode ? './' . ($activeTab === 'overlatelseavtal' ? 'manifest-overlatelseavtal.webmanifest' : 'manifest-skadeblankett.webmanifest') : './manifest.webmanifest');
 $portalAssetEntry = $portalIsScopedPwa ? './' . $portalPwaEntry : './index.php';
 $languageChangeWarning = $portalLanguage === 'en' ? 'Changing language reloads the page and may discard unsaved changes. Continue?' : 'Språkbyte laddar om sidan och kan kasta bort osparade ändringar. Fortsätta?';
 $languageLink = static function (string $language): string {
@@ -4039,6 +5023,7 @@ $languageLink = static function (string $language): string {
             'search' => '<svg class="tab-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 4.2 4.2"/></svg>',
             'invoice' => '<svg class="tab-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 3.5h12v17l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6M9 16h3"/></svg>',
             'skadeblankett' => '<svg class="tab-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="4.5" y="4" width="15" height="16" rx="2.5"/><path d="M12 8.5v4.5M9.8 10.3l2.6 2.2M14.2 10.3l-2.6 2.2M12 14.5v1.5"/></svg>',
+            'overlatelseavtal' => '<svg class="tab-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M16 3.5 20.5 8 8 20.5 3.5 16z"/><path d="m13 6.5 3 3.5M6.5 17.5 10.5 13.5"/></svg>',
             'files' => '<svg class="tab-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5.5 4.5A1.5 1.5 0 0 1 7 3h6.5L18.5 8v11.5A1.5 1.5 0 0 1 17 21H7a1.5 1.5 0 0 1-1.5-1.5z"/><path d="M13.5 3v5h5"/><path d="M8.5 15.5l6-6M12 17.5l4.5-4.5"/></svg>',
             'archive' => '<svg class="tab-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3 2"/></svg>',
             'calendar' => '<svg class="tab-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M7.5 3v4M16.5 3v4M3.5 9h17M8 13h2M14 13h2M8 17h2"/></svg>',
@@ -4079,15 +5064,15 @@ $languageLink = static function (string $language): string {
     </script>
     <meta name="theme-color" content="#14343b">
     <meta name="description" content="<?= h($isSkadeCustomerMode ? 'Kundformulär för skadeblankett.' : ($portalIsScopedPwa ? $portalPwaName . ' — separat formulärvy.' : 'Dokumentportalen – verkstadsdokument och administration.')) ?>">
-    <meta name="application-name" content="<?= h($isSkadeCustomerMode ? 'Skadeblankett' : ($portalIsScopedPwa ? $portalPwaName : 'Dokumentportalen')) ?>">
+    <meta name="application-name" content="<?= h($isSkadeCustomerMode ? ($activeTab === 'overlatelseavtal' ? 'Överlåtelseavtal' : 'Skadeblankett') : ($portalIsScopedPwa ? $portalPwaName : 'Dokumentportalen')) ?>">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <meta name="apple-mobile-web-app-title" content="<?= h($isSkadeCustomerMode ? 'Skadeblankett' : ($portalIsScopedPwa ? $portalPwaName : 'Dokumentportalen')) ?>">
+    <meta name="apple-mobile-web-app-title" content="<?= h($isSkadeCustomerMode ? ($activeTab === 'overlatelseavtal' ? 'Överlåtelseavtal' : 'Skadeblankett') : ($portalIsScopedPwa ? $portalPwaName : 'Dokumentportalen')) ?>">
     <meta name="msapplication-TileColor" content="#07172d">
     <meta name="msapplication-TileImage" content="<?= h($portalAssetEntry . '?view_file=assets/pwa-icon-192.png&v=windshield-2') ?>">
     <meta name="msapplication-config" content="./browserconfig.xml">
-    <title><?= h($isSkadeCustomerMode ? 'Skadeblankett · Dokumentportalen' : ($portalIsScopedPwa ? $portalPwaName . ' · Dokumentportalen' : $pageTitle . ' · Dokumentportalen')) ?></title>
+    <title><?= h($isSkadeCustomerMode ? (($activeTab === 'overlatelseavtal' ? 'Överlåtelseavtal' : 'Skadeblankett') . ' · Dokumentportalen') : ($portalIsScopedPwa ? $portalPwaName . ' · Dokumentportalen' : $pageTitle . ' · Dokumentportalen')) ?></title>
     <link rel="manifest" href="<?= h($portalManifestHref) ?>">
     <link rel="icon" type="image/x-icon" href="./favicon.ico?v=<?= (string) (@filemtime(__DIR__ . '/favicon.ico') ?: '1') ?>">
     <link rel="icon" type="image/png" sizes="192x192" href="<?= h($portalAssetEntry . '?view_file=assets/pwa-icon-192.png&v=windshield-2') ?>">
@@ -4249,7 +5234,7 @@ $languageLink = static function (string $language): string {
 </div>
 <main id="main-content" class="page-shell" tabindex="-1">
     <?php if ($portalLanguage === 'en'): ?><p lang="en" role="note">English translation is in progress: some instructions, alerts, and voice commands remain in Swedish. Saved content and documents are not translated.</p><?php endif; ?>
-    <?php if (in_array($activeTab, ['protocol', 'skadeblankett'], true)): ?>
+    <?php if (in_array($activeTab, ['protocol', 'skadeblankett', 'overlatelseavtal'], true)): ?>
         <script src="<?= h($portalAssetEntry . '?view_file=assets/signature_pad.js&v=' . (string) (@filemtime(__DIR__ . '/assets/signature_pad.js') ?: '1')) ?>"></script>
     <?php endif; ?>
     <?php if (!$isSkadeCustomerMode): ?>

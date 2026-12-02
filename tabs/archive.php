@@ -1,10 +1,12 @@
 <?php
 declare(strict_types=1);
 $skadeList = array_values(array_filter(load_skadeblanketter(), 'is_array'));
+$overlatelseList = array_values(array_filter(load_overlatelseavtal(), 'is_array'));
 $protocols = array_values(array_filter(load_protocols(), 'is_array'));
 $invoices = array_values(array_filter(load_invoices(), 'is_array'));
 $files = get_archive_files();
 usort($skadeList, static function (array $a, array $b): int { return strcmp((string) ($b['updated_at'] ?? $b['created_at'] ?? ''), (string) ($a['updated_at'] ?? $a['created_at'] ?? '')); });
+usort($overlatelseList, static function (array $a, array $b): int { return strcmp((string) ($b['updated_at'] ?? $b['created_at'] ?? ''), (string) ($a['updated_at'] ?? $a['created_at'] ?? '')); });
 usort($protocols, static function (array $a, array $b): int { return strcmp((string) ($b['updated_at'] ?? $b['date'] ?? ''), (string) ($a['updated_at'] ?? $a['date'] ?? '')); });
 usort($invoices, static function (array $a, array $b): int { return strcmp((string) ($b['updated_at'] ?? $b['date'] ?? ''), (string) ($a['updated_at'] ?? $a['date'] ?? '')); });
 $archiveAuditEvents = static function (array $record): array {
@@ -20,7 +22,7 @@ $archiveAuditEvents = static function (array $record): array {
 </style>
 <section class="arc-wrap" aria-label="Digitalt arkiv och historik">
     <header class="arc-head"><a class="btn btn-main" href="?tab=protocol"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Create document' : 'Skapa dokument' ?></a></header>
-    <div class="arc-stats"><div class="arc-stat"><strong><?= count($skadeList) ?></strong><span><?= ($portalLanguage ?? 'sv') === 'en' ? 'Damage forms' : 'Skadeblanketter' ?></span></div><div class="arc-stat"><strong><?= count($protocols) ?></strong><span><?= ($portalLanguage ?? 'sv') === 'en' ? 'Service reports' : 'Serviceprotokoll' ?></span></div><div class="arc-stat"><strong><?= count($invoices) ?></strong><span><?= ($portalLanguage ?? 'sv') === 'en' ? 'Invoice records' : 'Fakturaunderlag' ?></span></div><div class="arc-stat"><strong><?= count($files) ?></strong><span><?= ($portalLanguage ?? 'sv') === 'en' ? 'Files in PDF archive' : 'Filer i PDF-arkivet' ?></span></div></div>
+    <div class="arc-stats"><div class="arc-stat"><strong><?= count($skadeList) ?></strong><span><?= ($portalLanguage ?? 'sv') === 'en' ? 'Damage forms' : 'Skadeblanketter' ?></span></div><div class="arc-stat"><strong><?= count($overlatelseList) ?></strong><span><?= ($portalLanguage ?? 'sv') === 'en' ? 'Transfer agreements' : 'Överlåtelseavtal' ?></span></div><div class="arc-stat"><strong><?= count($protocols) ?></strong><span><?= ($portalLanguage ?? 'sv') === 'en' ? 'Service reports' : 'Serviceprotokoll' ?></span></div><div class="arc-stat"><strong><?= count($invoices) ?></strong><span><?= ($portalLanguage ?? 'sv') === 'en' ? 'Invoice records' : 'Fakturaunderlag' ?></span></div><div class="arc-stat"><strong><?= count($files) ?></strong><span><?= ($portalLanguage ?? 'sv') === 'en' ? 'Files in PDF archive' : 'Filer i PDF-arkivet' ?></span></div></div>
     <div style="margin:0 0 15px"><input class="arc-search" id="archive-search" type="search" placeholder="Sök i historiken…" aria-label="Sök i historiken"></div>
 
     <section class="arc-section"><div class="arc-section-head"><h2><?= ($portalLanguage ?? 'sv') === 'en' ? 'Service reports' : 'Serviceprotokoll' ?></h2><span><?= count($protocols) ?> sparade</span></div>
@@ -78,6 +80,49 @@ $archiveAuditEvents = static function (array $record): array {
                 </tr>
             <?php endforeach; ?>
         </tbody></table></div><?php else: ?><div class="arc-empty"><?= ($portalLanguage ?? 'sv') === 'en' ? 'No damage forms have been saved yet.' : 'Inga skadeblanketter sparade ännu.' ?></div><?php endif; ?>
+    </section>
+
+    <section class="arc-section"><div class="arc-section-head"><h2><?= ($portalLanguage ?? 'sv') === 'en' ? 'Transfer agreements' : 'Överlåtelseavtal' ?></h2><span><?= count($overlatelseList) ?> sparade</span></div>
+        <?php if ($overlatelseList): ?><div class="arc-table-wrap"><table class="arc-table"><thead><tr><th>Försäkringsbolag</th><th>Reg.nr</th><th><?= ($portalLanguage ?? 'sv') === 'en' ? 'Last modified' : 'Senast ändrad' ?></th><th><?= ($portalLanguage ?? 'sv') === 'en' ? 'PDF and older versions' : 'PDF och äldre versioner' ?></th><th><?= ($portalLanguage ?? 'sv') === 'en' ? 'Actions' : 'Åtgärder' ?></th></tr></thead><tbody>
+            <?php foreach (array_slice($overlatelseList, 0, 100) as $row):
+                $rel = (string) ($row['file'] ?? '');
+                $bolag = (string) ($row['bolag_label'] ?? ($row['bolag'] ?? ''));
+                $safeRel = preg_match('#\\Apdf/[A-Z0-9-]{2,12}/Överlåtelseavtal-[a-z0-9-]+-[A-Z0-9-]{2,12}-\\d{8}-\\d{6}-[a-f0-9]{6}\\.pdf\\z#i', $rel) && function_exists('portal_overlatelse_record_file_path') && portal_overlatelse_record_file_path($row) !== null ? $rel : '';
+                $recordId = isset($row['id']) && is_string($row['id']) && preg_match('/\\A[a-f0-9]{32}\\z/', $row['id']) ? $row['id'] : '';
+                $isEditable = $safeRel !== '' && $recordId !== '' && is_array($row['form_data'] ?? null);
+                $signaturePending = !empty($row['signature_pending']);
+                $versions = is_array($row['versions'] ?? null) ? array_values(array_filter($row['versions'], 'is_array')) : [];
+                $lastChanged = (string) ($row['updated_at'] ?? $row['created_at'] ?? '');
+                $privateDataPurgedAt = isset($row['private_data_purged_at']) && is_string($row['private_data_purged_at']) ? $row['private_data_purged_at'] : '';
+                $search = $bolag . ' ' . (string) ($row['regnr'] ?? '') . ' ' . (string) ($row['created_at'] ?? '') . ' ' . $lastChanged . ' ' . $rel . ' ' . $privateDataPurgedAt . ($signaturePending ? ' Väntar på signering Awaiting signature' : '');
+            ?>
+                <tr class="arc-row" data-search="<?= h($search) ?>">
+                    <td class="arc-name" data-label="Försäkringsbolag"><?= h($bolag) ?></td>
+                    <td data-label="Registreringsnummer"><?= h($row['regnr'] ?? '') ?></td>
+                    <td data-label="Senast ändrad"><?= h($lastChanged) ?></td>
+                    <td data-label="PDF och äldre versioner">
+                        <?= h(basename($rel)) ?>
+                        <?php if ($signaturePending): ?><p class="arc-signature-pending"><strong><?= ($portalLanguage ?? 'sv') === 'en' ? 'Awaiting signature · not emailed' : 'Väntar på signering · ej mejlad' ?></strong></p><?php endif; ?>
+                        <?php if (!empty($row['pdf_text_fit_warning'])): ?><div style="margin-top:6px;color:#8a3b00;font-size:.72rem;line-height:1.4"><strong><?= ($portalLanguage ?? 'sv') === 'en' ? 'Warning:' : 'Varning:' ?></strong> ett eller flera PDF-textfält är mindre än 5 pt; kontrollera läsbarheten.</div><?php endif; ?>
+                        <?php if ($versions): ?><details class="arc-history"><summary><?= count($versions) ?> äldre version<?= count($versions) === 1 ? '' : 'er' ?></summary><ol>
+                            <?php foreach (array_reverse($versions) as $version):
+                                $versionFile = isset($version['file']) && is_string($version['file']) ? $version['file'] : '';
+                                $versionRegnr = isset($version['regnr']) && is_string($version['regnr']) ? $version['regnr'] : '';
+                                $versionSafe = $versionFile !== '' && $versionRegnr !== '' && function_exists('portal_overlatelse_record_file_path') && portal_overlatelse_record_file_path(['regnr' => $versionRegnr, 'file' => $versionFile]) !== null;
+                                $versionDate = isset($version['created_at']) && is_string($version['created_at']) ? $version['created_at'] : '';
+                            ?>
+                                <li><time datetime="<?= h($versionDate) ?>"><?= h($versionDate) ?></time><?php if ($versionSafe): ?> · <a href="?view_file=<?= rawurlencode($versionFile) ?>" target="_blank" rel="noopener noreferrer"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Open older PDF' : 'Öppna äldre PDF' ?></a><?php else: ?> · PDF saknas<?php endif; ?></li>
+                            <?php endforeach; ?>
+                        </ol></details><?php endif; ?>
+                        <?php if ($privateDataPurgedAt !== ''): ?><div style="margin-top:7px;color:#8a4b00;font-size:.72rem;line-height:1.4"><strong>Privata formuläruppgifter och signaturbild gallrades</strong><br><time datetime="<?= h($privateDataPurgedAt) ?>"><?= h($privateDataPurgedAt) ?></time> · PDF-versionerna behålls.</div><?php endif; ?>
+                    </td>
+                    <td data-label="Åtgärder"><div class="arc-actions">
+                        <?php if ($safeRel !== ''): ?><a class="btn btn-outline" href="?view_file=<?= rawurlencode($safeRel) ?>" target="_blank" rel="noopener noreferrer"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Open PDF' : 'Öppna PDF' ?></a><?php endif; ?>
+                        <?php if ($isEditable): ?><?php if ($signaturePending): ?><a class="btn btn-main arc-open-signing" href="?tab=overlatelseavtal&amp;edit_id=<?= rawurlencode($recordId) ?>#oa-signing-area"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Open for signing' : 'Öppna för signering' ?></a><?php endif; ?><a class="btn btn-outline" href="?tab=overlatelseavtal&amp;edit_id=<?= rawurlencode($recordId) ?>"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Edit' : 'Redigera' ?></a><?php elseif ($privateDataPurgedAt !== '' && $safeRel !== ''): ?><span title="Privata formuläruppgifter och signaturbild har gallrats efter ett år. PDF-versionerna finns kvar.">PDF kvar · uppgifter gallrade</span><?php elseif ($safeRel !== ''): ?><span title="Äldre historikposter saknar sparade formulärfält."><?= ($portalLanguage ?? 'sv') === 'en' ? 'PDF only' : 'Endast PDF' ?></span><?php endif; ?>
+                    </div></td>
+                </tr>
+            <?php endforeach; ?>
+        </tbody></table></div><?php else: ?><div class="arc-empty"><?= ($portalLanguage ?? 'sv') === 'en' ? 'No transfer agreements have been saved yet.' : 'Inga överlåtelseavtal sparade än.' ?></div><?php endif; ?>
     </section>
 
     <section class="arc-section"><div class="arc-section-head"><h2><?= ($portalLanguage ?? 'sv') === 'en' ? 'PDF archive' : 'PDF-arkiv' ?></h2><span><?= count($files) ?> filer</span></div>

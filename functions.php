@@ -15,6 +15,7 @@ $__tadega_constants = [
     'PROTOCOLS_FILE' => __DIR__ . '/storage/saved_protocols.json',
     'INVOICES_FILE' => __DIR__ . '/storage/saved_invoices.json',
     'SKADE_FILE' => __DIR__ . '/storage/saved_skadeblanketter.json',
+    'OVERLATELSE_FILE' => __DIR__ . '/storage/saved_overlatelseavtal.json',
     'INVENTORY_FILE' => __DIR__ . '/storage/inventory.json',
     'CUSTOMERS_FILE' => __DIR__ . '/storage/customers.json',
 ];
@@ -531,6 +532,49 @@ function create_backup(): string|false
         }
     }
 
+    // Overlåtelseavtal records follow the same retention rule: private form data
+    // and the signature image are redacted after one year; PDF versions remain.
+    $overlatelseRecordsPath = app_safe_data_path(OVERLATELSE_FILE);
+    if (is_link(OVERLATELSE_FILE)) {
+        $zip->close();
+        @unlink($path);
+        return false;
+    }
+    if ($overlatelseRecordsPath !== null && is_file($overlatelseRecordsPath)) {
+        $overlatelseJson = @file_get_contents($overlatelseRecordsPath);
+        if (!is_string($overlatelseJson)) {
+            $zip->close();
+            @unlink($path);
+            return false;
+        }
+        try {
+            $overlatelseRecords = json_decode($overlatelseJson, true, 512, JSON_THROW_ON_ERROR);
+            if (!is_array($overlatelseRecords)) {
+                $zip->close();
+                @unlink($path);
+                return false;
+            }
+            $overlatelsePurge = skade_purge_expired_private_data(
+                $overlatelseRecords,
+                skade_private_data_cutoff_timestamp($backupNow ?? time()),
+                $backupNow ?? time()
+            );
+            $redactedOverlatelseJson = json_encode(
+                $overlatelsePurge['records'],
+                JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE | JSON_THROW_ON_ERROR
+            );
+        } catch (JsonException) {
+            $zip->close();
+            @unlink($path);
+            return false;
+        }
+        if (!is_string($redactedOverlatelseJson) || !$zip->addFromString('storage/saved_overlatelseavtal.json', $redactedOverlatelseJson . PHP_EOL)) {
+            $zip->close();
+            @unlink($path);
+            return false;
+        }
+    }
+
     // Include a redacted settings snapshot; never copy legacy passwords.
     $settings = load_settings();
     $settingsJson = json_encode($settings, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
@@ -578,6 +622,7 @@ function load_inventory(): array { return load_data(INVENTORY_FILE, []); }
 function load_protocols(): array { return load_data(PROTOCOLS_FILE, []); }
 function load_invoices(): array { return load_data(INVOICES_FILE, []); }
 function load_skadeblanketter(): array { return load_data(SKADE_FILE, []); }
+function load_overlatelseavtal(): array { return load_data(OVERLATELSE_FILE, []); }
 
 function get_next_protocol_number(): string
 {
@@ -668,6 +713,7 @@ function ensure_base_files(): void
         PROTOCOLS_FILE => [],
         INVOICES_FILE => [],
         SKADE_FILE => [],
+        OVERLATELSE_FILE => [],
         INVENTORY_FILE => [],
         CUSTOMERS_FILE => [],
     ];
