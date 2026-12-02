@@ -6,6 +6,14 @@
 
 Det här är en uppdaterad **arbetskopia** av portalen. Den har inte publicerats och ändrar inte den befintliga webbplatsen. Inga aktiva kundregister, fakturor, protokoll eller lagerdata ingår. Den tillhandahållna Bilrutan-originalblanketten finns däremot med som projektmall.
 
+## En gemensam branch mellan chattar (0.0.37)
+
+Användarens uttryckliga hårdregel finns i `AGENTS.md` regel 1: all fortsatt kod, dokumentation och releaser hör till `arena/a79f0d9d-document`, även vid nya chattar. Välj/öppna samma branch i Arena inför ny session; repo-regeln kan inte ändra Arenas automatiska branchtilldelning eller kringgå dess sessionslås.
+
+Kontrollerat efter `git fetch origin --prune`: GitHub listar `arena/a79f0d9d-document`, `arena/6999d6ed-document` och `main`. Både den äldre arbetsbranchen och `main` har **0 unika commits** jämfört med den gemensamma branchen och ligger 41 commits efter den vid granskningen före denna regelrelease. Hela deras incheckade historik finns alltså redan i den gemensamma branchen; ingen merge eller filöverskrivning behövs. Detta bevisar inte innehåll i osparade chattar eller oincheckade arbetskopior. Ingen branch har tagits bort eller bytt namn. GitHubs default-branch är fortfarande `main`; innan den kan tas bort behöver repoägaren välja den gemensamma branchen som default och kontrollera eventuella andra integrationer.
+
+Denna release publicerar branchregeln och granskningen, **inte** de separat beställda ändringarna för senare signering, signaturbredd eller logotyp/ikoner. Deras åtkomst-/designval stäms av före implementation.
+
 ## Daglig registerbackup och uppdaterarskydd (0.0.36)
 
 Kunder och manuellt tillagda artiklar är verksamhetsdata, aldrig programfiler. `storage/customers.json`, `storage/invoice_articles.json` och `storage/protocol_articles.json` får inte ersättas, tömmas eller raderas vid uppdatering. Båda inbyggda uppdateringslägena utesluter hela `storage/` och registerfilnamnen även i andra kodmappar. **Manuell SFTP: kopiera endast programfiler, aldrig en tom/medskickad storage-mapp över den befintliga.** Ingen kod kan skydda mot en serveradministratör som skriver över filer utanför appen. Kopiera alltid data separat före manuell driftsättning. Första installationen av 0.0.36 kör den äldre uppdateraren; det nya backupvillkoret gäller först när nya uppdaterarkoden har laddats. Ta därför separat backup före första installationen.
