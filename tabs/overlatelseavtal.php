@@ -528,6 +528,10 @@ if (!$overlatelseCustomerMode && $overlatelseMailStatus === 'failed' && $overlat
                             <label class="oa-label" for="oa-skadenr"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Insurance / claim number' : 'Försäkrings- / skadenummer' ?> <small><?= ($portalLanguage ?? 'sv') === 'en' ? '(optional)' : '(valfritt)' ?></small></label>
                             <input id="oa-skadenr" name="o[skadenummer]" maxlength="80" value="<?= $overlatelseText('skadenummer') ?>">
                         </div>
+                        <div class="oa-field">
+                            <label class="oa-label" for="oa-forsakringsnr"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Insurance policy number' : 'Försäkringsnummer' ?> <small><?= ($portalLanguage ?? 'sv') === 'en' ? '(optional)' : '(valfritt)' ?></small></label>
+                            <input id="oa-forsakringsnr" name="o[forsakringsnummer]" maxlength="40" value="<?= $overlatelseText('forsakringsnummer') ?>">
+                        </div>
                     </div>
                 </section>
 
@@ -554,6 +558,11 @@ if (!$overlatelseCustomerMode && $overlatelseMailStatus === 'failed' && $overlat
                             <label class="oa-label" for="oa-signature-date">Påskrivet datum (frivilligt)</label>
                             <input id="oa-signature-date" name="o[signature_date]" type="date" maxlength="10" autocomplete="off" value="<?= h($overlatelseText('signature_date')) ?>">
                             <small class="oa-help">Välj det datum då avtalet skrevs under. Lämna tomt om det inte är påskrivet — PDF:ens datumruta förblir då tom. Om en ritad signatur finns sätts dagens datum automatiskt.</small>
+                        </div>
+                        <div class="oa-field" style="margin-top:14px">
+                            <label class="oa-label" for="oa-namnfortydligande">Namnförtydligande <small><?= ($portalLanguage ?? 'sv') === 'en' ? '(optional)' : '(frivilligt)' ?></small></label>
+                            <input id="oa-namnfortydligande" name="o[namnfortydligande]" maxlength="80" autocomplete="off" value="<?= h($overlatelseText('namnfortydligande')) ?>">
+                            <small class="oa-help">Namnet i klar text under signaturen på avtalet. Syns i de mallarna som har en namnförtydligande-rad.</small>
                         </div>
                         <div style="display:flex;gap:10px;margin:13px 0 0;padding:11px 12px;border-radius:10px;background:#f3f7f8;color:#536974;font-size:.74rem">
                             <span aria-hidden="true" style="flex:0 0 auto;color:#12718a;font-size:1rem">ⓘ</span>

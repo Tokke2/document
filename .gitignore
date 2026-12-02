@@ -8,6 +8,8 @@
 /pdf/*
 !/pdf/.htaccess
 !/pdf/Bilrutan Skadeblankett.pdf
+!/pdf/overlatelseavtal/
+!/pdf/overlatelseavtal/*
 /svg/*
 !/svg/.htaccess
 /uploads/*

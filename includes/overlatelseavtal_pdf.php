@@ -51,53 +51,55 @@ function overlatelseavtal_field_map_for(string $bolag): array
      *   from the content stream; values start after the label text.
      * - Länsförsäkringar (Word/AcroForm): text-field rects from the PDF
      *   form dictionary; values sit on the field baseline.
-     * y is measured from the top of the A4 page (297 mm).
+     * y is measured from the top of the A4 page (297 mm) and the 'page' key
+     * selects which template page a value is written on (the LF template has
+     * the signature area on page 2).
      */
     $maps = [
         'trygg-hansa' => [
             'kund' => [
-                'namn' => ['label' => 'Namn', 'field' => 'namn_adress', 'kind' => 'line', 'x_mm' => 26.2, 'top_mm' => 45.5, 'width_mm' => 110.0, 'height_mm' => 8.0, 'font_pt' => 8.5],
-                'personnr' => ['label' => 'Personnummer', 'field' => 'person_orgnr', 'kind' => 'line', 'x_mm' => 40.7, 'top_mm' => 50.0, 'width_mm' => 80.0, 'height_mm' => 8.0, 'font_pt' => 8.5],
+                'namn' => ['label' => 'Namn', 'field' => 'namn_adress', 'kind' => 'line', 'x_mm' => 26.2, 'top_mm' => 44.2, 'width_mm' => 110.0, 'height_mm' => 8.0, 'font_pt' => 8.5, 'page' => 1],
+                'personnr' => ['label' => 'Personnummer', 'field' => 'person_orgnr', 'kind' => 'line', 'x_mm' => 40.9, 'top_mm' => 48.4, 'width_mm' => 80.0, 'height_mm' => 8.0, 'font_pt' => 8.5, 'page' => 1],
             ],
             'verkstad' => [
-                'foretagsnamn' => ['label' => 'F\xf6retagsnamn', 'field' => 'company_name', 'kind' => 'line', 'x_mm' => 39.5, 'top_mm' => 63.2, 'width_mm' => 80.0, 'height_mm' => 8.0, 'font_pt' => 8.5],
-                'orgnr' => ['label' => 'Organisationsnummer', 'field' => 'company_orgnr', 'kind' => 'line', 'x_mm' => 48.5, 'top_mm' => 66.6, 'width_mm' => 70.0, 'height_mm' => 8.0, 'font_pt' => 8.5],
+                'foretagsnamn' => ['label' => 'F\xf6retagsnamn', 'field' => 'company_name', 'kind' => 'line', 'x_mm' => 38.3, 'top_mm' => 61.1, 'width_mm' => 80.0, 'height_mm' => 8.0, 'font_pt' => 8.5, 'page' => 1],
+                'orgnr' => ['label' => 'Organisationsnummer', 'field' => 'company_orgnr', 'kind' => 'line', 'x_mm' => 51.5, 'top_mm' => 65.3, 'width_mm' => 70.0, 'height_mm' => 8.0, 'font_pt' => 8.5, 'page' => 1],
             ],
             'fordon' => [
-                'skadenummer' => ['label' => 'Skadenummer', 'field' => 'skadenummer', 'kind' => 'line', 'x_mm' => 36.8, 'top_mm' => 87.8, 'width_mm' => 60.0, 'height_mm' => 8.0, 'font_pt' => 8.5],
-                'regnr' => ['label' => 'Registreringsnummer', 'field' => 'regnr', 'kind' => 'line', 'x_mm' => 45.6, 'top_mm' => 92.0, 'width_mm' => 60.0, 'height_mm' => 8.0, 'font_pt' => 8.5],
-            ],
-            'avtal' => [
-                'avtalsdatum' => ['label' => 'Avtalsdatum', 'field' => 'avtalsdatum', 'kind' => 'line', 'x_mm' => 140.0, 'top_mm' => 22.0, 'width_mm' => 50.0, 'height_mm' => 8.0, 'font_pt' => 8.5],
+                'forsakringsnummer' => ['label' => 'F\xf6rs\xe4kringsnummer', 'field' => 'forsakringsnummer', 'kind' => 'line', 'x_mm' => 45.2, 'top_mm' => 82.2, 'width_mm' => 60.0, 'height_mm' => 8.0, 'font_pt' => 8.5, 'page' => 1],
+                'skadenummer' => ['label' => 'Skadenummer', 'field' => 'skadenummer', 'kind' => 'line', 'x_mm' => 39.7, 'top_mm' => 86.4, 'width_mm' => 60.0, 'height_mm' => 8.0, 'font_pt' => 8.5, 'page' => 1],
+                'regnr' => ['label' => 'Registreringsnummer', 'field' => 'regnr', 'kind' => 'line', 'x_mm' => 50.5, 'top_mm' => 90.7, 'width_mm' => 60.0, 'height_mm' => 8.0, 'font_pt' => 8.5, 'page' => 1],
             ],
             'signatur' => [
-                'signature_png' => ['label' => 'Signatur', 'field' => 'signature_png', 'kind' => 'image', 'x_mm' => 46.0, 'top_mm' => 224.0, 'width_mm' => 60.0, 'height_mm' => 10.0],
-                'signature_date' => ['label' => 'P\xc3\xa5skrivet datum', 'field' => 'signature_date', 'kind' => 'line', 'x_mm' => 46.0, 'top_mm' => 236.0, 'width_mm' => 40.0, 'height_mm' => 8.0, 'font_pt' => 8.5],
+                'signature_png' => ['label' => 'Signatur', 'field' => 'signature_png', 'kind' => 'image', 'x_mm' => 63.4, 'top_mm' => 230.0, 'width_mm' => 50.0, 'height_mm' => 12.0, 'page' => 1],
+                'signature_date' => ['label' => 'P\xc3\xa5skrivet datum', 'field' => 'signature_date', 'kind' => 'line', 'x_mm' => 26.2, 'top_mm' => 247.5, 'width_mm' => 40.0, 'height_mm' => 8.0, 'font_pt' => 8.5, 'page' => 1],
+                'namnfortydligande' => ['label' => 'Namnf\xf6rtydligande', 'field' => 'namnfortydligande', 'kind' => 'line', 'x_mm' => 45.2, 'top_mm' => 247.5, 'width_mm' => 80.0, 'height_mm' => 8.0, 'font_pt' => 8.5, 'page' => 1],
             ],
         ],
         'lansforsakringar' => [
             'kund' => [
-                'namn' => ['label' => 'Namn', 'field' => 'namn_adress', 'kind' => 'line', 'x_mm' => 33.7, 'top_mm' => 52.9, 'width_mm' => 53.4, 'height_mm' => 6.2, 'font_pt' => 8.0],
-                'personnr' => ['label' => 'Personnummer', 'field' => 'person_orgnr', 'kind' => 'line', 'x_mm' => 44.8, 'top_mm' => 60.1, 'width_mm' => 53.4, 'height_mm' => 6.2, 'font_pt' => 8.0],
+                'namn' => ['label' => 'Namn', 'field' => 'namn_adress', 'kind' => 'line', 'x_mm' => 33.7, 'top_mm' => 52.1, 'width_mm' => 53.4, 'height_mm' => 6.2, 'font_pt' => 8.0, 'page' => 1],
+                'personnr' => ['label' => 'Personnummer', 'field' => 'person_orgnr', 'kind' => 'line', 'x_mm' => 44.8, 'top_mm' => 59.0, 'width_mm' => 53.4, 'height_mm' => 6.2, 'font_pt' => 8.0, 'page' => 1],
             ],
             'verkstad' => [
-                'foretagsnamn' => ['label' => 'F\xf6retagsnamn', 'field' => 'company_name', 'kind' => 'line', 'x_mm' => 43.7, 'top_mm' => 73.8, 'width_mm' => 52.4, 'height_mm' => 6.2, 'font_pt' => 8.0],
-                'orgnr' => ['label' => 'Organisationsnummer', 'field' => 'company_orgnr', 'kind' => 'line', 'x_mm' => 53.4, 'top_mm' => 81.4, 'width_mm' => 53.4, 'height_mm' => 6.2, 'font_pt' => 8.0],
+                'foretagsnamn' => ['label' => 'F\xf6retagsnamn', 'field' => 'company_name', 'kind' => 'line', 'x_mm' => 43.7, 'top_mm' => 72.5, 'width_mm' => 52.4, 'height_mm' => 6.2, 'font_pt' => 8.0, 'page' => 1],
+                'orgnr' => ['label' => 'Organisationsnummer', 'field' => 'company_orgnr', 'kind' => 'line', 'x_mm' => 53.4, 'top_mm' => 79.6, 'width_mm' => 53.4, 'height_mm' => 6.2, 'font_pt' => 8.0, 'page' => 1],
             ],
             'fordon' => [
-                'regnr' => ['label' => 'Registreringsnummer', 'field' => 'regnr', 'kind' => 'line', 'x_mm' => 52.5, 'top_mm' => 109.9, 'width_mm' => 52.9, 'height_mm' => 6.2, 'font_pt' => 8.0],
+                'regnr' => ['label' => 'Registreringsnummer', 'field' => 'regnr', 'kind' => 'line', 'x_mm' => 52.5, 'top_mm' => 106.8, 'width_mm' => 52.9, 'height_mm' => 6.2, 'font_pt' => 8.0, 'page' => 1],
             ],
             'marks' => [
-                'toyota' => ['label' => 'Toyota', 'field' => 'modell', 'kind' => 'mark', 'x_mm' => 37.3, 'top_mm' => 114.5, 'width_mm' => 5.0, 'height_mm' => 5.0],
-                'lexus' => ['label' => 'Lexus', 'field' => 'modell', 'kind' => 'mark', 'x_mm' => 48.4, 'top_mm' => 114.4, 'width_mm' => 5.0, 'height_mm' => 5.0],
-                'suzuki' => ['label' => 'Suzuki', 'field' => 'modell', 'kind' => 'mark', 'x_mm' => 58.7, 'top_mm' => 114.5, 'width_mm' => 5.0, 'height_mm' => 5.0],
+                'toyota' => ['label' => 'Toyota', 'field' => 'modell', 'kind' => 'mark', 'x_mm' => 36.5, 'top_mm' => 114.6, 'width_mm' => 5.0, 'height_mm' => 5.0, 'page' => 1],
+                'lexus' => ['label' => 'Lexus', 'field' => 'modell', 'kind' => 'mark', 'x_mm' => 47.6, 'top_mm' => 114.4, 'width_mm' => 5.0, 'height_mm' => 5.0, 'page' => 1],
+                'suzuki' => ['label' => 'Suzuki', 'field' => 'modell', 'kind' => 'mark', 'x_mm' => 57.8, 'top_mm' => 114.6, 'width_mm' => 5.0, 'height_mm' => 5.0, 'page' => 1],
             ],
             'avtal' => [
-                'avtalsdatum' => ['label' => 'Ort och datum', 'field' => 'avtalsdatum', 'kind' => 'line', 'x_mm' => 45.0, 'top_mm' => 205.9, 'width_mm' => 53.4, 'height_mm' => 6.9, 'font_pt' => 8.0],
+                'avtalsdatum' => ['label' => 'Ort och datum', 'field' => 'avtalsdatum', 'kind' => 'line', 'x_mm' => 45.0, 'top_mm' => 205.1, 'width_mm' => 53.4, 'height_mm' => 6.9, 'font_pt' => 8.0, 'page' => 2],
             ],
             'signatur' => [
-                'signature_png' => ['label' => 'Signatur', 'field' => 'signature_png', 'kind' => 'image', 'x_mm' => 24.4, 'top_mm' => 207.0, 'width_mm' => 60.0, 'height_mm' => 10.0],
-                'signature_date' => ['label' => 'P\xc3\xa5skrivet datum', 'field' => 'signature_date', 'kind' => 'line', 'x_mm' => 95.0, 'top_mm' => 214.0, 'width_mm' => 40.0, 'height_mm' => 8.0, 'font_pt' => 8.0],
+                'signature_png' => ['label' => 'Signatur', 'field' => 'signature_png', 'kind' => 'image', 'x_mm' => 25.0, 'top_mm' => 205.0, 'width_mm' => 60.0, 'height_mm' => 15.0, 'page' => 2],
+                'signature_date' => ['label' => 'P\xc3\xa5skrivet datum', 'field' => 'signature_date', 'kind' => 'line', 'x_mm' => 25.0, 'top_mm' => 222.0, 'width_mm' => 40.0, 'height_mm' => 8.0, 'font_pt' => 8.0, 'page' => 2],
+                'namnfortydligande' => ['label' => 'Namnf\xf6rtydligande', 'field' => 'namnfortydligande', 'kind' => 'line', 'x_mm' => 24.4, 'top_mm' => 235.7, 'width_mm' => 150.0, 'height_mm' => 8.0, 'font_pt' => 8.0, 'page' => 2],
             ],
         ],
     ];
@@ -248,29 +250,51 @@ function overlatelse_pdf_write_multiline(FPDF $pdf, mixed $value, float $xMm, fl
 }
 
 /**
- * Finds a rendered PNG background for a template. When the server has a
- * pre-rendered PNG (png/overlatelseavtal/<slug>.png) it is used; otherwise the
- * original PDF itself is used as the background via FPDF's PDF page import.
+ * Finds the rendered PNG backgrounds for a template, one per page.
+ * Page 1 is <slug>.png and page 2 (when the template has one) is
+ * <slug>-p2.png; both are committed renders of the uploaded template PDF.
+ *
+ * @return array<int, string> page number (1-based) => PNG path
  */
-function overlatelseavtal_find_background(string $templatePath, string $bolag): string
+function overlatelseavtal_find_backgrounds(string $templatePath, string $bolag): array
 {
     $root = realpath(dirname(__DIR__));
     if ($root === false) {
-        return '';
+        return [];
     }
     $slug = overlatelse_bolag_slug($bolag);
-    $candidates = [
-        $root . '/png/overlatelseavtal/' . $slug . '.png',
-        $root . '/png/overlatelseavtal/' . preg_replace('/[^a-z0-9]+/', '-', strtolower($bolag)) . '.png',
-    ];
-    foreach ($candidates as $candidate) {
-        if (is_file($candidate) && !is_link($candidate) && filesize($candidate) > 10000) {
-            return $candidate;
+    $slugAlt = preg_replace('/[^a-z0-9]+/', '-', strtolower($bolag));
+    $backgrounds = [];
+    foreach ([1, 2] as $page) {
+        $suffix = $page === 1 ? '' : '-p' . $page;
+        $candidates = [
+            $root . '/png/overlatelseavtal/' . $slug . $suffix . '.png',
+            $root . '/png/overlatelseavtal/' . $slugAlt . $suffix . '.png',
+        ];
+        foreach ($candidates as $candidate) {
+            if (is_file($candidate) && !is_link($candidate) && filesize($candidate) > 10000) {
+                $backgrounds[$page] = $candidate;
+                break;
+            }
+        }
+        if (!isset($backgrounds[$page])) {
+            // A missing page-2 render means the template has no second page
+            // with fillable content; page 1 is still required.
+            break;
         }
     }
-    // FPDF cannot import a PDF page as an image, so the rendered PNG template
-    // is required; the PDF itself is only used to verify template presence.
-    return '';
+    // FPDF cannot import a PDF page as an image, so rendered PNG templates
+    // are required; the PDF itself only verifies template presence.
+    return $backgrounds;
+}
+
+/**
+ * Finds the rendered PNG background for the first template page (legacy).
+ */
+function overlatelseavtal_find_background(string $templatePath, string $bolag): string
+{
+    $backgrounds = overlatelseavtal_find_backgrounds($templatePath, $bolag);
+    return $backgrounds[1] ?? '';
 }
 
 /**
@@ -306,8 +330,8 @@ function create_overlatelseavtal_pdf_php(array $data, string $templatePath, stri
     }
     require_once $fpdfPath;
 
-    $background = overlatelseavtal_find_background($templatePath, $bolag);
-    if ($background === '') {
+    $backgrounds = overlatelseavtal_find_backgrounds($templatePath, $bolag);
+    if (!isset($backgrounds[1])) {
         return [false, 'Rendered template unavailable', 'overlatelse.template_missing', null, []];
     }
 
@@ -323,11 +347,14 @@ function create_overlatelseavtal_pdf_php(array $data, string $templatePath, stri
         $pdf->SetMargins(0, 0, 0);
         $pdf->SetAutoPageBreak(false, 0);
         $pdf->AddPage();
-        $pdf->Image($background, 0, 0, 210, 297, 'PNG');
+        $pdf->Image($backgrounds[1], 0, 0, 210, 297, 'PNG');
         $pdf->SetTextColor(20, 34, 46);
         $pdf->SetFont('Arial', '', 8.5);
 
         $map = overlatelseavtal_field_map_for($bolag);
+        // Collect field specs grouped by template page, then write each page's
+        // background and values in order.
+        $specsByPage = [1 => []];
         foreach ($map as $section) {
             if (!is_array($section)) {
                 continue;
@@ -336,6 +363,26 @@ function create_overlatelseavtal_pdf_php(array $data, string $templatePath, stri
                 if (!is_array($spec) || !isset($spec['field'])) {
                     continue;
                 }
+                $page = max(1, (int) ($spec['page'] ?? 1));
+                if (!isset($specsByPage[$page])) {
+                    $specsByPage[$page] = [];
+                }
+                $specsByPage[$page][] = $spec;
+            }
+        }
+        $pagesToRender = array_values(array_unique(array_keys($specsByPage)));
+        sort($pagesToRender);
+        foreach ($pagesToRender as $page) {
+            if ($page > 1) {
+                if (!isset($backgrounds[$page])) {
+                    $failureCode = 'overlatelse.template_missing';
+                    $failureFields = [];
+                    throw new RuntimeException('Missing rendered background for template page ' . $page);
+                }
+                $pdf->AddPage();
+                $pdf->Image($backgrounds[$page], 0, 0, 210, 297, 'PNG');
+            }
+            foreach ($specsByPage[$page] as $spec) {
                 $field = (string) $spec['field'];
                 $kind = (string) ($spec['kind'] ?? 'line');
                 $value = $data[$field] ?? '';
@@ -432,6 +479,13 @@ function create_overlatelseavtal_pdf_php(array $data, string $templatePath, stri
                 $sigSpec = $map['signatur']['signature_png'] ?? null;
                 $sigX = is_array($sigSpec) ? (float) ($sigSpec['x_mm'] ?? 18.0) : 18.0;
                 $sigTop = is_array($sigSpec) ? (float) ($sigSpec['top_mm'] ?? 262.0) : 262.0;
+                $sigPage = is_array($sigSpec) ? max(1, (int) ($sigSpec['page'] ?? 1)) : 1;
+                if ($sigPage > 1 && $sigPage !== $pdf->PageNo()) {
+                    $pdf->AddPage();
+                    if (isset($backgrounds[$sigPage])) {
+                        $pdf->Image($backgrounds[$sigPage], 0, 0, 210, 297, 'PNG');
+                    }
+                }
                 $pdf->Image($signatureTemp, $sigX, $sigTop, $sigWidthMm, $sigHeightMm, 'PNG');
             } finally {
                 @unlink($signatureTemp);

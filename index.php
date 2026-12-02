@@ -3017,6 +3017,7 @@ function portal_handle_overlatelseavtal_submission(): bool
         'namn_adress' => 250, 'person_orgnr' => 40, 'telefon' => 40, 'epost' => 254,
         'regnr' => 16, 'modell' => 70, 'forsakringsbolag' => 70, 'skadenummer' => 80,
         'avtalsdatum' => 32, 'signature_date' => 10, 'avtalets_objekt' => 120,
+        'forsakringsnummer' => 40, 'namnfortydligande' => 80,
     ];
     if ($customerRoute) {
         $data['signature_date'] = (new DateTimeImmutable('now', new DateTimeZone('Europe/Stockholm')))->format('Y-m-d');

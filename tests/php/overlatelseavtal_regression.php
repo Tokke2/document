@@ -124,7 +124,7 @@ $check(isset($thMap['verkstad']['foretagsnamn']['field']) && $thMap['verkstad'][
 $check(isset($thMap['verkstad']['orgnr']['field']) && $thMap['verkstad']['orgnr']['field'] === 'company_orgnr', 'TH map fills company_orgnr');
 $check(isset($thMap['fordon']['regnr']['field']) && $thMap['fordon']['regnr']['field'] === 'regnr', 'TH map fills regnr');
 $check(isset($thMap['fordon']['skadenummer']['field']) && $thMap['fordon']['skadenummer']['field'] === 'skadenummer', 'TH map fills skadenummer');
-$check(isset($thMap['avtal']['avtalsdatum']['field']) && $thMap['avtal']['avtalsdatum']['field'] === 'avtalsdatum', 'TH map fills avtalsdatum');
+$check(!isset($thMap['avtal']) || !isset($thMap['avtal']['avtalsdatum']), 'TH map has no avtalsdatum (template has no date field)');
 $check(isset($thMap['signatur']['signature_png']) && ($thMap['signatur']['signature_png']['kind'] ?? '') === 'image', 'TH signature_png is an image');
 $check(isset($thMap['signatur']['signature_date']['field']) && $thMap['signatur']['signature_date']['field'] === 'signature_date', 'TH signature_date filled');
 $thCoordsOk = true;
@@ -168,6 +168,45 @@ if (is_file($lfTemplate) && is_file(__DIR__ . '/../../png/overlatelseavtal/lansf
     if (is_file($lfOut)) { @unlink($lfOut); }
 } else {
     $check(false, 'LF template/PNG present for generation test');
+}
+
+// --- New template fields and multi-page support --------------------
+$check(isset($thMap['fordon']['forsakringsnummer']['field']) && $thMap['fordon']['forsakringsnummer']['field'] === 'forsakringsnummer', 'TH map fills forsakringsnummer');
+$check(isset($thMap['signatur']['namnfortydligande']['field']) && $thMap['signatur']['namnfortydligande']['field'] === 'namnfortydligande', 'TH map fills namnfortydligande');
+$check(isset($lfMap['signatur']['namnfortydligande']['field']) && $lfMap['signatur']['namnfortydligande']['field'] === 'namnfortydligande', 'LF map fills namnfortydligande');
+$check(isset($lfMap['avtal']['avtalsdatum']['page']) && (int) $lfMap['avtal']['avtalsdatum']['page'] === 2, 'LFavtalsdatum is on page 2');
+$check(isset($lfMap['signatur']['signature_png']['page']) && (int) $lfMap['signatur']['signature_png']['page'] === 2, 'LF signature is on page 2');
+$check(isset($lfMap['signatur']['namnfortydligande']['page']) && (int) $lfMap['signatur']['namnfortydligande']['page'] === 2, 'LF namnfortydligande is on page 2');
+$check(function_exists('overlatelseavtal_find_backgrounds'), 'Multi-page background finder exists');
+$check(str_contains($pdfModule, '$pagesToRender'), 'Generator renders pages from the field map');
+
+// --- Generation with all new fields and multi-page LF --------------------
+$templateDir = realpath(__DIR__ . '/../../pdf/overlatelseavtal');
+$thTemplate = is_string($templateDir) ? $templateDir . '/Overlatelseavtal_Trygg-Hansa_Bilglas_Stenskott_Rutbyte.pdf' : '';
+$lfTemplate = is_string($templateDir) ? $templateDir . '/ÖVERLÄTELSEAVTAL AV FÖRSÄKRINGSERSÄTTNING LF.pdf' : '';
+$fullData = ['namn_adress' => 'Test Kundn', 'person_orgnr' => '19800101-1234', 'company_name' => 'Test Verkstad AB', 'company_orgnr' => '5561234567', 'regnr' => 'ABC123', 'modell' => 'Lexus', 'avtalsdatum' => '2026-11-25', 'skadenummer' => 'SK-1', 'forsakringsnummer' => 'FN-1', 'epost' => 't@example.com', 'telefon' => '070-1', 'signature_date' => '2026-11-25', 'namnfortydligande' => 'Test Kundn'];
+if (is_file($thTemplate) && is_file(__DIR__ . '/../../png/overlatelseavtal/trygg-hansa.png')) {
+    $thOut = __DIR__ . '/../../pdf/test-th-all.pdf';
+    $r = create_overlatelseavtal_pdf_php($fullData, $thTemplate, $thOut, 'trygg-hansa');
+    $check((bool) $r[0], 'TH PDF with all fields succeeds');
+    $check(is_file($thOut) && filesize($thOut) > 10000, 'TH PDF file written with all fields');
+    if (is_file($thOut)) { @unlink($thOut); }
+} else {
+    $check(false, 'TH template/PNG present for all-fields test');
+}
+if (is_file($lfTemplate) && is_file(__DIR__ . '/../../png/overlatelseavtal/lansforsakringar.png') && is_file(__DIR__ . '/../../png/overlatelseavtal/lansforsakringar-p2.png')) {
+    $lfOut = __DIR__ . '/../../pdf/test-lf-all.pdf';
+    $r = create_overlatelseavtal_pdf_php($fullData, $lfTemplate, $lfOut, 'lansforsakringar');
+    $check((bool) $r[0], 'LF PDF with all fields succeeds');
+    $check(is_file($lfOut) && filesize($lfOut) > 10000, 'LF PDF file written with all fields');
+    // Verify the multi-page output has 2 pages
+    if (is_file($lfOut)) {
+        $lfCheck = @file_get_contents($lfOut);
+        $check($lfCheck !== false && substr_count((string) $lfCheck, '/Type /Page') >= 2 || substr_count((string) $lfCheck, '/Type/Page') >= 2, 'LF PDF has two pages');
+        @unlink($lfOut);
+    }
+} else {
+    $check(false, 'LF templates/PNGs present for all-fields test');
 }
 
 if ($failures) {
