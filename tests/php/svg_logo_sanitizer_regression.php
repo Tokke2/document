@@ -25,7 +25,7 @@ $assert(is_string($safeIcon), 'App icon passes the sanitizer');
 $assert(str_contains($safeIcon, 'rx="112"'), 'Badge corner radius survives sanitizing');
 $assert(str_contains($safeIcon, 'id="windshield-frame"'), 'Large windshield frame survives sanitizing');
 $assert(str_contains($safeIcon, 'id="lightning"'), 'Large lightning bolt survives sanitizing');
-$assert(str_contains($safeIcon, 'fill="#7fd6c8"'), 'Turquoise windshield glass survives sanitizing');
+$assert(str_contains($safeIcon, 'fill="#00a2b9"'), 'Turquoise lightning survives sanitizing');
 
 $logo = (string) file_get_contents(__DIR__ . '/../../assets/tadega-logo.svg');
 $safeLogo = portal_sanitize_svg($logo);
@@ -40,7 +40,7 @@ $safePrint = portal_sanitize_svg($print);
 $assert(is_string($safePrint), 'Editable print original passes the sanitizer');
 $assert(str_contains($safePrint, '<text id="namn"'), 'Print original keeps its live text objects');
 $assert(str_contains($safePrint, 'font-family="Inter'), 'Print original keeps font attributes');
-$assert(str_contains($safePrint, 'letter-spacing="7"'), 'Print original keeps letter spacing');
+$assert(str_contains($safePrint, 'font-size="44"'), 'Print original keeps the editable subtitle size');
 $assert(str_contains($safePrint, 'TADGA AB'), 'Print original keeps the company line');
 $assert(!str_contains($safePrint, '<script'), 'Scripts are still stripped from the print original');
 $evil = str_replace('</svg>', '<script>alert(1)</script></svg>', $print);

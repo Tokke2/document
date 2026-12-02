@@ -39,11 +39,11 @@ function outline(text, fontSize, x, y, tracking = 0) {
     return { pathData, advance: Math.round(penX - x - tracking) };
 }
 
-const title = outline('Dokumentportalen', 64, 272, 150);
+const title = outline('TADGA AB', 80, 272, 135);
 if (272 + title.advance > 960) {
     throw new Error(`Wordmark overflows the viewBox (ends at ${272 + title.advance})`);
 }
-const subtitle = outline('TADGA AB', 24, 274, 200, 7);
+const subtitle = outline('Dokumentportalen', 44, 274, 196);
 
 // Single source of truth: use the exact same windshield + lightning as the
 // PWA icons, favicon and PDF raster. Never maintain a second drawing here.
@@ -60,7 +60,7 @@ const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 240" role
   <g transform="translate(0 0) scale(0.46875)">${iconPaths}
   </g>
   <path d="${title.pathData}" fill="#0b2239"/>
-  <path d="${subtitle.pathData}" fill="#0f9b8e"/>
+  <path d="${subtitle.pathData}" fill="#062c61"/>
 </svg>
 `;
 
@@ -73,7 +73,7 @@ console.log(`assets/tadega-logo.svg written (wordmark ${title.advance}px, subtit
 const printSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="100mm" height="24mm" viewBox="0 0 1000 240" role="img" aria-label="Tadega AB – Dokumentportalen">
   <!--
     Tadega AB – redigerbar logotyp för tryck (vektorbaserad originalfil).
-    Palett: #07172d mörkblå, #ffffff vit, #7fd6c8 turkos, #0f9b8e djup turkos,
+    Palett: #062c61 mörkblå, #ffffff vit, #00a2b9 turkos,
     #0b2239 ordmärke.
     Ikonen är rena vektorbanor och kan skalas fritt utan kvalitetsförlust.
     Ordmärket är textobjekt (Inter ExtraBold): öppna filen i Illustrator eller
@@ -84,8 +84,8 @@ const printSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="100mm" height="
   <g id="varumaerke" transform="translate(0 0) scale(0.46875)">${iconPaths}
   </g>
   <g id="ordmark" font-family="Inter, 'Segoe UI', Arial, sans-serif">
-    <text id="namn" x="272" y="150" font-size="64" font-weight="800" fill="#0b2239">Dokumentportalen</text>
-    <text id="foretag" x="274" y="200" font-size="24" font-weight="800" letter-spacing="7" fill="#0f9b8e">TADGA AB</text>
+    <text id="namn" x="272" y="135" font-size="80" font-weight="800" fill="#0b2239">TADGA AB</text>
+    <text id="foretag" x="274" y="196" font-size="44" font-weight="800" fill="#062c61">Dokumentportalen</text>
   </g>
 </svg>
 `;

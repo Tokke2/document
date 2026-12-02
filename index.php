@@ -142,6 +142,7 @@ require_once __DIR__ . '/includes/calendar.php';
 require_once __DIR__ . '/includes/protocol_auth.php';
 require_once __DIR__ . '/includes/central_admin_auth.php';
 require_once __DIR__ . '/includes/autosaved_drafts.php';
+require_once __DIR__ . '/includes/skade_drafts.php';
 require_once __DIR__ . '/includes/email_status.php';
 require_once __DIR__ . '/includes/send_protocol_email.php';
 require_once __DIR__ . '/includes/invoice_catalog.php';
@@ -1788,6 +1789,16 @@ function portal_handle_skade_submission(): bool
     if (!is_array($data)) {
         return $reject('Formuläret saknar uppgifter. Ladda om sidan och försök igen.', 'skade.form_missing');
     }
+    $draftId = $_POST['draft_id'] ?? '';
+    if (!is_string($draftId)) return $reject('Utkastet kunde inte verifieras. Dina uppgifter är kvar.', 'skade.draft_invalid');
+    if ($draftId !== '') {
+        $draftRevision = $_POST['draft_revision'] ?? '';
+        $drafts = is_array(portal_skade_draft_actor()) ? portal_skade_draft_read() : null;
+        $draft = is_array($drafts) && preg_match('/\A[a-f0-9]{32}\z/D', $draftId) ? ($drafts[$draftId] ?? null) : null;
+        if (!is_array($draft) || !is_string($draftRevision) || !is_string($draft['revision'] ?? null) || !hash_equals($draft['revision'], $draftRevision)) {
+            return $reject('Utkastet kan inte verifieras eller har ändrats på en annan enhet. Dina uppgifter är kvar; kontrollera utkastet.', 'skade.draft_stale');
+        }
+    }
     $editId = isset($_POST['edit_id']) && is_string($_POST['edit_id']) ? trim($_POST['edit_id']) : '';
     $editSourceFile = isset($_POST['edit_source_file']) && is_string($_POST['edit_source_file']) ? $_POST['edit_source_file'] : '';
     $isEdit = $editId !== '';
@@ -1850,7 +1861,7 @@ function portal_handle_skade_submission(): bool
         $clean[$key] = $value;
     }
 
-    $signatureRequired = portal_skade_is_customer_route();
+    $signatureRequired = portal_skade_is_customer_route() || $draftId !== '';
     if ($signatureRequired && !$digitalSignature) {
         return $reject('Kundläget kräver en ritad signatur och bekräftelse. Ladda om kundformuläret och försök igen.', 'skade.signature_required', ['signature_png', 'signature_confirmed']);
     }
@@ -3599,6 +3610,25 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
             }
             TadegaPrivacyLogger::event('invoice.email_retry');
             portal_redirect('invoice', $emailResult['accepted'] === true ? 'invoice_email_retry_accepted' : 'invoice_email_retry_failed');
+        } elseif (in_array($action, ['save_skade_draft', 'delete_skade_draft'], true)) {
+            if ($activeTab !== 'skadeblankett' || !is_array(portal_skade_draft_actor())) {
+                http_response_code(403); $portalPostError = 'Logga in som personal innan du använder sparade utkast. Inget har sparats.';
+            } else {
+                $draftId = is_string($_POST['draft_id'] ?? null) ? $_POST['draft_id'] : '';
+                $draftRevision = is_string($_POST['draft_revision'] ?? null) ? $_POST['draft_revision'] : '';
+                $draftResult = $action === 'save_skade_draft'
+                    ? portal_skade_draft_save(is_array($_POST['s'] ?? null) ? $_POST['s'] : [], $draftId, $draftRevision)
+                    : portal_skade_draft_delete($draftId, $draftRevision);
+                if (!empty($draftResult['ok'])) {
+                    if (ob_get_level() > 0 && !headers_sent()) ob_clean();
+                    $url = '?tab=skadeblankett&draft_msg=' . ($action === 'save_skade_draft' ? 'saved&draft_id=' . rawurlencode($draftResult['id']) : 'deleted');
+                    header('Location: ' . $url, true, 303); exit;
+                }
+                http_response_code(($draftResult['code'] ?? '') === 'stale' ? 409 : 422);
+                $portalPostError = ($draftResult['code'] ?? '') === 'stale'
+                    ? 'Utkastet har ändrats på en annan enhet. Dina uppgifter finns kvar här; kopiera dem innan du öppnar utkastet på nytt.'
+                    : 'Utkastet kunde inte sparas. Kontrollera fält, bilder och skyddad lagring; dina uppgifter finns kvar i formuläret.';
+            }
         } elseif ($action === 'generate_skadeblankett') {
             $ok = portal_handle_skade_submission();
             if (!$ok) {
@@ -4015,13 +4045,13 @@ $languageLink = static function (string $language): string {
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="<?= h($isSkadeCustomerMode ? 'Skadeblankett' : ($portalIsScopedPwa ? $portalPwaName : 'Dokumentportalen')) ?>">
     <meta name="msapplication-TileColor" content="#07172d">
-    <meta name="msapplication-TileImage" content="<?= h($portalAssetEntry . '?view_file=assets/pwa-icon-192.png&v=windshield-1') ?>">
+    <meta name="msapplication-TileImage" content="<?= h($portalAssetEntry . '?view_file=assets/pwa-icon-192.png&v=windshield-2') ?>">
     <meta name="msapplication-config" content="./browserconfig.xml">
     <title><?= h($isSkadeCustomerMode ? 'Skadeblankett · Dokumentportalen' : ($portalIsScopedPwa ? $portalPwaName . ' · Dokumentportalen' : $pageTitle . ' · Dokumentportalen')) ?></title>
     <link rel="manifest" href="<?= h($portalManifestHref) ?>">
     <link rel="icon" type="image/x-icon" href="./favicon.ico?v=<?= (string) (@filemtime(__DIR__ . '/favicon.ico') ?: '1') ?>">
-    <link rel="icon" type="image/png" sizes="192x192" href="<?= h($portalAssetEntry . '?view_file=assets/pwa-icon-192.png&v=windshield-1') ?>">
-    <link rel="shortcut icon" type="image/png" href="<?= h($portalAssetEntry . '?view_file=assets/pwa-icon-192.png&v=windshield-1') ?>">
+    <link rel="icon" type="image/png" sizes="192x192" href="<?= h($portalAssetEntry . '?view_file=assets/pwa-icon-192.png&v=windshield-2') ?>">
+    <link rel="shortcut icon" type="image/png" href="<?= h($portalAssetEntry . '?view_file=assets/pwa-icon-192.png&v=windshield-2') ?>">
     <link rel="apple-touch-icon" sizes="180x180" href="<?= h($portalAssetEntry . '?view_file=assets/apple-touch-icon.png&v=' . (string) (@filemtime(__DIR__ . '/assets/apple-touch-icon.png') ?: '1')) ?>">
     <link rel="stylesheet" href="<?= h($portalAssetEntry . '?view_file=assets/portal.css&v=' . (string) (@filemtime(__DIR__ . '/assets/portal.css') ?: '1')) ?>">
     <script>

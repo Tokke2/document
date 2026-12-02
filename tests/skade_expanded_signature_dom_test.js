@@ -37,7 +37,8 @@ for (const html of forms) {
     assert.equal(d.querySelectorAll('#skade-signature-pad').length, 1);
     assert.equal(d.getElementById('skade-form').contains(canvas), true);
     assert.ok(resizes > 0); assert.equal(clears, 0);
-    assert.equal(parseFloat(canvas.style.width) / parseFloat(canvas.style.height), 2, 'Original signature proportions preserved');
+    assert.equal(parseFloat(canvas.style.width), w.innerWidth - 48, 'Expanded canvas uses available viewport width');
+    assert.ok(parseFloat(canvas.style.height) <= w.innerHeight - 190, 'Canvas fits the screen height');
     d.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true }));
     assert.equal(d.activeElement, expand, 'Tab stays inside signing dialog');
     d.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));

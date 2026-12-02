@@ -86,7 +86,7 @@ if (preg_match('/<input id="sk-datum"[^>]*>/', $customerHtml, $match)) {
 // --- Server-side rules ---
 $indexSource = (string) file_get_contents(__DIR__ . '/../../index.php');
 $check(str_contains($indexSource, "\$clean['signature_date'] = \$normalizeSkadeDate(\$clean['signature_date']);"), 'Server normalises the signed date with the shared date normaliser.');
-$check(str_contains($indexSource, "\$signatureRequired = portal_skade_is_customer_route();"), 'A drawn signature is only required on the customer route.');
+$check(str_contains($indexSource, "\$signatureRequired = portal_skade_is_customer_route() || \$draftId !== '';"), 'A signature is required for the customer route and resumed drafts, but not ordinary admin print.');
 $check(str_contains($indexSource, "\$clean['signature_date'] = (new DateTimeImmutable('now'"), 'A drawn signature without a date auto-fills today.');
 
 // --- PDF date box ---

@@ -62,9 +62,17 @@ $skadeValidationError = isset($portalPostError) && is_string($portalPostError) &
 $skadeSubmissionToken = function_exists('portal_skade_new_action_token')
     ? portal_skade_new_action_token($skadeEditMode ? 'edit' : 'submission', $skadeEditMode ? $skadeEditId : '')
     : '';
+// A staff login is required to list or open shared unsigned drafts.
+$skadeDraftActor = !$skadeCustomerMode && function_exists('portal_skade_draft_actor') ? portal_skade_draft_actor() : null;
+$skadeDrafts = is_array($skadeDraftActor) && function_exists('portal_skade_draft_read') ? portal_skade_draft_read() : null;
+$skadeDraftId = is_string($_POST['draft_id'] ?? null) ? $_POST['draft_id'] : (is_string($_GET['draft_id'] ?? null) ? $_GET['draft_id'] : '');
+$skadeDraft = is_array($skadeDrafts) && preg_match('/\A[a-f0-9]{32}\z/D', $skadeDraftId) && is_array($skadeDrafts[$skadeDraftId] ?? null) ? $skadeDrafts[$skadeDraftId] : null;
+$skadeDraftMode = !$skadeEditMode && is_array($skadeDraft) && is_array($skadeDraft['form_data'] ?? null);
+$skadeDraftRevision = is_string($_POST['draft_revision'] ?? null) ? $_POST['draft_revision'] : (is_string($skadeDraft['revision'] ?? null) ? $skadeDraft['revision'] : '');
+$skadeDraftUnavailable = !$skadeCustomerMode && $skadeDraftId !== '' && !$skadeDraftMode;
 $skadeInput = isset($_POST['s']) && is_array($_POST['s'])
     ? $_POST['s']
-    : (is_array($skadeEditRecord['form_data'] ?? null) ? $skadeEditRecord['form_data'] : []);
+    : ($skadeDraftMode ? $skadeDraft['form_data'] : (is_array($skadeEditRecord['form_data'] ?? null) ? $skadeEditRecord['form_data'] : []));
 if ($skadeEditMode && !isset($_POST['s']) && $skadeEditSignatureDataUri !== '') {
     $skadeInput['signature_png'] = $skadeEditSignatureDataUri;
 }
@@ -540,7 +548,7 @@ if (!$skadeCustomerMode && $skadeMailStatus === 'failed' && $skadeEmailRecordId 
     <section class="skade-hero" aria-labelledby="skade-title">
         <div>
             <?php if ($skadeCustomerMode): ?>
-                <p class="skade-hero-kicker"><img class="skade-brand-mark" src="./skadeblankett-kund.php?view_file=assets/tadega-icon.svg&amp;v=windshield-1" width="64" height="64" alt=""> <?= ($portalLanguage ?? 'sv') === 'en' ? 'Auto glass · customer form' : 'Bilglas · kundformulär' ?></p>
+                <p class="skade-hero-kicker"><img class="skade-brand-mark" src="./skadeblankett-kund.php?view_file=assets/tadega-icon.svg&amp;v=windshield-2" width="64" height="64" alt=""> <?= ($portalLanguage ?? 'sv') === 'en' ? 'Auto glass · customer form' : 'Bilglas · kundformulär' ?></p>
                 <h2 id="skade-title"><?= $skadeCustomerDone ? (($portalLanguage ?? 'sv') === 'en' ? 'Thank you!' : 'Tack!') : (($portalLanguage ?? 'sv') === 'en' ? 'Complete the damage form' : 'Fyll i skadeblanketten') ?></h2>
                 <?php if (!$skadeCustomerDone): ?>
                 <p><?= ($portalLanguage ?? 'sv') === 'en' ? 'Fields marked * are required. Other fields are optional. In the final step, draw your signature.' : 'Fält märkta med * är obligatoriska. Övriga fält är frivilliga. I sista steget ritar du din signatur.' ?></p>
@@ -649,6 +657,29 @@ if (!$skadeCustomerMode && $skadeMailStatus === 'failed' && $skadeEmailRecordId 
         </section>
     <?php endif; ?>
 
+    <?php if (!$skadeCustomerMode): ?>
+    <section class="skade-card" aria-labelledby="skade-drafts-heading">
+        <h3 id="skade-drafts-heading">Sparade utkast för senare signering</h3>
+        <?php if (!is_array($skadeDraftActor)): ?>
+            <p>Logga in i Fakturaunderlag för att spara och öppna utkast på en annan enhet.</p>
+            <a class="btn btn-outline" href="?tab=invoice">Logga in</a>
+        <?php elseif (!is_array($skadeDrafts)): ?>
+            <p role="alert">Utkasten kunde inte läsas säkert. Kontrollera skyddad lagring.</p>
+        <?php else: ?>
+            <p>Personal med inloggning kan öppna utkasten på en annan enhet. De innehåller kunduppgifter och eventuella bilder. De lagras tills personal tar bort dem, även efter färdigställande; ingen signatur, PDF eller e-post skapas när utkastet sparas.</p>
+            <?php if (($_GET['draft_msg'] ?? '') === 'saved'): ?><p role="status">Utkastet är sparat. Öppna det efter inloggning på den andra enheten för att signera.</p><?php elseif (($_GET['draft_msg'] ?? '') === 'deleted'): ?><p role="status">Utkastet är borttaget.</p><?php endif; ?>
+            <?php if ($skadeDraftUnavailable): ?><p role="alert">Utkastet kan inte öppnas. Kontrollera inloggningen och välj utkastet i listan.</p><?php endif; ?>
+            <?php if ($skadeDrafts): ?><ul>
+                <?php foreach ($skadeDrafts as $listId => $item): if (!is_string($listId) || !preg_match('/\A[a-f0-9]{32}\z/D', $listId) || !is_array($item) || !is_string($item['revision'] ?? null) || !preg_match('/\A[a-f0-9]{32}\z/D', $item['revision'])) continue; $values = is_array($item['form_data'] ?? null) ? $item['form_data'] : []; ?>
+                <li><a href="?tab=skadeblankett&amp;draft_id=<?= h($listId) ?>#skade-form"><?= h(is_string($values['regnr'] ?? null) && $values['regnr'] !== '' ? $values['regnr'] : 'Utkast utan registreringsnummer') ?></a> · <?= h(is_string($item['updated_at'] ?? null) ? $item['updated_at'] : '') ?>
+                    <form method="post" action="?tab=skadeblankett" onsubmit="return confirm('Ta bort utkastet?');">
+                        <?= csrf_field() ?><input type="hidden" name="action" value="delete_skade_draft"><input type="hidden" name="draft_id" value="<?= h($listId) ?>"><input type="hidden" name="draft_revision" value="<?= h($item['revision']) ?>"><button class="btn btn-outline" type="submit">Ta bort utkast</button>
+                    </form></li>
+                <?php endforeach; ?>
+            </ul><?php else: ?><p>Inga sparade utkast.</p><?php endif; ?>
+        <?php endif; ?>
+    </section>
+    <?php endif; ?>
     <?php if (!$skadeCustomerDone): ?>
     <div class="skade-layout">
         <div class="skade-main">
@@ -671,9 +702,10 @@ if (!$skadeCustomerMode && $skadeMailStatus === 'failed' && $skadeEmailRecordId 
                 <?php if ($skadeCustomerMode): ?><small class="skade-help"><?= ($portalLanguage ?? 'sv') === 'en' ? '100% means required fields are filled in; the form is not sent until you press Send.' : '100 % betyder att de obligatoriska fälten är ifyllda. Blanketten skickas först när du trycker på Skicka.' ?></small><?php endif; ?>
             </div>
 
-            <form id="skade-form" data-validation-error="<?= $skadeValidationError ? '1' : '0' ?>" data-invalid-photos="<?= h(implode(' ', $portalSkadeInvalidPhotos ?? [])) ?>" data-signature-required="<?= $skadeCustomerMode ? '1' : '0' ?>" method="post" action="<?= h($skadeCustomerMode ? './skadeblankett-kund.php' : '?tab=skadeblankett') ?>" autocomplete="<?= $skadeCustomerMode ? 'off' : 'on' ?>">
+            <form id="skade-form" data-validation-error="<?= $skadeValidationError ? '1' : '0' ?>" data-invalid-photos="<?= h(implode(' ', $portalSkadeInvalidPhotos ?? [])) ?>" data-signature-required="<?= ($skadeCustomerMode || $skadeDraftMode) ? '1' : '0' ?>" method="post" action="<?= h($skadeCustomerMode ? './skadeblankett-kund.php' : '?tab=skadeblankett') ?>" autocomplete="<?= $skadeCustomerMode ? 'off' : 'on' ?>">
                 <input type="hidden" name="action" value="generate_skadeblankett">
                 <input type="hidden" name="form_version" value="skade-customer-v4-photos">
+                <?php if ($skadeDraftMode): ?><input type="hidden" name="draft_id" value="<?= h($skadeDraftId) ?>"><input type="hidden" name="draft_revision" value="<?= h($skadeDraftRevision) ?>"><?php endif; ?>
                 <input type="hidden" name="skade_submission_token" value="<?= h($skadeSubmissionToken) ?>">
                 <?php if ($skadeEditMode): ?>
                     <input type="hidden" name="edit_id" value="<?= h($skadeEditId) ?>">
@@ -804,7 +836,7 @@ if (!$skadeCustomerMode && $skadeMailStatus === 'failed' && $skadeEmailRecordId 
                             </div>
                         </div>
                         <label class="skade-choice skade-signature-confirm" for="skade-signature-confirmed">
-                            <input type="checkbox" name="s[signature_confirmed]" id="skade-signature-confirmed" value="1" <?= $skadeCustomerMode ? 'required' : '' ?> <?= $skadeChecked('signature_confirmed') ? 'checked' : '' ?>>
+                            <input type="checkbox" name="s[signature_confirmed]" id="skade-signature-confirmed" value="1" <?= ($skadeCustomerMode || $skadeDraftMode) ? 'required' : '' ?> <?= $skadeChecked('signature_confirmed') ? 'checked' : '' ?>>
                             <span><?= $skadeCustomerMode ? 'Jag bekräftar att uppgifterna jag lämnar stämmer och att den ritade signaturen är min.' : ($skadeEditMode ? 'Jag bekräftar att den sparade signaturen tillhör kunden och att de ändrade uppgifterna är kontrollerade.' : 'Om du har ritat kundens signatur: bekräfta att uppgifterna stämmer och att signaturen är kundens.') ?> <?php if ($skadeCustomerMode): ?><span class="skade-required" aria-hidden="true">*</span><?php endif; ?></span>
                         </label>
                         <small class="skade-signature-disclaimer"><?= $skadeCustomerMode ? 'Formuläruppgifterna och signaturen sparas i portalens privata lagring så personalen kan redigera skadeblanketten. Gallringen körs vid en portalöppning (högst en kontroll per 24 timmar) när ett år har gått sedan senaste ändring, annars sedan skapandet; den körs inte när portalen är stängd. PDF-versionerna behålls. Säkerhetskopior på servern gallras också; nedladdade ZIP-kopior och redan skickade mejl/bilagor utanför portalen påverkas inte. Signaturen bäddas in i PDF:en; mejl skickas endast om admin har valt en mottagare. En ritad signatur verifierar inte identiteten via BankID.' : 'Formuläruppgifterna och eventuell signatur sparas i portalens privata lagring för redigering. Gallringen körs vid en portalöppning (högst en kontroll per 24 timmar) när ett år har gått sedan senaste ändring, annars sedan skapandet; den körs inte när portalen är stängd. PDF-versionerna behålls. Säkerhetskopior på servern gallras också; nedladdade ZIP-kopior och redan skickade mejl/bilagor utanför portalen påverkas inte. PDF:en skickas endast om admin har valt en mottagare. Lämnas rutan tom kan PDF:en skrivas ut för handskriven underskrift. En ritad signatur verifierar inte kundens identitet via BankID.' ?></small>
@@ -819,6 +851,7 @@ if (!$skadeCustomerMode && $skadeMailStatus === 'failed' && $skadeEmailRecordId 
                     <?php endif; ?>
                     <div class="skade-form-actions">
                         <p><?= $skadeCustomerMode ? 'Kontrollera att allt är rätt innan du skickar uppgifterna.' : 'PDF:en sparas privat i arkivet. Loggen innehåller inte kund-, fordons- eller försäkringsuppgifter.' ?></p>
+                        <?php if (!$skadeCustomerMode && !$skadeEditMode && !$skadeDraftUnavailable && is_array($skadeDraftActor) && is_array($skadeDrafts)): ?><button class="btn btn-outline" type="submit" name="action" value="save_skade_draft" formnovalidate>Spara utkast utan signatur</button><?php endif; ?>
                         <button class="btn btn-main skade-submit" type="submit" <?= $skadeCustomerMode ? '' : 'data-mobile-action-dock' ?> <?= empty($csrfReady) || $skadeSubmissionBlocked || $skadeEditError !== '' ? 'disabled' : '' ?>><?= $skadeTextFitConfirmationRequired ? ($skadeCustomerMode ? 'Skicka ändå — texten är liten' : 'Fortsätt ändå — skapa PDF med liten text') : ($skadeCustomerMode ? 'Skicka blanketten' : ($skadeEditMode ? 'Spara ändringar och skapa ny PDF' : 'Skapa PDF för utskrift')) ?> <span aria-hidden="true">→</span></button>
                     </div>
                 </section>
@@ -1504,9 +1537,10 @@ if (!$skadeCustomerMode && $skadeMailStatus === 'failed' && $skadeEmailRecordId 
             var expanded = false, ratio = 1, oldStyle = null, oldRole = card.getAttribute('role');
             function fitCanvas() {
                 if (!expanded) return;
-                var width = Math.max(100, Math.min(window.innerWidth - 48, (window.innerHeight - 180) * ratio));
+                var width = Math.max(1, window.innerWidth - 48);
+                var height = Math.max(80, Math.min(320, window.innerHeight - 190));
                 canvas.style.setProperty('width', width + 'px', 'important');
-                canvas.style.setProperty('height', (width / ratio) + 'px', 'important');
+                canvas.style.setProperty('height', height + 'px', 'important');
                 signaturePad.resize();
             }
             function closeExpanded() {
@@ -1802,6 +1836,10 @@ if (!$skadeCustomerMode && $skadeMailStatus === 'failed' && $skadeEmailRecordId 
         if (event.defaultPrevented) return;
         if (formSubmitting) {
             event.preventDefault();
+            return;
+        }
+        if (event.submitter && event.submitter.name === 'action' && event.submitter.value === 'save_skade_draft') {
+            if (signatureInput && signatureInput.value && !window.confirm('Signaturen sparas inte i utkastet. Fortsätt utan signatur?')) { event.preventDefault(); return; }
             return;
         }
         <?php if ($skadeCustomerMode): ?>

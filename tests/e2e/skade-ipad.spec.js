@@ -116,8 +116,8 @@ test.describe('touchgester på kundsidan', () => {
         expect(Math.min(...Object.values(margins))).toBeGreaterThan(0);
         await page.locator('#skade-signature-clear').click();
         await drag(rect.x+40,rect.y+35,rect.x+40,rect.y);
-        await expect(page.locator('#skade-signature-status')).toContainText('nådde kanten');
-        await expect(page.locator('#skade-signature-png')).toHaveValue('');
+        await expect(page.locator('#skade-signature-status')).toContainText('klar');
+        await expect(page.locator('#skade-signature-png')).toHaveValue(/^data:image\/png;base64,/);
         await page.locator('#skade-signature-clear').click();
         await drag(rect.x+30,rect.y+45,rect.x+150,rect.y+70);
         await expect(page.locator('#skade-signature-png')).toHaveValue(/^data:image\/png;base64,/);

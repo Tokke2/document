@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="100mm" height="24mm" viewBox="0 0 1000 240" role="img" aria-label="Tadega AB – Dokumentportalen">
   <!--
     Tadega AB – redigerbar logotyp för tryck (vektorbaserad originalfil).
-    Palett: #07172d mörkblå, #ffffff vit, #7fd6c8 turkos, #0f9b8e djup turkos,
+    Palett: #062c61 mörkblå, #ffffff vit, #00a2b9 turkos,
     #0b2239 ordmärke.
     Ikonen är rena vektorbanor och kan skalas fritt utan kvalitetsförlust.
     Ordmärket är textobjekt (Inter ExtraBold): öppna filen i Illustrator eller
@@ -9,16 +9,15 @@
     texten till banor (Illustrator: Text → Skapa konturer, Inkscape:
     Path → Object to Path) om tryckeriet saknar Inter.
   -->
-  <g id="varumaerke" transform="translate(0 0) scale(0.46875)"><!-- Canonical brand mark. Flat vector fills survive the public SVG sanitizer.
-       Keep the large windshield and lightning shared by every logo/icon build. -->
-  <rect width="512" height="512" rx="112" fill="#07172d"/>
-  <path id="windshield-frame" d="M151 117Q256 91 361 117Q380 122 386 143L440 347Q445 373 419 380Q256 417 93 380Q67 373 72 347L126 143Q132 122 151 117Z" fill="#ffffff"/>
-  <path id="windshield-glass" d="M156 143Q256 119 356 143L413 354Q256 390 99 354Z" fill="#7fd6c8"/>
-  <path d="M169 163L135 291" fill="none" stroke="#ffffff" stroke-width="12" stroke-linecap="round"/>
-  <path id="lightning" d="M278 146L190 270H249L229 362L330 229H269Z" fill="#07172d"/>
+  <g id="varumaerke" transform="translate(0 0) scale(0.46875)"><!-- Shared flat vector mark, based on the user's selected logo direction. -->
+  <rect width="512" height="512" rx="112" fill="#062c61"/>
+  <path id="windshield-frame" d="M133 153 Q146 126 180 125 L332 125 Q366 126 379 153 L447 305 Q463 345 421 353 Q343 362 256 362 Q169 362 91 353 Q49 345 65 305 Z" fill="#ffffff"/>
+  <path id="windshield-glass" d="M161 163 Q169 150 186 150 L326 150 Q343 150 351 163 L412 300 Q420 319 399 322 L113 322 Q92 319 100 300 Z" fill="#062c61"/>
+  <path d="M181 174 L145 230 M207 174 L171 230" fill="none" stroke="#ffffff" stroke-width="11" stroke-linecap="round"/>
+  <path id="lightning" d="M286 156 L220 247 H258 L237 329 L307 233 H269 Z" fill="#00a2b9"/>
   </g>
   <g id="ordmark" font-family="Inter, 'Segoe UI', Arial, sans-serif">
-    <text id="namn" x="272" y="150" font-size="64" font-weight="800" fill="#0b2239">Dokumentportalen</text>
-    <text id="foretag" x="274" y="200" font-size="24" font-weight="800" letter-spacing="7" fill="#0f9b8e">TADGA AB</text>
+    <text id="namn" x="272" y="135" font-size="80" font-weight="800" fill="#0b2239">TADGA AB</text>
+    <text id="foretag" x="274" y="196" font-size="44" font-weight="800" fill="#062c61">Dokumentportalen</text>
   </g>
 </svg>
