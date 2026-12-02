@@ -1430,7 +1430,7 @@ function portal_skade_submission_required_fields(bool $legacySubmission, bool $a
 
 function portal_skade_redirect_submission_result(array $entry): never
 {
-    $mailStatus = in_array($entry['mail_status'] ?? '', ['sent', 'failed', 'pending'], true) ? $entry['mail_status'] : 'pending';
+    $mailStatus = in_array($entry['mail_status'] ?? '', ['sent', 'failed', 'pending', 'deferred'], true) ? $entry['mail_status'] : 'pending';
     if (portal_skade_is_customer_route()) {
         $url = 'skadeblankett-kund.php?done=1';
         if (in_array($mailStatus, ['sent', 'failed'], true)) {
@@ -1700,6 +1700,11 @@ function portal_handle_skade_email_retry(): never
                 unset($record);
                 return false;
             }
+            if (!empty($record['signature_pending'])) {
+                $claimStatus = 'awaiting_signature';
+                unset($record);
+                return false;
+            }
             if (!empty($record['email_accepted']) || !empty($record['email_sent']) || in_array($record['email_status'] ?? '', ['accepted', 'sent'], true)) {
                 $claimStatus = 'sent';
                 unset($record);
@@ -1787,6 +1792,32 @@ function portal_handle_skade_email_retry(): never
     portal_skade_redirect_email_retry_result($relativeFile, $emailStatus, $emailStatus);
 }
 
+/**
+ * Explicit, server-controlled signature workflow for staff forms.
+ * Empty keeps the existing behaviour; "later" saves an unsigned PDF and
+ * suppresses email; "sign" forces a signature and email. A signed record can
+ * never be converted back to the deferred state.
+ *
+ * @return array{intent:string,defer:bool,error:?array{message:string,code:string,fields:array}}
+ */
+function portal_skade_signature_intent_policy(?string $intent, array $data, ?array $editRecord, bool $customerRoute, bool $authenticated): array
+{
+    $intent = is_string($intent) ? $intent : '';
+    if (!in_array($intent, ['', 'later', 'sign'], true)) {
+        return ['intent' => $intent, 'defer' => false, 'error' => ['message' => 'Signeringsvalet kunde inte verifieras. Dina uppgifter är kvar.', 'code' => 'skade.signature_intent_invalid', 'fields' => []]];
+    }
+    if ($intent !== '' && ($customerRoute || !$authenticated)) {
+        return ['intent' => $intent, 'defer' => false, 'error' => ['message' => 'Senare signering kräver inloggad personal i portalen.', 'code' => 'skade.signature_intent_auth_required', 'fields' => []]];
+    }
+    if ($intent === 'later' && (!empty($data['signature_png']) || !empty($editRecord['signature_drawn']))) {
+        return ['intent' => $intent, 'defer' => false, 'error' => ['message' => 'En signatur finns redan. Spara den signerade blanketten i stället; signaturen tas inte bort av Spara – signera senare.', 'code' => 'skade.signature_required', 'fields' => ['signature_png']]];
+    }
+    if ($intent === 'later' && !empty($data['signature_date'])) {
+        return ['intent' => $intent, 'defer' => false, 'error' => ['message' => 'Lämna Påskrivet datum tomt när blanketten ska signeras senare.', 'code' => 'skade.field_invalid', 'fields' => ['signature_date']]];
+    }
+    return ['intent' => $intent, 'defer' => $intent === 'later', 'error' => null];
+}
+
 function portal_handle_skade_submission(): bool
 {
     global $portalPostError, $portalSkadeTextFitConfirmationRequired, $portalSkadeTextFitMessage, $portalSkadeInvalidPhotos;
@@ -1836,6 +1867,20 @@ function portal_handle_skade_submission(): bool
         }
     }
 
+    // Explicit staff-only workflow; no public link and no silent signature removal.
+    $signatureIntentPolicy = portal_skade_signature_intent_policy(
+        isset($_POST['signature_intent']) && is_string($_POST['signature_intent']) ? $_POST['signature_intent'] : '',
+        $data,
+        $editRecord,
+        portal_skade_is_customer_route(),
+        is_array(portal_invoice_auth_current_user())
+    );
+    $signatureIntent = $signatureIntentPolicy['intent'];
+    $deferSignature = $signatureIntentPolicy['defer'];
+    if (is_array($signatureIntentPolicy['error'])) {
+        return $reject($signatureIntentPolicy['error']['message'], $signatureIntentPolicy['error']['code'], $signatureIntentPolicy['error']['fields']);
+    }
+
     $versionValue = isset($_POST['form_version']) && is_string($_POST['form_version']) ? $_POST['form_version'] : '';
     $formVersion = in_array($versionValue, ['skade-customer-v2', 'skade-customer-v3-signature', 'skade-customer-v4-photos'], true);
     $digitalSignature = in_array($versionValue, ['skade-customer-v3-signature', 'skade-customer-v4-photos'], true);
@@ -1866,6 +1911,7 @@ function portal_handle_skade_submission(): bool
     }
 
     $signatureRequired = portal_skade_is_customer_route();
+    if ($signatureIntent === 'sign' || ($isEdit && !empty($editRecord['signature_pending']) && !$deferSignature)) $signatureRequired = true;
     if ($signatureRequired && !$digitalSignature) {
         return $reject('Kundläget kräver en ritad signatur och bekräftelse. Ladda om kundformuläret och försök igen.', 'skade.signature_required', ['signature_png', 'signature_confirmed']);
     }
@@ -2288,11 +2334,12 @@ function portal_handle_skade_submission(): bool
         'created_at' => $createdAt,
         'email_accepted' => false,
         'email_sent' => false,
-        'email_status' => 'sending',
-        'email_retry_pending' => true,
-        'email_attempts' => 1,
-        'email_last_attempt_at' => $createdAt,
+        'email_status' => $deferSignature ? 'awaiting_signature' : 'sending',
+        'email_retry_pending' => !$deferSignature,
+        'email_attempts' => $deferSignature ? 0 : 1,
+        'email_last_attempt_at' => $deferSignature ? '' : $createdAt,
         'signature_drawn' => $signatureDrawn,
+        'signature_pending' => $deferSignature,
         'pdf_text_fit_warning' => $pdfTextFitWarning,
         'pdf_text_fit_fields' => $pdfTextFitFields,
         'form_data' => $formData,
@@ -2300,7 +2347,7 @@ function portal_handle_skade_submission(): bool
         'history' => [['action' => 'created', 'at' => $createdAt]],
         'versions' => [],
     ];
-    $records = portal_update_skade_records(static function (array $currentRecords) use ($initialRecord, $isEdit, $editId, $editSourceFile, $relativeFile, $clean, $formData, $signatureBase64, $signatureDrawn, $pdfTextFitWarning, $createdAt): array|false {
+    $records = portal_update_skade_records(static function (array $currentRecords) use ($initialRecord, $isEdit, $editId, $editSourceFile, $relativeFile, $clean, $formData, $signatureBase64, $signatureDrawn, $pdfTextFitWarning, $createdAt, $deferSignature): array|false {
         if (!$isEdit) {
             $currentRecords[] = $initialRecord;
             return $currentRecords;
@@ -2336,14 +2383,15 @@ function portal_handle_skade_submission(): bool
             $record['form_data'] = $formData;
             $record['signature_png_base64'] = $signatureBase64;
             $record['signature_drawn'] = $signatureDrawn;
+            $record['signature_pending'] = $deferSignature;
             $record['pdf_text_fit_warning'] = $pdfTextFitWarning;
             unset($record['private_data_purged_at']);
             $record['email_accepted'] = false;
             $record['email_sent'] = false;
-            $record['email_status'] = 'sending';
-            $record['email_retry_pending'] = true;
-            $record['email_attempts'] = max(0, (int) ($record['email_attempts'] ?? 0)) + 1;
-            $record['email_last_attempt_at'] = $createdAt;
+            $record['email_status'] = $deferSignature ? 'awaiting_signature' : 'sending';
+            $record['email_retry_pending'] = !$deferSignature;
+            $record['email_attempts'] = max(0, (int) ($record['email_attempts'] ?? 0)) + ($deferSignature ? 0 : 1);
+            $record['email_last_attempt_at'] = $deferSignature ? (string) ($record['email_last_attempt_at'] ?? '') : $createdAt;
             unset($record);
             return $currentRecords;
         }
@@ -2360,6 +2408,13 @@ function portal_handle_skade_submission(): bool
                 : 'PDF-arkivet kunde inte spara posten. PDF-filen har tagits bort; inga uppgifter sparades. Be personalen kontrollera privat lagring.',
             'skade.record_save_failed'
         );
+    }
+
+    if ($deferSignature) {
+        $deferredResult = ['status' => 'completed', 'file' => $relativeFile, 'mail_status' => 'deferred', 'signature_status' => 'missing', 'record_id' => $recordId, 'updated' => $isEdit, 'text_fit_warning' => $pdfTextFitWarning, 'text_fit_fields' => $pdfTextFitFields];
+        portal_skade_update_action_token($submissionToken, $deferredResult);
+        TadegaPrivacyLogger::event('skade.pdf_generated');
+        portal_skade_redirect_submission_result($deferredResult);
     }
 
     $signatureStatus = $signatureDrawn ? 'drawn' : 'missing';
@@ -4030,13 +4085,13 @@ $languageLink = static function (string $language): string {
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="<?= h($isSkadeCustomerMode ? 'Skadeblankett' : ($portalIsScopedPwa ? $portalPwaName : 'Dokumentportalen')) ?>">
     <meta name="msapplication-TileColor" content="#07172d">
-    <meta name="msapplication-TileImage" content="<?= h($portalAssetEntry . '?view_file=assets/pwa-icon-192.png&v=windshield-1') ?>">
+    <meta name="msapplication-TileImage" content="<?= h($portalAssetEntry . '?view_file=assets/pwa-icon-192.png&v=windshield-2') ?>">
     <meta name="msapplication-config" content="./browserconfig.xml">
     <title><?= h($isSkadeCustomerMode ? 'Skadeblankett · Dokumentportalen' : ($portalIsScopedPwa ? $portalPwaName . ' · Dokumentportalen' : $pageTitle . ' · Dokumentportalen')) ?></title>
     <link rel="manifest" href="<?= h($portalManifestHref) ?>">
     <link rel="icon" type="image/x-icon" href="./favicon.ico?v=<?= (string) (@filemtime(__DIR__ . '/favicon.ico') ?: '1') ?>">
-    <link rel="icon" type="image/png" sizes="192x192" href="<?= h($portalAssetEntry . '?view_file=assets/pwa-icon-192.png&v=windshield-1') ?>">
-    <link rel="shortcut icon" type="image/png" href="<?= h($portalAssetEntry . '?view_file=assets/pwa-icon-192.png&v=windshield-1') ?>">
+    <link rel="icon" type="image/png" sizes="192x192" href="<?= h($portalAssetEntry . '?view_file=assets/pwa-icon-192.png&v=windshield-2') ?>">
+    <link rel="shortcut icon" type="image/png" href="<?= h($portalAssetEntry . '?view_file=assets/pwa-icon-192.png&v=windshield-2') ?>">
     <link rel="apple-touch-icon" sizes="180x180" href="<?= h($portalAssetEntry . '?view_file=assets/apple-touch-icon.png&v=' . (string) (@filemtime(__DIR__ . '/assets/apple-touch-icon.png') ?: '1')) ?>">
     <link rel="stylesheet" href="<?= h($portalAssetEntry . '?view_file=assets/portal.css&v=' . (string) (@filemtime(__DIR__ . '/assets/portal.css') ?: '1')) ?>">
     <script>

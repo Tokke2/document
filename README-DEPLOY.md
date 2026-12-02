@@ -14,6 +14,14 @@ Kontrollerat efter `git fetch origin --prune`: GitHub listar `arena/a79f0d9d-doc
 
 Denna release publicerar branchregeln och granskningen, **inte** de separat beställda ändringarna för senare signering, signaturbredd eller logotyp/ikoner. Deras åtkomst-/designval stäms av före implementation.
 
+## Spara – signera senare, full signaturbredd och logotyp (0.0.38)
+
+Personal sparar nu en skadeblankett utan signaturen genom den explicita knappen **Spara – signera senare**. Blanketten, formulärdata och PDF sparas privat med `email_status=awaiting_signature` och **inget mejl skickas**. Inloggad personal öppnar posten från **Historik → Öppna för signering** på en annan inloggad enhet, signerar, sparar och skapar en ny PDF-version; den osignerade versionen behålls. Kundläget har ingen sådan väg; en redan signerad post kan inte bli osignerad genom save-for-later. E-poståterförsök blockeras för poster som väntar på signering.
+
+Signaturrutan använder nu hela tillgänglig bredd i både webbläsaren och den genererade PDF:en: expanded signature canvas behåller originalproportionen och utnyttjar den tillgängliga bredden, och PDF-placeringen behåller proportioner med bara 0.5 pt kantfrihet inuti originalsignaturrutan.
+
+Varumärket byttes ut till den användarens godkända referens i `design/referens-logotyp-godkänd.png`: marin blå vindruta med cyan blixt, `TADGA AB` och `Dokumentportalen`. `assets/tadega-icon.svg` är enda symbolmästare; `assets/tadega-logo.svg` är outlined för skärm och `assets/tadega-logo-tryck.svg` är redigerbart tryckoriginal med `<text>`. Alla raster (PWA, Apple Touch, portal, FPDF, favicon) byggs från samma SVG. Manifest, tile och HTML ikoner använder `v=windshield-2` för att kringgå installerade PWA-cachen. Ändringen dokumenteras i `AGENTS.md` regel 10 och låses av `tests/brand_assets_test.js`.
+
 ## Daglig registerbackup och uppdaterarskydd (0.0.36)
 
 Kunder och manuellt tillagda artiklar är verksamhetsdata, aldrig programfiler. `storage/customers.json`, `storage/invoice_articles.json` och `storage/protocol_articles.json` får inte ersättas, tömmas eller raderas vid uppdatering. Båda inbyggda uppdateringslägena utesluter hela `storage/` och registerfilnamnen även i andra kodmappar. **Manuell SFTP: kopiera endast programfiler, aldrig en tom/medskickad storage-mapp över den befintliga.** Ingen kod kan skydda mot en serveradministratör som skriver över filer utanför appen. Kopiera alltid data separat före manuell driftsättning. Första installationen av 0.0.36 kör den äldre uppdateraren; det nya backupvillkoret gäller först när nya uppdaterarkoden har laddats. Ta därför separat backup före första installationen.

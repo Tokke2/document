@@ -368,8 +368,8 @@ function skade_pdf_signature_placement(int $imageWidthPx, int $imageHeightPx): ?
     $boxHeightPt = 21.9;
     // Leave the original box border visible, even for tall or very wide signatures,
     // while letting flat signatures use nearly the full width of the long box.
-    $preferredWidthPt = $boxWidthPt - 4.0;
-    $preferredHeightPt = $boxHeightPt - 5.0;
+    $preferredWidthPt = $boxWidthPt - 1.0;
+    $preferredHeightPt = $boxHeightPt - 1.0;
     $imageWidthPt = min($preferredWidthPt, $preferredHeightPt * $aspect);
     $imageHeightPt = $imageWidthPt / $aspect;
     $imageXPt = $boxXPt + (($boxWidthPt - $imageWidthPt) / 2);

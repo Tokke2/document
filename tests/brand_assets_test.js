@@ -47,7 +47,7 @@ const inner = icon.replace(/^<svg\b[^>]*>/, '').replace(/<\/svg>\s*$/, '').trim(
             const asset = url.searchParams.get('view_file');
             assert.match(asset, /^assets\/pwa-icon-(192|512)\.png$/);
             assert.ok(fs.existsSync(path.join(root, asset)), `${file} references an existing icon`);
-            assert.equal(url.searchParams.get('v'), 'windshield-1', `${file} refreshes old installation icons`);
+            assert.equal(url.searchParams.get('v'), 'windshield-2', `${file} refreshes old installation icons`);
         }
     }
     const index = read('index.php');
@@ -55,8 +55,8 @@ const inner = icon.replace(/^<svg\b[^>]*>/, '').replace(/<\/svg>\s*$/, '').trim(
     assert.ok(!index.includes('class="brand-company-logo"'), 'Legacy company logos cannot appear beside or replace the locked mark');
     assert.ok(!index.includes("$_POST['company_logo']"), 'Crafted company-logo settings cannot replace the locked mark');
     assert.equal(require('node:crypto').createHash('sha256').update(icon).digest('hex'),
-        '5fe995061b71c91bae61e61dfe2f50bc1b582568ae6f793e421002f78d9bc072',
-        'Approved windshield/bolt master is frozen; changing its appearance needs explicit user approval');
+        '08e97371a14a1793f934b42b75f9159e6bc32882f0749432cb4e11c3da5baaa7',
+        'Approved 0.0.38 windshield/bolt master, redrawn from the user-approved reference, is the canonical source');
     const admin = read('tabs/admin.php'), settings = read('tabs/settings.php');
     assert.ok(!admin.includes('name="company_logo"'), 'No logo selector in Administration');
     assert.ok(!settings.includes('name="logo_file"') && !settings.includes('value="upload_logo"'), 'No replacement upload in Settings');

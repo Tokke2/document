@@ -38,6 +38,7 @@ for (const html of forms) {
     assert.equal(d.getElementById('skade-form').contains(canvas), true);
     assert.ok(resizes > 0); assert.equal(clears, 0);
     assert.equal(parseFloat(canvas.style.width) / parseFloat(canvas.style.height), 2, 'Original signature proportions preserved');
+    assert.equal(parseFloat(canvas.style.width), Math.max(100, w.innerWidth - 48), 'Expanded signature uses the full available width');
     d.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true }));
     assert.equal(d.activeElement, expand, 'Tab stays inside signing dialog');
     d.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));

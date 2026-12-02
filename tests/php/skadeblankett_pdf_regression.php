@@ -59,10 +59,10 @@ $check(is_array($signaturePlacement), 'A valid cropped PNG should receive a PDF 
 if (is_array($signaturePlacement)) {
     $check(abs(($signaturePlacement['width_mm'] / $signaturePlacement['height_mm']) - 6.0) < 0.0001, 'Signature placement must preserve the cropped PNG aspect ratio.');
     $measuredPadMm = 12 * $signaturePlacement['mm_per_px'];
-    $check(abs($measuredPadMm - 0.7154) < 0.01, 'A 12 px crop inset must be measurable at the actual PDF placement.');
+    $check(abs($measuredPadMm - 0.8848) < 0.01, 'A 12 px crop inset must be measurable at the actual PDF placement.');
     $boxTopMm = skade_pdf_mm(471.8);
     $boxBottomMm = skade_pdf_mm(471.8 + 21.9);
-    $check($signaturePlacement['top_mm'] - $boxTopMm >= skade_pdf_mm(2.49) && $boxBottomMm - ($signaturePlacement['top_mm'] + $signaturePlacement['height_mm']) >= skade_pdf_mm(2.49), 'There must be space above and below the signature in the original box.');
+    $check($signaturePlacement['top_mm'] - $boxTopMm >= skade_pdf_mm(0.49) && $boxBottomMm - ($signaturePlacement['top_mm'] + $signaturePlacement['height_mm']) >= skade_pdf_mm(0.49), 'There must be space above and below the signature in the original box.');
     $maximumOverrunMm = max(
         $signaturePlacement['left_overrun_mm'],
         $signaturePlacement['right_overrun_mm'],
@@ -71,11 +71,13 @@ if (is_array($signaturePlacement)) {
     );
     $check($maximumOverrunMm < 0.0001, 'Signature must stay inside the box border.');
 }
+$wideSignature = skade_pdf_signature_placement(1500, 60);
+$check(abs($wideSignature['width_mm'] - skade_pdf_mm(202.1)) < 0.0001, 'Wide signatures use the full PDF width except a half-point safety margin per side.');
 foreach ([[100, 600], [600, 100], [6000, 25], [25, 6000], [100, 100]] as [$w, $h]) {
     $placement = skade_pdf_signature_placement($w, $h);
     $check(is_array($placement) && max($placement['left_overrun_mm'], $placement['right_overrun_mm'], $placement['top_overrun_mm'], $placement['bottom_overrun_mm']) < 0.0001, 'Every signature aspect ratio must fit inside the PDF box.');
     $check(is_array($placement) && abs($placement['width_mm'] / $placement['height_mm'] - $w / $h) < 0.0001, 'Signature proportions must be preserved.');
-    $check(is_array($placement) && $placement['top_mm'] >= skade_pdf_mm(471.8 + 2.49) && $placement['top_mm'] + $placement['height_mm'] <= skade_pdf_mm(471.8 + 21.9 - 2.49), 'Top and bottom breathing room must remain for all aspect ratios.');
+    $check(is_array($placement) && $placement['top_mm'] >= skade_pdf_mm(471.8 + 0.49) && $placement['top_mm'] + $placement['height_mm'] <= skade_pdf_mm(471.8 + 21.9 - 0.49), 'Top and bottom breathing room must remain for all aspect ratios.');
 }
 $check(skade_pdf_signature_placement(0, 100) === null, 'Zero-sized signature images must not receive a PDF placement.');
 
@@ -191,7 +193,7 @@ try {
         $imageWidth = (float) $transform[1]; $imageHeight = (float) $transform[2];
         $imageX = (float) $transform[3]; $imageTop = 841.89 - (float) $transform[4] - $imageHeight;
         $check(abs($imageWidth / $imageHeight - 90 / 40) < 0.005, 'The actual PDF transform preserves the signature proportions.');
-        $check($imageX >= 317.0 && $imageX + $imageWidth <= 317.0 + 203.1 && $imageTop >= 471.8 + 2.48 && $imageTop + $imageHeight <= 471.8 + 21.9 - 2.48, 'The actual PDF transform leaves vertical space inside the box.');
+        $check($imageX >= 317.0 && $imageX + $imageWidth <= 317.0 + 203.1 && $imageTop >= 471.8 + 0.48 && $imageTop + $imageHeight <= 471.8 + 21.9 - 0.48, 'The actual PDF transform leaves vertical space inside the box.');
     }
 } finally {
     if (is_file($signedPath)) @unlink($signedPath);

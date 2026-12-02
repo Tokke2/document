@@ -1,24 +1,17 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="100mm" height="24mm" viewBox="0 0 1000 240" role="img" aria-label="Tadega AB – Dokumentportalen">
-  <!--
-    Tadega AB – redigerbar logotyp för tryck (vektorbaserad originalfil).
-    Palett: #07172d mörkblå, #ffffff vit, #7fd6c8 turkos, #0f9b8e djup turkos,
-    #0b2239 ordmärke.
-    Ikonen är rena vektorbanor och kan skalas fritt utan kvalitetsförlust.
-    Ordmärket är textobjekt (Inter ExtraBold): öppna filen i Illustrator eller
-    Inkscape och redigera namn och färger direkt. Inför tryck: konvertera
-    texten till banor (Illustrator: Text → Skapa konturer, Inkscape:
-    Path → Object to Path) om tryckeriet saknar Inter.
-  -->
-  <g id="varumaerke" transform="translate(0 0) scale(0.46875)"><!-- Canonical brand mark. Flat vector fills survive the public SVG sanitizer.
-       Keep the large windshield and lightning shared by every logo/icon build. -->
-  <rect width="512" height="512" rx="112" fill="#07172d"/>
-  <path id="windshield-frame" d="M151 117Q256 91 361 117Q380 122 386 143L440 347Q445 373 419 380Q256 417 93 380Q67 373 72 347L126 143Q132 122 151 117Z" fill="#ffffff"/>
-  <path id="windshield-glass" d="M156 143Q256 119 356 143L413 354Q256 390 99 354Z" fill="#7fd6c8"/>
-  <path d="M169 163L135 291" fill="none" stroke="#ffffff" stroke-width="12" stroke-linecap="round"/>
-  <path id="lightning" d="M278 146L190 270H249L229 362L330 229H269Z" fill="#07172d"/>
-  </g>
-  <g id="ordmark" font-family="Inter, 'Segoe UI', Arial, sans-serif">
-    <text id="namn" x="272" y="150" font-size="64" font-weight="800" fill="#0b2239">Dokumentportalen</text>
-    <text id="foretag" x="274" y="200" font-size="24" font-weight="800" letter-spacing="7" fill="#0f9b8e">TADGA AB</text>
+<svg xmlns="http://www.w3.org/2000/svg" width="100mm" height="62mm" viewBox="0 0 1000 620" role="img" aria-label="TADGA AB – Dokumentportalen">
+  <!-- Redigerbart tryckoriginal. Alla symbolbanor kan redigeras separat.
+       Textobjekt: Inter ExtraBold 800 och Inter Regular 400 (SIL OFL).
+       Installera Inter eller konvertera text till banor innan tryck.
+       Palett: #073568 marinblå, #009db2 cyan, #ffffff vit.
+       Separat original: ändringar här påverkar inte appen. Ingen rasterbild. -->
+  <g id="varumaerke" transform="translate(116 -118) scale(1.5)"><!-- Approved reference: user's navy windshield and cyan bolt, redrawn as editable paths. -->
+  <rect width="512" height="512" rx="112" fill="#ffffff"/>
+  <path id="windshield-frame" d="M141 151Q256 144 371 151Q396 152 409 175L467 280Q478 301 455 310Q434 320 256 320Q78 320 57 310Q34 301 45 280L103 175Q116 152 141 151Z" fill="#073568"/>
+  <path id="windshield-glass" d="M142 169Q256 163 370 169Q384 170 393 186L447 283Q451 290 439 291L288 292Q281 292 273 303Q269 310 260 310Q252 310 248 300Q244 292 234 292L73 291Q61 290 65 283L119 186Q128 170 142 169Z" fill="#ffffff"/>
+  <path id="reflection-left" d="M139 188L101 235M165 188L127 235" fill="none" stroke="#ffffff" stroke-width="9" stroke-linecap="round"/>
+  <path id="lightning" d="M281 176Q287 171 284 181L268 218H299Q305 218 300 224L239 301Q232 310 237 297L253 251H223Q216 251 222 244Z" fill="#009db2"/></g>
+  <g id="ordmark" font-family="Inter, Arial, sans-serif" fill="#073568">
+    <text id="foretag" x="147.31" y="470" font-size="132" font-weight="800" letter-spacing="7">TADGA AB</text>
+    <text id="namn" x="185.67" y="557" font-size="72" font-weight="400" letter-spacing="2">Dokumentportalen</text>
   </g>
 </svg>

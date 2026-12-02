@@ -44,6 +44,7 @@ if ($requestedSkadeEditId !== '' && isset($portalPostError) && is_string($portal
     $skadeEditError = 'Posten har ändrats i Historik sedan du öppnade den. Ladda om den från Historik innan du fortsätter.';
 }
 $skadeEditMode = is_array($skadeEditRecord) && $skadeEditError === '';
+$skadeAwaitingSignature = $skadeEditMode && !empty($skadeEditRecord['signature_pending']);
 $skadeCustomerDone = $skadeCustomerMode && isset($_GET['done']) && is_string($_GET['done']) && $_GET['done'] === '1';
 $skadeCustomerError = '';
 if ($skadeCustomerMode) {
@@ -177,7 +178,7 @@ $skadePreviewTitle = $skadePdfValid ? 'Skapad PDF' : ($skadeTemplateExists ? 'Or
 $skadePreviewDescription = $skadePdfValid
     ? 'Kontrollera kundunderlaget i PDF:en. Verkstadsuppgifterna ska kompletteras.'
     : ($skadeTemplateExists ? 'Bilrutan originalblankett · ifyllbar PDF.' : 'Varken skapad PDF eller originalmall kunde visas.');
-$skadeMailStatus = isset($_GET['mail']) && is_string($_GET['mail']) && in_array($_GET['mail'], ['sent', 'failed', 'pending'], true) ? $_GET['mail'] : '';
+$skadeMailStatus = isset($_GET['mail']) && is_string($_GET['mail']) && in_array($_GET['mail'], ['sent', 'failed', 'pending', 'deferred'], true) ? $_GET['mail'] : '';
 if ($skadeMailStatus === '' && isset($_GET['email']) && is_string($_GET['email']) && $_GET['email'] === '1') {
     $skadeMailStatus = 'sent';
 }
@@ -203,6 +204,7 @@ if (!$skadeCustomerMode && $skadePdfValid && function_exists('load_skadeblankett
         }
         $skadeEmailRecordId = $candidateRecordId;
         $storedMailStatus = $skadeRecord['email_status'] ?? '';
+        if (!empty($skadeRecord['signature_pending'])) { $skadeMailStatus = 'deferred'; $skadeSignatureStatus = 'missing'; break; }
         if (!empty($skadeRecord['email_accepted']) || !empty($skadeRecord['email_sent']) || in_array($storedMailStatus, ['accepted', 'sent'], true)) {
             $skadeEmailSent = true;
             $skadeMailStatus = 'sent';
@@ -320,7 +322,7 @@ if (!$skadeCustomerMode && $skadeMailStatus === 'failed' && $skadeEmailRecordId 
     .skade-device-instructions { display:block; max-width:730px; margin:8px 0 0; color:#657985; font-size:.75rem; line-height:1.5; }
     .skade-hero-actions { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:9px; min-width:190px; }
     .skade-hero-actions .btn { min-height:42px; }
-    .skade-layout { display:grid; grid-template-columns:minmax(0,1.35fr) minmax(310px,.8fr); align-items:start; gap:20px; }
+    .skade-layout { display:grid; grid-template-columns:minmax(0,1fr); align-items:start; gap:20px; }
     .skade-main { min-width:0; }
     .skade-card { margin:0 0 16px; padding:21px; border:1px solid var(--sk-line); border-radius:16px; background:#fff; box-shadow:0 7px 22px rgba(16,57,73,.045); }
     .skade-card-head { display:flex; align-items:flex-start; gap:13px; margin:0 0 18px; }
@@ -540,7 +542,7 @@ if (!$skadeCustomerMode && $skadeMailStatus === 'failed' && $skadeEmailRecordId 
     <section class="skade-hero" aria-labelledby="skade-title">
         <div>
             <?php if ($skadeCustomerMode): ?>
-                <p class="skade-hero-kicker"><img class="skade-brand-mark" src="./skadeblankett-kund.php?view_file=assets/tadega-icon.svg&amp;v=windshield-1" width="64" height="64" alt=""> <?= ($portalLanguage ?? 'sv') === 'en' ? 'Auto glass · customer form' : 'Bilglas · kundformulär' ?></p>
+                <p class="skade-hero-kicker"><img class="skade-brand-mark" src="./skadeblankett-kund.php?view_file=assets/tadega-icon.svg&amp;v=windshield-2" width="64" height="64" alt=""> <?= ($portalLanguage ?? 'sv') === 'en' ? 'Auto glass · customer form' : 'Bilglas · kundformulär' ?></p>
                 <h2 id="skade-title"><?= $skadeCustomerDone ? (($portalLanguage ?? 'sv') === 'en' ? 'Thank you!' : 'Tack!') : (($portalLanguage ?? 'sv') === 'en' ? 'Complete the damage form' : 'Fyll i skadeblanketten') ?></h2>
                 <?php if (!$skadeCustomerDone): ?>
                 <p><?= ($portalLanguage ?? 'sv') === 'en' ? 'Fields marked * are required. Other fields are optional. In the final step, draw your signature.' : 'Fält märkta med * är obligatoriska. Övriga fält är frivilliga. I sista steget ritar du din signatur.' ?></p>
@@ -580,6 +582,13 @@ if (!$skadeCustomerMode && $skadeMailStatus === 'failed' && $skadeEmailRecordId 
         <?php endif; ?>
     </section>
 
+    <?php if (!$skadeCustomerMode): ?>
+        <div class="skade-kiosk-notice" id="skade-sign-later-help" role="note">
+            <strong><?= ($portalLanguage ?? 'sv') === 'en' ? 'Save here – sign on another device' : 'Spara här – signera på en annan enhet' ?></strong>
+            <p><?= ($portalLanguage ?? 'sv') === 'en' ? 'Complete the required details and choose Save – sign later without drawing a signature. Sign in to the same portal on the other device, open History, find the registration number and choose Open for signing. The unsigned copy is not emailed. A connection is required.' : 'Fyll i de obligatoriska uppgifterna och välj Spara – signera senare utan att rita en signatur. Logga in i samma portal på den andra enheten, öppna Historik, sök registreringsnumret och välj Öppna för signering. Den osignerade kopian mejlas inte. Nätanslutning krävs.' ?></p>
+            <a class="btn btn-outline" href="?tab=archive"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Find saved form in History' : 'Hitta sparad blankett i Historik' ?></a>
+        </div>
+    <?php endif; ?>
     <?php if ($skadeCustomerMode && $skadeCustomerError !== ''): ?>
         <div class="skade-kiosk-error" role="alert" aria-live="assertive"><?= h($skadeCustomerError) ?></div>
     <?php endif; ?>
@@ -597,11 +606,20 @@ if (!$skadeCustomerMode && $skadeMailStatus === 'failed' && $skadeEmailRecordId 
             <?php endif; ?>
             <a class="btn btn-outline" href="./skadeblankett-kund.php"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Start a new form' : 'Starta ny blankett' ?></a>
         </div>
+    <?php elseif (!$skadeCustomerMode && $skadeEditMode && $skadeMailStatus === 'deferred' && $skadePdfValid): ?>
+        <section class="skade-success" role="status" aria-live="polite">
+            <div class="skade-success-mark" aria-hidden="true">✓</div>
+            <div>
+                <h3><?= ($portalLanguage ?? 'sv') === 'en' ? 'Changes saved – still awaiting signature' : 'Ändringar sparade – väntar på signering' ?></h3>
+                <p><?= ($portalLanguage ?? 'sv') === 'en' ? 'A new unsigned PDF version has been saved and nothing was emailed. Open the same record from History on the other signed-in device to draw the signature.' : 'En ny osignerad PDF-version har sparats och inget mejl har skickats. Öppna samma post från Historik på den andra inloggade enheten för att rita signaturen.' ?></p>
+                <div class="skade-success-actions"><a class="btn btn-main" href="?tab=archive"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Go to History to sign' : 'Till Historik för signering' ?></a></div>
+            </div>
+        </section>
     <?php elseif (!$skadeCustomerMode && !$skadeEditMode && $skadePdfValid): ?>
         <section class="skade-success" role="status" aria-live="polite">
             <div class="skade-success-mark" aria-hidden="true">✓</div>
             <div>
-                <h3><?= $skadeWasUpdated ? 'Skadeblanketten är uppdaterad' : 'Kundunderlaget är klart' ?></h3>
+                <h3><?= $skadeMailStatus === 'deferred' ? 'Sparad – väntar på signering' : ($skadeWasUpdated ? 'Skadeblanketten är uppdaterad' : 'Kundunderlaget är klart') ?></h3>
                 <?php if ($skadeWasUpdated): ?>
                     <p>En ny PDF-version har skapats. Den tidigare versionen finns kvar under äldre versioner i Historik.</p>
                 <?php endif; ?>
@@ -612,7 +630,10 @@ if (!$skadeCustomerMode && $skadeMailStatus === 'failed' && $skadeEmailRecordId 
                         <?php if ($skadePdfTextFitFields): ?><p>Kontrollera dessa textrutor: <strong><?= h(implode(', ', $skadePdfTextFitFields)) ?></strong>.</p><?php endif; ?>
                     </div>
                 <?php endif; ?>
-                <?php if ($skadeSignatureStatus === 'drawn'): ?>
+                <?php if ($skadeMailStatus === 'deferred'): ?>
+                    <p>Blanketten är sparad utan signatur och inget mejl har skickats. Logga in på den andra enheten och välj Historik → Öppna för signering. Samma post får en ny PDF-version när kunden har signerat; den osignerade versionen finns kvar.</p>
+                    <a class="btn btn-main" href="?tab=archive">Till Historik för signering</a>
+                <?php elseif ($skadeSignatureStatus === 'drawn'): ?>
                     <p>Kund- och fordonsuppgifterna samt kundens ritade signatur finns på en kopia av originalblanketten. Verkstadsuppgifterna återstår att fylla i.</p>
                 <?php elseif ($skadeSignatureStatus === 'missing'): ?>
                     <p>Kund- och fordonsuppgifterna finns på en kopia av originalblanketten utan ritad signatur. Skriv ut PDF:en och låt kunden skriva under för hand innan blanketten används. Verkstadsuppgifterna återstår också att fylla i.</p>
@@ -671,7 +692,7 @@ if (!$skadeCustomerMode && $skadeMailStatus === 'failed' && $skadeEmailRecordId 
                 <?php if ($skadeCustomerMode): ?><small class="skade-help"><?= ($portalLanguage ?? 'sv') === 'en' ? '100% means required fields are filled in; the form is not sent until you press Send.' : '100 % betyder att de obligatoriska fälten är ifyllda. Blanketten skickas först när du trycker på Skicka.' ?></small><?php endif; ?>
             </div>
 
-            <form id="skade-form" data-validation-error="<?= $skadeValidationError ? '1' : '0' ?>" data-invalid-photos="<?= h(implode(' ', $portalSkadeInvalidPhotos ?? [])) ?>" data-signature-required="<?= $skadeCustomerMode ? '1' : '0' ?>" method="post" action="<?= h($skadeCustomerMode ? './skadeblankett-kund.php' : '?tab=skadeblankett') ?>" autocomplete="<?= $skadeCustomerMode ? 'off' : 'on' ?>">
+            <form id="skade-form" data-validation-error="<?= $skadeValidationError ? '1' : '0' ?>" data-invalid-photos="<?= h(implode(' ', $portalSkadeInvalidPhotos ?? [])) ?>" data-signature-required="<?= $skadeCustomerMode || $skadeAwaitingSignature ? '1' : '0' ?>" method="post" action="<?= h($skadeCustomerMode ? './skadeblankett-kund.php' : '?tab=skadeblankett') ?>" autocomplete="<?= $skadeCustomerMode ? 'off' : 'on' ?>">
                 <input type="hidden" name="action" value="generate_skadeblankett">
                 <input type="hidden" name="form_version" value="skade-customer-v4-photos">
                 <input type="hidden" name="skade_submission_token" value="<?= h($skadeSubmissionToken) ?>">
@@ -782,7 +803,7 @@ if (!$skadeCustomerMode && $skadeMailStatus === 'failed' && $skadeEmailRecordId 
                 <section class="skade-card"<?= $skadeCustomerMode ? ' id="skade-sign-stage" data-skade-step="signature"' : '' ?> aria-label="<?= h($skadeCustomerMode ? 'Bekräfta uppgifter' : 'Skapa kundunderlag') ?>">
                     <div class="skade-card-head"><span class="skade-step" aria-hidden="true">✓</span><div><h3<?= $skadeCustomerMode ? ' id="skade-sign-heading" tabindex="-1"' : '' ?>><?= $skadeCustomerMode ? 'Bekräfta uppgifterna' : 'Skapa kundunderlaget' ?></h3><p><?= $skadeCustomerMode ? 'Kontrollera att uppgifterna är riktiga. Rita din signatur och bekräfta innan du skickar.' : 'Skadedetaljer, åtgärd, utrustning, tilläggstjänster, betalning och datum lämnas utanför kundinmatningen och kompletteras av er.' ?></p></div></div>
                     <?php if ($skadeCustomerMode): ?><button class="btn btn-outline" type="button" id="skade-sign-back" hidden><?= ($portalLanguage ?? 'sv') === 'en' ? 'Back to review' : 'Tillbaka till granskning' ?></button><?php endif; ?>
-                    <div class="skade-signature" aria-labelledby="skade-signature-title">
+                    <div class="skade-signature" id="skade-signing-area" aria-labelledby="skade-signature-title">
                         <p class="skade-signature-title" id="skade-signature-title"><?= $skadeCustomerMode ? 'Din digitala signatur' : 'Kundens digitala signatur' ?> <?php if ($skadeCustomerMode): ?><span class="skade-required">*</span><?php else: ?><small><?= ($portalLanguage ?? 'sv') === 'en' ? '(optional)' : '(frivillig)' ?></small><?php endif; ?></p>
                         <p class="skade-signature-copy" id="skade-signature-help"><?= $skadeCustomerMode ? 'Skriv din namnteckning med finger eller Apple Pencil och lämna lite luft till rutans kanter. Tryck på Rensa signatur om du vill börja om.' : 'Låt kunden skriva sin signatur med finger eller penna och lämna lite luft till rutans kanter. Ritytan jämnar ut små ryck och ger djupblått bläck med naturlig breddvariation som en riktig penna; signaturen anpassas till originalrutans storlek i PDF:en. Lämna rutan tom för utskrift och handskriven underskrift.' ?></p>
                         <canvas id="skade-signature-pad" class="skade-signature-canvas" width="1600" height="460" role="img" aria-label="<?= h($skadeCustomerMode ? 'Rita din signatur här' : 'Rita kundens signatur här') ?>" aria-describedby="skade-signature-help skade-signature-status" tabindex="0"></canvas>
@@ -819,7 +840,10 @@ if (!$skadeCustomerMode && $skadeMailStatus === 'failed' && $skadeEmailRecordId 
                     <?php endif; ?>
                     <div class="skade-form-actions">
                         <p><?= $skadeCustomerMode ? 'Kontrollera att allt är rätt innan du skickar uppgifterna.' : 'PDF:en sparas privat i arkivet. Loggen innehåller inte kund-, fordons- eller försäkringsuppgifter.' ?></p>
-                        <button class="btn btn-main skade-submit" type="submit" <?= $skadeCustomerMode ? '' : 'data-mobile-action-dock' ?> <?= empty($csrfReady) || $skadeSubmissionBlocked || $skadeEditError !== '' ? 'disabled' : '' ?>><?= $skadeTextFitConfirmationRequired ? ($skadeCustomerMode ? 'Skicka ändå — texten är liten' : 'Fortsätt ändå — skapa PDF med liten text') : ($skadeCustomerMode ? 'Skicka blanketten' : ($skadeEditMode ? 'Spara ändringar och skapa ny PDF' : 'Skapa PDF för utskrift')) ?> <span aria-hidden="true">→</span></button>
+                        <?php if (!$skadeCustomerMode && !$skadeAwaitingSignature): ?>
+                            <button class="btn btn-outline" id="skade-save-sign-later" type="submit" name="signature_intent" value="later" <?= empty($csrfReady) || $skadeEditError !== '' ? 'disabled' : '' ?>><?= ($portalLanguage ?? 'sv') === 'en' ? 'Save – sign later' : 'Spara – signera senare' ?></button>
+                        <?php endif; ?>
+                        <button class="btn btn-main skade-submit" type="submit" <?= $skadeAwaitingSignature ? 'name="signature_intent" value="sign"' : '' ?> <?= $skadeCustomerMode ? '' : 'data-mobile-action-dock' ?> <?= empty($csrfReady) || $skadeSubmissionBlocked || $skadeEditError !== '' ? 'disabled' : '' ?>><?= $skadeTextFitConfirmationRequired ? ($skadeCustomerMode ? 'Skicka ändå — texten är liten' : 'Fortsätt ändå — skapa PDF med liten text') : ($skadeCustomerMode ? 'Skicka blanketten' : ($skadeAwaitingSignature ? 'Signera och spara ny PDF' : ($skadeEditMode ? 'Spara ändringar och skapa ny PDF' : 'Skapa PDF för utskrift'))) ?> <span aria-hidden="true">→</span></button>
                     </div>
                 </section>
             </form>
@@ -1503,7 +1527,8 @@ if (!$skadeCustomerMode && $skadeMailStatus === 'failed' && $skadeEmailRecordId 
             var expanded = false, ratio = 1, oldStyle = null, oldRole = card.getAttribute('role');
             function fitCanvas() {
                 if (!expanded) return;
-                var width = Math.max(100, Math.min(window.innerWidth - 48, (window.innerHeight - 180) * ratio));
+                // Full available width; short landscape viewports scroll instead of shrinking the signature.
+                var width = Math.max(100, window.innerWidth - 48);
                 canvas.style.setProperty('width', width + 'px', 'important');
                 canvas.style.setProperty('height', (width / ratio) + 'px', 'important');
                 signaturePad.resize();
@@ -1806,6 +1831,11 @@ if (!$skadeCustomerMode && $skadeMailStatus === 'failed' && $skadeEmailRecordId 
         <?php if ($skadeCustomerMode): ?>
         if (customerStep !== 'signature') { event.preventDefault(); openCustomerReview(); return; }
         <?php endif; ?>
+        if (event.submitter && event.submitter.value === 'later' && signatureInput && signatureInput.value) {
+            event.preventDefault();
+            setSignatureStatus(skMsg('En signatur finns redan. Använd knappen för att spara den signerade blanketten.', 'A signature already exists. Save the signed form instead.'), 'error');
+            return;
+        }
         validationAttempted = true;
         var firstInvalid = validateForm();
         if (firstInvalid) {

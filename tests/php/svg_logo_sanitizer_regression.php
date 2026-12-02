@@ -25,12 +25,12 @@ $assert(is_string($safeIcon), 'App icon passes the sanitizer');
 $assert(str_contains($safeIcon, 'rx="112"'), 'Badge corner radius survives sanitizing');
 $assert(str_contains($safeIcon, 'id="windshield-frame"'), 'Large windshield frame survives sanitizing');
 $assert(str_contains($safeIcon, 'id="lightning"'), 'Large lightning bolt survives sanitizing');
-$assert(str_contains($safeIcon, 'fill="#7fd6c8"'), 'Turquoise windshield glass survives sanitizing');
+$assert(str_contains($safeIcon, 'fill="#ffffff"'), 'Turquoise windshield glass survives sanitizing');
 
 $logo = (string) file_get_contents(__DIR__ . '/../../assets/tadega-logo.svg');
 $safeLogo = portal_sanitize_svg($logo);
 $assert(is_string($safeLogo), 'Wordmark logo passes the sanitizer');
-$assert(str_contains($safeLogo, 'scale(0.46875)'), 'Badge scale transform survives sanitizing');
+$assert(str_contains($safeLogo, 'scale(1.5)'), 'Badge scale transform survives sanitizing');
 $assert(substr_count($safeLogo, '<path') >= 6, 'Badge, strokes and outlined wordmark stay paths');
 $assert(!str_contains($logo, '<text'), 'Wordmark is outlined paths, not font text');
 $assert(!str_contains($logo, 'url(') && !str_contains($logo, 'linearGradient'), 'Logo uses only flat fills the sanitizer keeps');

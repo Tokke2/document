@@ -67,6 +67,7 @@ foreach (['2026-02-30','2026-00-10',['2026-01-02']] as $bad) {
 // image validation (covered separately by the PDF/customer suites).
 function portal_skade_is_customer_route(): bool { return $GLOBALS['customerMode']; }
 function portal_skade_get_action_token(...$args): array { return ['status'=>'pending']; }
+eval(extract_date_test_function('portal_skade_signature_intent_policy'));
 $handler = extract_date_test_function('portal_handle_skade_submission');
 $handler = substr($handler, 0, strpos($handler, '    $signatureRequired =')) . "    return \$clean;\n}";
 $handler = str_replace('function portal_handle_skade_submission(): bool', 'function test_skade_date_input(): array|bool', $handler);
