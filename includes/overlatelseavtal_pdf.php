@@ -45,24 +45,60 @@ function overlatelse_bolag_slug(string $bolag): string
  */
 function overlatelseavtal_field_map_for(string $bolag): array
 {
-    $defaultMap = [
-        'kund' => [
-            'namn' => ['label' => 'Namn', 'field' => 'namn_adress', 'kind' => 'multiline', 'x_mm' => 18.0, 'top_mm' => 48.0, 'width_mm' => 80.0, 'height_mm' => 24.0, 'font_pt' => 8.5],
+    /*
+     * Coordinates are measured against each template's real layout:
+     * - Trygg Hansa (ReportLab, Helvetica 10pt): label baselines extracted
+     *   from the content stream; values start after the label text.
+     * - Länsförsäkringar (Word/AcroForm): text-field rects from the PDF
+     *   form dictionary; values sit on the field baseline.
+     * y is measured from the top of the A4 page (297 mm).
+     */
+    $maps = [
+        'trygg-hansa' => [
+            'kund' => [
+                'namn' => ['label' => 'Namn', 'field' => 'namn_adress', 'kind' => 'line', 'x_mm' => 26.2, 'top_mm' => 45.5, 'width_mm' => 110.0, 'height_mm' => 8.0, 'font_pt' => 8.5],
+                'personnr' => ['label' => 'Personnummer', 'field' => 'person_orgnr', 'kind' => 'line', 'x_mm' => 40.7, 'top_mm' => 50.0, 'width_mm' => 80.0, 'height_mm' => 8.0, 'font_pt' => 8.5],
+            ],
+            'verkstad' => [
+                'foretagsnamn' => ['label' => 'F\xf6retagsnamn', 'field' => 'company_name', 'kind' => 'line', 'x_mm' => 39.5, 'top_mm' => 63.2, 'width_mm' => 80.0, 'height_mm' => 8.0, 'font_pt' => 8.5],
+                'orgnr' => ['label' => 'Organisationsnummer', 'field' => 'company_orgnr', 'kind' => 'line', 'x_mm' => 48.5, 'top_mm' => 66.6, 'width_mm' => 70.0, 'height_mm' => 8.0, 'font_pt' => 8.5],
+            ],
+            'fordon' => [
+                'skadenummer' => ['label' => 'Skadenummer', 'field' => 'skadenummer', 'kind' => 'line', 'x_mm' => 36.8, 'top_mm' => 87.8, 'width_mm' => 60.0, 'height_mm' => 8.0, 'font_pt' => 8.5],
+                'regnr' => ['label' => 'Registreringsnummer', 'field' => 'regnr', 'kind' => 'line', 'x_mm' => 45.6, 'top_mm' => 92.0, 'width_mm' => 60.0, 'height_mm' => 8.0, 'font_pt' => 8.5],
+            ],
+            'avtal' => [
+                'avtalsdatum' => ['label' => 'Avtalsdatum', 'field' => 'avtalsdatum', 'kind' => 'line', 'x_mm' => 140.0, 'top_mm' => 22.0, 'width_mm' => 50.0, 'height_mm' => 8.0, 'font_pt' => 8.5],
+            ],
+            'signatur' => [
+                'signature_png' => ['label' => 'Signatur', 'field' => 'signature_png', 'kind' => 'image', 'x_mm' => 46.0, 'top_mm' => 224.0, 'width_mm' => 60.0, 'height_mm' => 10.0],
+                'signature_date' => ['label' => 'P\xc3\xa5skrivet datum', 'field' => 'signature_date', 'kind' => 'line', 'x_mm' => 46.0, 'top_mm' => 236.0, 'width_mm' => 40.0, 'height_mm' => 8.0, 'font_pt' => 8.5],
+            ],
         ],
-        'fordon' => [
-            'regnr' => ['label' => 'Registreringsnummer', 'field' => 'regnr', 'kind' => 'line', 'x_mm' => 110.0, 'top_mm' => 48.0, 'width_mm' => 50.0, 'height_mm' => 8.0, 'font_pt' => 9.0],
-            'modell' => ['label' => 'Fabrikat och modell', 'field' => 'modell', 'kind' => 'line', 'x_mm' => 160.0, 'top_mm' => 48.0, 'width_mm' => 32.0, 'height_mm' => 8.0, 'font_pt' => 8.5],
-        ],
-        'avtal' => [
-            'forsakringsbolag' => ['label' => 'Försäkringsbolag', 'field' => 'forsakringsbolag', 'kind' => 'line', 'x_mm' => 18.0, 'top_mm' => 90.0, 'width_mm' => 80.0, 'height_mm' => 8.0, 'font_pt' => 8.5],
-            'skadenr' => ['label' => 'Skadenummer', 'field' => 'skadenummer', 'kind' => 'line', 'x_mm' => 100.0, 'top_mm' => 90.0, 'width_mm' => 70.0, 'height_mm' => 8.0, 'font_pt' => 8.5],
-            'avtalsdatum' => ['label' => 'Avtalsdatum', 'field' => 'avtalsdatum', 'kind' => 'line', 'x_mm' => 18.0, 'top_mm' => 102.0, 'width_mm' => 50.0, 'height_mm' => 8.0, 'font_pt' => 8.5],
-            'personnr' => ['label' => 'Person- / organisationsnummer', 'field' => 'person_orgnr', 'kind' => 'line', 'x_mm' => 70.0, 'top_mm' => 102.0, 'width_mm' => 60.0, 'height_mm' => 8.0, 'font_pt' => 8.5],
-            'telefon' => ['label' => 'Telefon', 'field' => 'telefon', 'kind' => 'line', 'x_mm' => 130.0, 'top_mm' => 102.0, 'width_mm' => 50.0, 'height_mm' => 8.0, 'font_pt' => 8.5],
-            'epost' => ['label' => 'E-post', 'field' => 'epost', 'kind' => 'line', 'x_mm' => 18.0, 'top_mm' => 114.0, 'width_mm' => 80.0, 'height_mm' => 8.0, 'font_pt' => 8.5],
-        ],
-        'signatur' => [
-            'signaturdatum' => ['label' => 'Påskrivet datum', 'field' => 'signature_date', 'kind' => 'line', 'x_mm' => 18.0, 'top_mm' => 250.0, 'width_mm' => 50.0, 'height_mm' => 8.0, 'font_pt' => 8.5],
+        'lansforsakringar' => [
+            'kund' => [
+                'namn' => ['label' => 'Namn', 'field' => 'namn_adress', 'kind' => 'line', 'x_mm' => 33.7, 'top_mm' => 52.9, 'width_mm' => 53.4, 'height_mm' => 6.2, 'font_pt' => 8.0],
+                'personnr' => ['label' => 'Personnummer', 'field' => 'person_orgnr', 'kind' => 'line', 'x_mm' => 44.8, 'top_mm' => 60.1, 'width_mm' => 53.4, 'height_mm' => 6.2, 'font_pt' => 8.0],
+            ],
+            'verkstad' => [
+                'foretagsnamn' => ['label' => 'F\xf6retagsnamn', 'field' => 'company_name', 'kind' => 'line', 'x_mm' => 43.7, 'top_mm' => 73.8, 'width_mm' => 52.4, 'height_mm' => 6.2, 'font_pt' => 8.0],
+                'orgnr' => ['label' => 'Organisationsnummer', 'field' => 'company_orgnr', 'kind' => 'line', 'x_mm' => 53.4, 'top_mm' => 81.4, 'width_mm' => 53.4, 'height_mm' => 6.2, 'font_pt' => 8.0],
+            ],
+            'fordon' => [
+                'regnr' => ['label' => 'Registreringsnummer', 'field' => 'regnr', 'kind' => 'line', 'x_mm' => 52.5, 'top_mm' => 109.9, 'width_mm' => 52.9, 'height_mm' => 6.2, 'font_pt' => 8.0],
+            ],
+            'marks' => [
+                'toyota' => ['label' => 'Toyota', 'field' => 'modell', 'kind' => 'mark', 'x_mm' => 37.3, 'top_mm' => 114.5, 'width_mm' => 5.0, 'height_mm' => 5.0],
+                'lexus' => ['label' => 'Lexus', 'field' => 'modell', 'kind' => 'mark', 'x_mm' => 48.4, 'top_mm' => 114.4, 'width_mm' => 5.0, 'height_mm' => 5.0],
+                'suzuki' => ['label' => 'Suzuki', 'field' => 'modell', 'kind' => 'mark', 'x_mm' => 58.7, 'top_mm' => 114.5, 'width_mm' => 5.0, 'height_mm' => 5.0],
+            ],
+            'avtal' => [
+                'avtalsdatum' => ['label' => 'Ort och datum', 'field' => 'avtalsdatum', 'kind' => 'line', 'x_mm' => 45.0, 'top_mm' => 205.9, 'width_mm' => 53.4, 'height_mm' => 6.9, 'font_pt' => 8.0],
+            ],
+            'signatur' => [
+                'signature_png' => ['label' => 'Signatur', 'field' => 'signature_png', 'kind' => 'image', 'x_mm' => 24.4, 'top_mm' => 207.0, 'width_mm' => 60.0, 'height_mm' => 10.0],
+                'signature_date' => ['label' => 'P\xc3\xa5skrivet datum', 'field' => 'signature_date', 'kind' => 'line', 'x_mm' => 95.0, 'top_mm' => 214.0, 'width_mm' => 40.0, 'height_mm' => 8.0, 'font_pt' => 8.0],
+            ],
         ],
     ];
 
@@ -71,7 +107,25 @@ function overlatelseavtal_field_map_for(string $bolag): array
     if (is_array($globalMaps) && isset($globalMaps[$slug]) && is_array($globalMaps[$slug])) {
         return $globalMaps[$slug];
     }
-    return $defaultMap;
+    return $maps[$slug] ?? $maps['trygg-hansa'];
+}
+
+/**
+ * Draws a centred tick inside a checkbox when the field value contains the
+ * checkbox label (case-insensitive). Used by the Länsförsäkringar template's
+ * Fabrikat checkboxes; empty or non-matching values leave the box untouched.
+ */
+function overlatelse_pdf_mark(FPDF $pdf, mixed $value, float $xMm, float $topMm, float $widthMm, float $heightMm, string $label): void
+{
+    $text = strtolower(trim((string) $value));
+    $label = strtolower(trim($label));
+    if ($text === '' || $label === '' || strpos($text, $label) === false) {
+        return;
+    }
+    $size = min(9.0, ($heightMm * 72.0 / 25.4) * 0.82);
+    $pdf->SetFont('Arial', '', max(3.0, $size));
+    $pdf->SetXY($xMm, $topMm);
+    $pdf->Cell($widthMm, $heightMm, 'X', 0, 0, 'C', false, '', false);
 }
 
 /**
@@ -214,12 +268,8 @@ function overlatelseavtal_find_background(string $templatePath, string $bolag): 
             return $candidate;
         }
     }
-    // Fall back to the original PDF page as background when the renderer can
-    // import it directly (FPDF supports PDF pages via its own parser when the
-    // template has no AcroForm fields; otherwise the PNG render is required).
-    if (is_file($templatePath) && !is_link($templatePath) && strtolower(pathinfo($templatePath, PATHINFO_EXTENSION)) === 'pdf') {
-        return $templatePath;
-    }
+    // FPDF cannot import a PDF page as an image, so the rendered PNG template
+    // is required; the PDF itself is only used to verify template presence.
     return '';
 }
 
@@ -273,16 +323,7 @@ function create_overlatelseavtal_pdf_php(array $data, string $templatePath, stri
         $pdf->SetMargins(0, 0, 0);
         $pdf->SetAutoPageBreak(false, 0);
         $pdf->AddPage();
-        $isPng = strtolower(pathinfo($background, PATHINFO_EXTENSION)) === 'png';
-        if ($isPng) {
-            $pdf->Image($background, 0, 0, 210, 297, 'PNG');
-        } else {
-            // Import the original PDF page as the background. FPDF supports
-            // PDF page import only when the library build supports it; a
-            // missing renderer is reported through the same template_missing
-            // code so the staff form asks for a PNG render.
-            $pdf->Image($background, 0, 0, 210, 297, 'PDF');
-        }
+        $pdf->Image($background, 0, 0, 210, 297, 'PNG');
         $pdf->SetTextColor(20, 34, 46);
         $pdf->SetFont('Arial', '', 8.5);
 
@@ -299,7 +340,16 @@ function create_overlatelseavtal_pdf_php(array $data, string $templatePath, stri
                 $kind = (string) ($spec['kind'] ?? 'line');
                 $value = $data[$field] ?? '';
                 if ($kind === 'mark') {
-                    continue; // Marks are not used by the default maps yet.
+                    overlatelse_pdf_mark(
+                        $pdf,
+                        $value,
+                        (float) ($spec['x_mm'] ?? 0.0),
+                        (float) ($spec['top_mm'] ?? 0.0),
+                        (float) ($spec['width_mm'] ?? 5.0),
+                        (float) ($spec['height_mm'] ?? 5.0),
+                        isset($spec['label']) ? (string) $spec['label'] : $field
+                    );
+                    continue;
                 }
                 if ($kind === 'multiline') {
                     overlatelse_pdf_write_multiline(

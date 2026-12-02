@@ -3032,6 +3032,11 @@ function portal_handle_overlatelseavtal_submission(): bool
     $clean['bolag'] = $bolagKey;
     $clean['bolag_label'] = $bolagLabel;
 
+    // Company details from settings fill the workshop fields of both templates.
+    $overlatelseSettings = function_exists('load_settings') ? load_settings() : [];
+    $clean['company_name'] = is_string($overlatelseSettings['company_name'] ?? null) ? trim($overlatelseSettings['company_name']) : '';
+    $clean['company_orgnr'] = is_string($overlatelseSettings['company_orgnr'] ?? null) ? trim($overlatelseSettings['company_orgnr']) : '';
+
     $signatureRequired = $customerRoute;
     if ($signatureIntent === 'sign' || ($isEdit && !empty($editRecord['signature_pending']) && !$deferSignature)) {
         $signatureRequired = true;
@@ -4476,12 +4481,14 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
                 $portalPostError = 'Endast central admin kan ändra företagsinställningar.';
             } else {
                 $companyName = portal_post_text($_POST, 'company_name', 100);
+                $companyOrgnr = portal_post_text($_POST, 'company_orgnr', 20);
                 $skadeRecipient = portal_post_text($_POST, 'skade_recipient_email', 254);
-                if ($companyName === null || str_contains($companyName, "\n") || $skadeRecipient === null || ($skadeRecipient !== '' && !filter_var($skadeRecipient, FILTER_VALIDATE_EMAIL))) {
+                if ($companyName === null || str_contains($companyName, "\n") || $skadeRecipient === null || ($skadeRecipient !== '' && !filter_var($skadeRecipient, FILTER_VALIDATE_EMAIL)) || $companyOrgnr === null || str_contains($companyOrgnr, "\n")) {
                     portal_redirect('admin', 'company_settings_invalid');
                 }
                 $settings = load_settings();
                 $settings['company_name'] = $companyName;
+                $settings['company_orgnr'] = $companyOrgnr;
                 unset($settings['company_logo']); // Legacy overrides no longer affect the locked brand.
                 $settings['skade_recipient_email'] = $skadeRecipient;
                 if (!save_data(SETTINGS_FILE, $settings)) {

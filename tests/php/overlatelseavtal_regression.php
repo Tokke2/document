@@ -114,6 +114,62 @@ $check(str_contains($archive, '$overlatelseList'), 'The History tab loads the ov
 $check(str_contains($archive, 'Transfer agreements'), 'The History tab has a transfer agreements section.');
 $check(str_contains($archive, '?tab=overlatelseavtal&amp;edit_id='), 'History links to the overlåtelseavtal edit/signing form.');
 
+// --- Field map structure and real template coordinates --------------------
+require_once __DIR__ . '/../../includes/overlatelseavtal_pdf.php';
+$thMap = overlatelseavtal_field_map_for('trygg-hansa');
+$lfMap = overlatelseavtal_field_map_for('lansforsakringar');
+$check(isset($thMap['kund']['namn']['field']) && $thMap['kund']['namn']['field'] === 'namn_adress', 'TH map fills namn_adress');
+$check(isset($thMap['kund']['personnr']['field']) && $thMap['kund']['personnr']['field'] === 'person_orgnr', 'TH map fills person_orgnr');
+$check(isset($thMap['verkstad']['foretagsnamn']['field']) && $thMap['verkstad']['foretagsnamn']['field'] === 'company_name', 'TH map fills company_name');
+$check(isset($thMap['verkstad']['orgnr']['field']) && $thMap['verkstad']['orgnr']['field'] === 'company_orgnr', 'TH map fills company_orgnr');
+$check(isset($thMap['fordon']['regnr']['field']) && $thMap['fordon']['regnr']['field'] === 'regnr', 'TH map fills regnr');
+$check(isset($thMap['fordon']['skadenummer']['field']) && $thMap['fordon']['skadenummer']['field'] === 'skadenummer', 'TH map fills skadenummer');
+$check(isset($thMap['avtal']['avtalsdatum']['field']) && $thMap['avtal']['avtalsdatum']['field'] === 'avtalsdatum', 'TH map fills avtalsdatum');
+$check(isset($thMap['signatur']['signature_png']) && ($thMap['signatur']['signature_png']['kind'] ?? '') === 'image', 'TH signature_png is an image');
+$check(isset($thMap['signatur']['signature_date']['field']) && $thMap['signatur']['signature_date']['field'] === 'signature_date', 'TH signature_date filled');
+$thCoordsOk = true;
+foreach ($thMap as $section) {
+    if (!is_array($section)) { $thCoordsOk = false; break; }
+    foreach ($section as $spec) {
+        if (!is_array($spec) || !isset($spec['x_mm'], $spec['top_mm'])) { $thCoordsOk = false; }
+    }
+}
+$check($thCoordsOk, 'TH map has no empty coordinates');
+$check(isset($lfMap['kund']['namn']['field']) && $lfMap['kund']['namn']['field'] === 'namn_adress', 'LF map fills namn_adress');
+$check(isset($lfMap['kund']['personnr']['field']) && $lfMap['kund']['personnr']['field'] === 'person_orgnr', 'LF map fills person_orgnr');
+$check(isset($lfMap['verkstad']['foretagsnamn']['field']) && $lfMap['verkstad']['foretagsnamn']['field'] === 'company_name', 'LF map fills company_name');
+$check(isset($lfMap['verkstad']['orgnr']['field']) && $lfMap['verkstad']['orgnr']['field'] === 'company_orgnr', 'LF map fills company_orgnr');
+$check(isset($lfMap['fordon']['regnr']['field']) && $lfMap['fordon']['regnr']['field'] === 'regnr', 'LF map fills regnr');
+$check(isset($lfMap['avtal']['avtalsdatum']['field']) && $lfMap['avtal']['avtalsdatum']['field'] === 'avtalsdatum', 'LF map fills avtalsdatum');
+$check(isset($lfMap['signatur']['signature_png']) && ($lfMap['signatur']['signature_png']['kind'] ?? '') === 'image', 'LF signature_png is an image');
+$check(isset($lfMap['marks']['toyota']) && isset($lfMap['marks']['lexus']) && isset($lfMap['marks']['suzuki']), 'LF map has Toyota/Lexus/Suzuki marks');
+$check(($lfMap['marks']['toyota']['kind'] ?? '') === 'mark' && ($lfMap['marks']['lexus']['kind'] ?? '') === 'mark' && ($lfMap['marks']['suzuki']['kind'] ?? '') === 'mark', 'LF marks use mark kind');
+$check(function_exists('overlatelse_pdf_mark'), 'mark helper exists');
+
+// --- Real generation with both templates when present ----------------------
+$templateDir = realpath(__DIR__ . '/../../pdf/overlatelseavtal');
+$thTemplate = is_string($templateDir) ? $templateDir . '/Overlatelseavtal_Trygg-Hansa_Bilglas_Stenskott_Rutbyte.pdf' : '';
+$lfTemplate = is_string($templateDir) ? $templateDir . '/ÖVERLÄTELSEAVTAL AV FÖRSÄKRINGSERSÄTTNING LF.pdf' : '';
+$genData = ['namn_adress' => 'Test Kundn', 'person_orgnr' => '19800101-1234', 'company_name' => 'Test Verkstad AB', 'company_orgnr' => '5561234567', 'regnr' => 'ABC123', 'modell' => 'Lexus', 'avtalsdatum' => '2026-11-25', 'skadenummer' => 'SK-1', 'epost' => 't@example.com', 'telefon' => '070-1', 'signature_date' => '2026-11-25'];
+if (is_file($thTemplate) && is_file(__DIR__ . '/../../png/overlatelseavtal/trygg-hansa.png')) {
+    $thOut = __DIR__ . '/../../pdf/test-th-gen.pdf';
+    $r = create_overlatelseavtal_pdf_php($genData, $thTemplate, $thOut, 'trygg-hansa');
+    $check((bool) $r[0], 'TH PDF generation succeeds');
+    $check(is_file($thOut) && filesize($thOut) > 10000, 'TH PDF file written');
+    if (is_file($thOut)) { @unlink($thOut); }
+} else {
+    $check(false, 'TH template/PNG present for generation test');
+}
+if (is_file($lfTemplate) && is_file(__DIR__ . '/../../png/overlatelseavtal/lansforsakringar.png')) {
+    $lfOut = __DIR__ . '/../../pdf/test-lf-gen.pdf';
+    $r = create_overlatelseavtal_pdf_php($genData, $lfTemplate, $lfOut, 'lansforsakringar');
+    $check((bool) $r[0], 'LF PDF generation succeeds');
+    $check(is_file($lfOut) && filesize($lfOut) > 10000, 'LF PDF file written');
+    if (is_file($lfOut)) { @unlink($lfOut); }
+} else {
+    $check(false, 'LF template/PNG present for generation test');
+}
+
 if ($failures) {
     fwrite(STDERR, "FAIL (" . count($failures) . " of $checks checks):\n - " . implode("\n - ", $failures) . "\n");
     exit(1);

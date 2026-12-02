@@ -208,6 +208,7 @@ function load_settings(): array
         'admin_email' => '',
         'additional_emails' => [],
         'company_name' => '',
+        'company_orgnr' => '',
         'skade_recipient_email' => '',
         'low_stock_threshold' => 2,
         'quality_report_url' => '',
@@ -222,7 +223,7 @@ function load_settings(): array
 function save_settings(array $new): array
 {
     $current = load_settings();
-    $allowed = ['notification_email', 'admin_email', 'additional_emails', 'company_name', 'low_stock_threshold', 'quality_report_url'];
+    $allowed = ['notification_email', 'admin_email', 'additional_emails', 'company_name', 'company_orgnr', 'low_stock_threshold', 'quality_report_url'];
     $safe = [];
     foreach ($allowed as $key) {
         if (array_key_exists($key, $new)) {

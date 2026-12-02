@@ -58,7 +58,7 @@ $check(str_contains($staff, 'id="oa-signature-pad"'), 'Staff render has the sign
 $check(str_contains($staff, 'TadegaSignaturePad.attach'), 'Staff render wires the signature pad to signature_pad.js.');
 $check(str_contains($staff, 'id="oa-save-sign-later"'), 'Staff render offers save-and-sign-later.');
 $check(str_contains($staff, 'oa-pdf-preview') || str_contains($staff, 'oa-preview-details'), 'Staff render has a PDF preview area.');
-$check(str_contains($staff, 'Förhandsvisning saknas'), 'Staff render reports the missing template gracefully when no template file is in pdf/overlatelseavtal/.');
+$check(str_contains($staff, 'Originalavtal'), 'Staff render reports the template present in pdf/overlatelseavtal/.');
 
 // --- English render ---------------------------------------------------------
 $en = $render([], [], false);

@@ -424,6 +424,7 @@ if (is_array($releaseUpdateResult)) {
                 <input type="hidden" name="action" value="save_company_settings">
                 <?= csrf_field() ?>
                 <label><?= ($portalLanguage ?? 'sv') === 'en' ? 'Company name' : 'Företagsnamn' ?> <input class="settings-input" name="company_name" maxlength="100" value="<?= h($companySettings['company_name'] ?? '') ?>"></label>
+                <label><?= ($portalLanguage ?? 'sv') === 'en' ? 'Organisation number' : 'Organisationsnummer' ?> <input class="settings-input" name="company_orgnr" maxlength="20" value="<?= h($companySettings['company_orgnr'] ?? '') ?>"></label>
                 <p><?= ($portalLanguage ?? 'sv') === 'en' ? 'Logo locked: the approved windshield and lightning mark is used in every app. Editable print SVGs are available under Settings.' : 'Logotypen är låst: den godkända vindrutan med blixt används i alla appar. Redigerbara tryck-SVG:er finns under Inställningar.' ?></p>
                 <label><?= ($portalLanguage ?? 'sv') === 'en' ? 'Damage form recipient' : 'Mottagare för skadeblanketter' ?> <input class="settings-input" type="email" name="skade_recipient_email" maxlength="254" value="<?= h($companySettings['skade_recipient_email'] ?? '') ?>"></label>
                 <button class="btn btn-main" type="submit" <?= empty($csrfReady) ? 'disabled' : '' ?>><?= ($portalLanguage ?? 'sv') === 'en' ? 'Save company settings' : 'Spara företagsinställningar' ?></button>
