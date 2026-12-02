@@ -14,6 +14,14 @@ Kontrollerat efter `git fetch origin --prune`: GitHub listar `arena/a79f0d9d-doc
 
 Denna release publicerar branchregeln och granskningen, **inte** de separat beställda ändringarna för senare signering, signaturbredd eller logotyp/ikoner. Deras åtkomst-/designval stäms av före implementation.
 
+## GitHub-avtalsmallar med alla formuläret fyllda (0.0.40)
+
+Överlåtelseavtalet använder de **avtalsmall-PDF:er som nu ligger i repot** i `pdf/overlatelseavtal/` (committade, så de ingår i releasen). Både Trygg Hansa- och Länsförsäkringar-mallarna är fullt fyllbar: alla deras fält fylls från formuläret.
+
+- Nya formulärfält: **försäkringsnummer** (TH-mallen) och **namnförtydligande** (båda mallarna), tillsammans med de tidigare fälten namn, personnummer, företagsnamn, organisationsnummer, registreringsnummer, fabrikat, skadenummer, avtalsdatum, påskrivet datum och signatur.
+- **Multi-sidstöd:** Länsförsäkringar-mallens underskriftsområde och avtalsdatum ligger på sidan 2. Generatorn renderar båda sidorna från committade PNG-bakgrunder (`png/overlatelseavtal/lansforsakringar.png` och `lansforsakringar-p2.png`) och skriver varje värde på rätt sida; signaturplaceringen följer mallen.
+- Kontorskartan (`overlatelseavtal_field_map_for()`) innehåller verifierade koordinater för alla fält i båda mallarnas layout.
+
 ## Överlåtelseavtal-flik med Verifierade mallkoordinater (0.0.39)
 
 Personalen får en ny **Överlåtelseavtal**-flik för att fylla i överlåtelseavtal för försäkringsbolag och skapa PDF direkt i portalen. Fliken har underflikar för **Trygg Hansa** och **Länsförsäkringar** med varsitt formulär, ritad signatur, PDF-förhandsvisning, e-poståterförsök och en sektion i **Historik**. Kundrouten `overlatelseavtal-kund.php` öppnar formuläret i ett PWA-läge med route-scoped manifest.
