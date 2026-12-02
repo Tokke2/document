@@ -14,6 +14,12 @@ Kontrollerat efter `git fetch origin --prune`: GitHub listar `arena/a79f0d9d-doc
 
 Denna release publicerar branchregeln och granskningen, **inte** de separat beställda ändringarna för senare signering, signaturbredd eller logotyp/ikoner. Deras åtkomst-/designval stäms av före implementation.
 
+## Företagsfält förifyllda och valfria agreement-fält (0.0.41)
+
+- **Företagsnamn och organisationsnummer förifyllda, ej redigerbara:** en ny **Verkstadsuppgifter**-sektion i personalformuläret visar företagsnamn och organisationsnummer förifyllda från **Inställningar → Företag**. Fälten är read-only och skrivs ut på överlåtelseavtalet för **båda** mallarna (Trygg Hansa och Länsförsäkringar) direkt från inställningarna.
+- **Trygg Hansa:** **försäkringsnummer** och **skadenummer** visas som **valfria** fält (de skrivs bara på TH-mallen, som har dessa rader).
+- **Länsförsäkringar:** **avtalsdatum** (Ort och datum-raden på mallen) är **valfritt** — inga krav på avtalsdatum för LF, och datumvalidering tillåter tomt värde.
+
 ## GitHub-avtalsmallar med alla formuläret fyllda (0.0.40)
 
 Överlåtelseavtalet använder de **avtalsmall-PDF:er som nu ligger i repot** i `pdf/overlatelseavtal/` (committade, så de ingår i releasen). Både Trygg Hansa- och Länsförsäkringar-mallarna är fullt fyllbar: alla deras fält fylls från formuläret.

@@ -24,6 +24,9 @@ $overlatelseBolagLabel = $overlatelseBolag[$overlatelseActiveBolag][($portalLang
 
 $overlatelseAdminCanOmitAgreementDate = !$overlatelseCustomerMode && function_exists('portal_skade_admin_can_omit_accident_date')
     && portal_skade_admin_can_omit_accident_date();
+$overlatelseCompanySettings = function_exists('load_settings') ? load_settings() : [];
+$overlatelseCompanyName = is_string($overlatelseCompanySettings['company_name'] ?? null) ? trim($overlatelseCompanySettings['company_name']) : '';
+$overlatelseCompanyOrgnr = is_string($overlatelseCompanySettings['company_orgnr'] ?? null) ? trim($overlatelseCompanySettings['company_orgnr']) : '';
 $overlatelseTextFitConfirmationRequired = !empty($portalOverlatelseTextFitConfirmationRequired);
 $overlatelseEditAttempted = false;
 $overlatelseEditRecord = null;
@@ -479,6 +482,22 @@ if (!$overlatelseCustomerMode && $overlatelseMailStatus === 'failed' && $overlat
                     <input type="hidden" name="confirm_small_text" value="1">
                 <?php endif; ?>
 
+                <?php if (!$overlatelseCustomerMode): ?>
+                <section class="oa-card" aria-labelledby="oa-verkstad-heading">
+                    <div class="oa-card-head"><span class="oa-step">0</span><div><h3 id="oa-verkstad-heading"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Workshop details' : 'Verkstadsuppgifter' ?></h3><p><?= ($portalLanguage ?? 'sv') === 'en' ? 'Pre-filled from the company settings and printed on the agreement as-is. Not editable here.' : 'Förifyllda från företagsinställningarna och skrivs på avtalet som de är. Redigerbara här.' ?></p></div></div>
+                    <div class="oa-grid">
+                        <div class="oa-field">
+                            <label class="oa-label" for="oa-company-name"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Company name' : 'Företagsnamn' ?></label>
+                            <input id="oa-company-name" type="text" readonly value="<?= h($overlatelseCompanyName) ?>" style="background:#f3f7f8;color:#536974">
+                        </div>
+                        <div class="oa-field">
+                            <label class="oa-label" for="oa-company-orgnr"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Organisation number' : 'Organisationsnummer' ?></label>
+                            <input id="oa-company-orgnr" type="text" readonly value="<?= h($overlatelseCompanyOrgnr) ?>" style="background:#f3f7f8;color:#536974">
+                        </div>
+                    </div>
+                </section>
+                <?php endif; ?>
+
                 <section class="oa-card" aria-labelledby="oa-kund-heading">
                     <div class="oa-card-head"><span class="oa-step">1</span><div><h3 id="oa-kund-heading"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Customer details' : 'Kunduppgifter' ?></h3><p><?= ($portalLanguage ?? 'sv') === 'en' ? 'Enter the details exactly as they should appear on the agreement.' : 'Ange uppgifterna precis som de ska stå på avtalet.' ?></p></div></div>
                     <div class="oa-grid">
@@ -514,9 +533,9 @@ if (!$overlatelseCustomerMode && $overlatelseMailStatus === 'failed' && $overlat
                             <input id="oa-modell" name="o[modell]" maxlength="70" required value="<?= $overlatelseText('modell') ?>">
                         </div>
                         <div class="oa-field">
-                            <label class="oa-label" for="oa-avtalsdatum">Avtalsdatum <?php if ($overlatelseAdminCanOmitAgreementDate): ?><small>(frivilligt för admin)</small><?php else: ?><span class="oa-required">*</span><?php endif; ?></label>
+                            <label class="oa-label" for="oa-avtalsdatum">Avtalsdatum <?php if ($overlatelseAdminCanOmitAgreementDate || $overlatelseActiveBolag === 'lansforsakringar'): ?><small>(frivilligt)</small><?php else: ?><span class="oa-required">*</span><?php endif; ?></label>
                             <div style="display:flex;align-items:stretch;gap:8px">
-                                <input id="oa-avtalsdatum" name="o[avtalsdatum]" type="text" inputmode="<?= $overlatelseCustomerMode ? 'numeric' : 'text' ?>" maxlength="32" autocomplete="off" placeholder="2026-03-21, 21.03.2026 eller 260321" <?= $overlatelseAdminCanOmitAgreementDate ? '' : 'required' ?> value="<?= $overlatelseText('avtalsdatum') ?>">
+                                <input id="oa-avtalsdatum" name="o[avtalsdatum]" type="text" inputmode="<?= $overlatelseCustomerMode ? 'numeric' : 'text' ?>" maxlength="32" autocomplete="off" placeholder="2026-03-21, 21.03.2026 eller 260321" <?= ($overlatelseAdminCanOmitAgreementDate || $overlatelseActiveBolag === 'lansforsakringar') ? '' : 'required' ?> value="<?= $overlatelseText('avtalsdatum') ?>">
                                 <div class="skade-calendar-trigger">
                                     <svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"></rect><path d="M16 3v4M8 3v4M3 10h18M8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01"></path></svg>
                                     <input class="skade-calendar-input" id="oa-avtalsdatum-picker" type="date" aria-label="Välj avtalsdatum i kalendern" tabindex="0" value="<?= $overlatelseText('avtalsdatum') ?>">
@@ -524,6 +543,7 @@ if (!$overlatelseCustomerMode && $overlatelseMailStatus === 'failed' && $overlat
                             </div>
                             <small class="oa-help"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Enter six or eight digits, or pick a date in the calendar.' : 'Skriv sex eller åtta siffror, eller välj i kalendern.' ?></small>
                         </div>
+                        <?php if ($overlatelseActiveBolag === 'trygg-hansa'): ?>
                         <div class="oa-field">
                             <label class="oa-label" for="oa-skadenr"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Insurance / claim number' : 'Försäkrings- / skadenummer' ?> <small><?= ($portalLanguage ?? 'sv') === 'en' ? '(optional)' : '(valfritt)' ?></small></label>
                             <input id="oa-skadenr" name="o[skadenummer]" maxlength="80" value="<?= $overlatelseText('skadenummer') ?>">
@@ -532,6 +552,7 @@ if (!$overlatelseCustomerMode && $overlatelseMailStatus === 'failed' && $overlat
                             <label class="oa-label" for="oa-forsakringsnr"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Insurance policy number' : 'Försäkringsnummer' ?> <small><?= ($portalLanguage ?? 'sv') === 'en' ? '(optional)' : '(valfritt)' ?></small></label>
                             <input id="oa-forsakringsnr" name="o[forsakringsnummer]" maxlength="40" value="<?= $overlatelseText('forsakringsnummer') ?>">
                         </div>
+                        <?php endif; ?>
                     </div>
                 </section>
 
@@ -625,7 +646,7 @@ if (!$overlatelseCustomerMode && $overlatelseMailStatus === 'failed' && $overlat
 <script>
 (function () {
     'use strict';
-    var progressFields = ['oa-namn', 'oa-personnr', 'oa-telefon', 'oa-regnr', 'oa-modell', 'oa-avtalsdatum'];
+    var progressFields = ['oa-namn', 'oa-personnr', 'oa-telefon', 'oa-regnr', 'oa-modell']<?php if ($overlatelseActiveBolag !== 'lansforsakringar'): ?>, 'oa-avtalsdatum'<?php endif; ?>;
     var progressBar = document.getElementById('oa-progress-bar');
     var progressText = document.getElementById('oa-progress-text');
     function updateProgress() {
