@@ -38,6 +38,7 @@
         }
         if (!context) return null;
 
+        var fitInkToCanvas = options.fitInkToCanvas === true;
         var inkColor = typeof options.color === 'string' ? options.color : '#18385f';
         var baseWidthCssPx = Number.isFinite(Number(options.baseWidthCssPx)) ? clamp(Number(options.baseWidthCssPx), 0.5, 6) : 1.9;
         // Speed-based width dynamics. The classic defaults keep existing forms
@@ -186,8 +187,10 @@
             if (!Number.isFinite(tiltX)) tiltX = 0;
             if (!Number.isFinite(tiltY)) tiltY = 0;
             return {
-                x: clamp((clientX - rect.left) * scale.x, 0, canvas.width),
-                y: clamp((clientY - rect.top) * scale.y, 0, canvas.height),
+                // Captured points may be outside the visual edge. Keep their
+                // coordinates so the complete stroke can be fitted on redraw.
+                x: fitInkToCanvas ? (clientX - rect.left) * scale.x : clamp((clientX - rect.left) * scale.x, 0, canvas.width),
+                y: fitInkToCanvas ? (clientY - rect.top) * scale.y : clamp((clientY - rect.top) * scale.y, 0, canvas.height),
                 clientX: clientX,
                 clientY: clientY,
                 time: time,
@@ -473,6 +476,47 @@
             context.drawImage(baseImage, (canvas.width - width) / 2, (canvas.height - height) / 2, width, height);
         }
 
+        // Conservatively bound Bézier control points as well as pen width.
+        // Scale the whole recorded signature uniformly only when it would cross
+        // the safety margin; never crop or alter the actual recorded strokes.
+        function inkFitTransform() {
+            var minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity, maxWidth = 0;
+            function include(x, y) {
+                minX = Math.min(minX, x); maxX = Math.max(maxX, x);
+                minY = Math.min(minY, y); maxY = Math.max(maxY, y);
+            }
+            function includeStroke(stroke) {
+                if (!stroke || !stroke.points) return;
+                var points = stroke.points;
+                for (var i = 0; i < points.length; i++) {
+                    var p = points[i]; include(p.x, p.y); maxWidth = Math.max(maxWidth, p.width || 0);
+                    if (i + 1 >= points.length || points[i + 1].breakBefore) continue;
+                    var p0 = points[Math.max(0, i - 1)], p2 = points[i + 1], p3 = points[Math.min(points.length - 1, i + 2)];
+                    include(p.x + (p2.x - p0.x) / 6, p.y + (p2.y - p0.y) / 6);
+                    include(p2.x - (p3.x - p.x) / 6, p2.y - (p3.y - p.y) / 6);
+                }
+            }
+            if (baseImage && (baseImage.naturalWidth || baseImage.width) && (baseImage.naturalHeight || baseImage.height)) {
+                var iw = baseImage.naturalWidth || baseImage.width, ih = baseImage.naturalHeight || baseImage.height;
+                var f = Math.min(Math.max(1, canvas.width - basePadding * 2) / iw, Math.max(1, canvas.height - basePadding * 2) / ih);
+                include((canvas.width - iw * f) / 2, (canvas.height - ih * f) / 2);
+                include((canvas.width + iw * f) / 2, (canvas.height + ih * f) / 2);
+            }
+            for (var i = 0; i < strokes.length; i++) includeStroke(strokes[i]);
+            includeStroke(activeStroke);
+            if (!Number.isFinite(minX)) return { scale: 1, x: 0, y: 0 };
+            var margin = Math.min(canvas.width / 4, canvas.height / 4, Math.max(3, canvasScale().mean * 4));
+            var radius = Math.max(1, maxWidth / 2) + 2;
+            minX -= radius; minY -= radius; maxX += radius; maxY += radius;
+            if (minX >= margin && minY >= margin && maxX <= canvas.width - margin && maxY <= canvas.height - margin) return { scale: 1, x: 0, y: 0 };
+            var factor = Math.min(1, (canvas.width - margin * 2) / Math.max(1, maxX - minX), (canvas.height - margin * 2) / Math.max(1, maxY - minY));
+            // Keep the drawing as close to the pen as possible: shift only as
+            // much as needed, rather than centering a small edge stroke.
+            var tx = clamp(0, margin - minX * factor, canvas.width - margin - maxX * factor);
+            var ty = clamp(0, margin - minY * factor, canvas.height - margin - maxY * factor);
+            return { scale: factor, x: tx, y: ty };
+        }
+
         function redraw() {
             renderPending = false;
             var scale = canvasScale();
@@ -485,6 +529,10 @@
             }
             context.imageSmoothingEnabled = true;
             if ('imageSmoothingQuality' in context) context.imageSmoothingQuality = 'high';
+            if (fitInkToCanvas) {
+                var fit = inkFitTransform();
+                context.setTransform(fit.scale, 0, 0, fit.scale, fit.x, fit.y);
+            }
             drawBaseImage();
             for (var i = 0; i < strokes.length; i++) drawStroke(strokes[i], true, scale);
             if (activeStroke) drawStroke(activeStroke, false, scale);
@@ -669,12 +717,19 @@
             var scaleX = newWidth / canvas.width;
             var scaleY = newHeight / canvas.height;
             var scaleWidth = Math.sqrt(scaleX * scaleY);
+            var offsetX = 0, offsetY = 0;
+            if (fitInkToCanvas) {
+                var uniform = Math.min(scaleX, scaleY);
+                offsetX = (newWidth - canvas.width * uniform) / 2;
+                offsetY = (newHeight - canvas.height * uniform) / 2;
+                scaleX = uniform; scaleY = uniform; scaleWidth = uniform;
+            }
 
             function rescaleStroke(stroke) {
                 if (!stroke || !stroke.points) return;
                 for (var i = 0; i < stroke.points.length; i++) {
-                    stroke.points[i].x *= scaleX;
-                    stroke.points[i].y *= scaleY;
+                    stroke.points[i].x = stroke.points[i].x * scaleX + offsetX;
+                    stroke.points[i].y = stroke.points[i].y * scaleY + offsetY;
                     stroke.points[i].width *= scaleWidth;
                 }
             }

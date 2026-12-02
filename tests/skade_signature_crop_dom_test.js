@@ -29,6 +29,7 @@ const dom = new JSDOM(`<!doctype html><html><body class="skade-kiosk-mode">${htm
  }
 });
 const d=dom.window.document, canvas=d.querySelector('#skade-signature-pad'), input=d.querySelector('#skade-signature-png'), status=d.querySelector('#skade-signature-status');
+assert.equal(options.fitInkToCanvas, true, 'Damage-form pad opts in to fitting before export');
 function exportInk(points){ink=points;options.onEnd();}
 exportInk([[1,1,1],[100,60]]);
 assert.equal(input.value,'data:image/png;base64,TEST');
