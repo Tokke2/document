@@ -14,6 +14,12 @@ Kontrollerat efter `git fetch origin --prune`: GitHub listar `arena/a79f0d9d-doc
 
 Denna release publicerar branchregeln och granskningen, **inte** de separat beställda ändringarna för senare signering, signaturbredd eller logotyp/ikoner. Deras åtkomst-/designval stäms av före implementation.
 
+## Överlåtelseavtal-flik med Verifierade mallkoordinater (0.0.39)
+
+Personalen får en ny **Överlåtelseavtal**-flik för att fylla i överlåtelseavtal för försäkringsbolag och skapa PDF direkt i portalen. Fliken har underflikar för **Trygg Hansa** och **Länsförsäkringar** med varsitt formulär, ritad signatur, PDF-förhandsvisning, e-poståterförsök och en sektion i **Historik**. Kundrouten `overlatelseavtal-kund.php` öppnar formuläret i ett PWA-läge med route-scoped manifest.
+
+PDF-genereringen använder de uppladdade mall-PDF:erna i `pdf/overlatelseavtal/` som bakgrund. Eftersom FPDF inte kan importera PDF-sidor renderas varje mall till en committad PNG-bakgrund i `png/overlatelseavtal/<bolag-slug>.png` (150 DPI). Kontorskartan i `overlatelseavtal_field_map_for()` (`includes/overlatelseavtal_pdf.php`) innehåller nu **verifierade koordinater** hämtade från båda mallarnas layout (TH: ReportLab content-stream; LF: Word AcroForm-fält), omvandlade från PDF-points (botten-upp) till mm (topp-ned). Inga placeholder-koordinater kvarstår. LF-mallens Fabrikat-kryss (Toyota/Lexus/Suzuki) fylls automatiskt med ett matchande kryss. Företagsnamn och organisationsnummer (nytt inställningsfält under **Inställningar → Företag**) fyller Verkstad-fälten på båda mallarna.
+
 ## Spara – signera senare, full signaturbredd och logotyp (0.0.38)
 
 Personal sparar nu en skadeblankett utan signaturen genom den explicita knappen **Spara – signera senare**. Blanketten, formulärdata och PDF sparas privat med `email_status=awaiting_signature` och **inget mejl skickas**. Inloggad personal öppnar posten från **Historik → Öppna för signering** på en annan inloggad enhet, signerar, sparar och skapar en ny PDF-version; den osignerade versionen behålls. Kundläget har ingen sådan väg; en redan signerad post kan inte bli osignerad genom save-for-later. E-poståterförsök blockeras för poster som väntar på signering.
