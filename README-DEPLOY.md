@@ -14,6 +14,13 @@ Kontrollerat efter `git fetch origin --prune`: GitHub listar `arena/a79f0d9d-doc
 
 Denna release publicerar branchregeln och granskningen, **inte** de separat beställda ändringarna för senare signering, signaturbredd eller logotyp/ikoner. Deras åtkomst-/designval stäms av före implementation.
 
+## Signaturattrering och layoutjusteringar (0.0.42)
+
+- **Svenska texten i Verkstadsuppgifter-avsnittet** rättad från "Redigerbara här" till **"Ej redigerbara här"** —readonly-fälten är inte editable.
+- **Inline-styles på förifyllda företagsfält** ersatta med en `.oa-readonly` CSS-klass för konsistent utseende och lättareunderhåll.
+- **TH-mall:** signaturen och datumet **repositionerade** så att **påskrivet datum** och **namnförtydligande** inte överlappar (nu 259.7 mm och 249.2 mm top-down, separata rader).
+- **LF-mall:** signaturen, påskrivet datum och namnförtydligande **justerade** mot mallens layout (signatur 215.0 mm, datum 223.0 mm, namnförtydligande 231.0 mm på sida 2) — inga överlapp.
+
 ## Företagsfält förifyllda och valfria agreement-fält (0.0.41)
 
 - **Företagsnamn och organisationsnummer förifyllda, ej redigerbara:** en ny **Verkstadsuppgifter**-sektion i personalformuläret visar företagsnamn och organisationsnummer förifyllda från **Inställningar → Företag**. Fälten är read-only och skrivs ut på överlåtelseavtalet för **båda** mallarna (Trygg Hansa och Länsförsäkringar) direkt från inställningarna.

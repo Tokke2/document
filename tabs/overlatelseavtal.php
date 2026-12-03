@@ -208,6 +208,7 @@ if (!$overlatelseCustomerMode && $overlatelseMailStatus === 'failed' && $overlat
     .oa-grid-three { grid-template-columns:repeat(3,minmax(0,1fr)); }
     .oa-field { min-width:0; }
     .oa-field-wide { grid-column:1/-1; }
+    .oa-readonly { background:#f3f7f8!important; color:#536974!important; cursor:default; }
     .oa-label { display:block; margin:0 0 6px; color:#344957; font-size:.8rem; font-weight:760; }
     .oa-label small { color:#87949d; font-size:.72rem; font-weight:500; }
     .oa-field input:not([type=checkbox]):not([type=radio]), .oa-field select, .oa-field textarea { display:block; width:100%; min-height:43px; padding:10px 12px; border:1px solid #ccd8de; border-radius:10px; background:#fff; color:#172d3a; font:inherit; font-size:.9rem; box-shadow:inset 0 1px 1px rgba(16,57,73,.025); transition:border-color .15s,box-shadow .15s; }
@@ -484,15 +485,15 @@ if (!$overlatelseCustomerMode && $overlatelseMailStatus === 'failed' && $overlat
 
                 <?php if (!$overlatelseCustomerMode): ?>
                 <section class="oa-card" aria-labelledby="oa-verkstad-heading">
-                    <div class="oa-card-head"><span class="oa-step">0</span><div><h3 id="oa-verkstad-heading"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Workshop details' : 'Verkstadsuppgifter' ?></h3><p><?= ($portalLanguage ?? 'sv') === 'en' ? 'Pre-filled from the company settings and printed on the agreement as-is. Not editable here.' : 'Förifyllda från företagsinställningarna och skrivs på avtalet som de är. Redigerbara här.' ?></p></div></div>
+                    <div class="oa-card-head"><span class="oa-step">0</span><div><h3 id="oa-verkstad-heading"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Workshop details' : 'Verkstadsuppgifter' ?></h3><p><?= ($portalLanguage ?? 'sv') === 'en' ? 'Pre-filled from the company settings and printed on the agreement as-is. Not editable here.' : 'Förifyllda från företagsinställningarna och skrivs på avtalet som de är. Ej redigerbara här.' ?></p></div></div>
                     <div class="oa-grid">
                         <div class="oa-field">
                             <label class="oa-label" for="oa-company-name"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Company name' : 'Företagsnamn' ?></label>
-                            <input id="oa-company-name" type="text" readonly value="<?= h($overlatelseCompanyName) ?>" style="background:#f3f7f8;color:#536974">
+                            <input id="oa-company-name" type="text" readonly value="<?= h($overlatelseCompanyName) ?>" class="oa-readonly">
                         </div>
                         <div class="oa-field">
                             <label class="oa-label" for="oa-company-orgnr"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Organisation number' : 'Organisationsnummer' ?></label>
-                            <input id="oa-company-orgnr" type="text" readonly value="<?= h($overlatelseCompanyOrgnr) ?>" style="background:#f3f7f8;color:#536974">
+                            <input id="oa-company-orgnr" type="text" readonly value="<?= h($overlatelseCompanyOrgnr) ?>" class="oa-readonly">
                         </div>
                     </div>
                 </section>

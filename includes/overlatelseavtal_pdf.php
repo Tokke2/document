@@ -71,8 +71,8 @@ function overlatelseavtal_field_map_for(string $bolag): array
                 'regnr' => ['label' => 'Registreringsnummer', 'field' => 'regnr', 'kind' => 'line', 'x_mm' => 50.5, 'top_mm' => 90.7, 'width_mm' => 60.0, 'height_mm' => 8.0, 'font_pt' => 8.5, 'page' => 1],
             ],
             'signatur' => [
-                'signature_png' => ['label' => 'Signatur', 'field' => 'signature_png', 'kind' => 'image', 'x_mm' => 63.4, 'top_mm' => 230.0, 'width_mm' => 50.0, 'height_mm' => 12.0, 'page' => 1],
-                'signature_date' => ['label' => 'P\xc3\xa5skrivet datum', 'field' => 'signature_date', 'kind' => 'line', 'x_mm' => 26.2, 'top_mm' => 247.5, 'width_mm' => 40.0, 'height_mm' => 8.0, 'font_pt' => 8.5, 'page' => 1],
+                'signature_png' => ['label' => 'Signatur', 'field' => 'signature_png', 'kind' => 'image', 'x_mm' => 63.4, 'top_mm' => 237.0, 'width_mm' => 45.0, 'height_mm' => 6.0, 'page' => 1],
+                'signature_date' => ['label' => 'P\xc3\xa5skrivet datum', 'field' => 'signature_date', 'kind' => 'line', 'x_mm' => 26.2, 'top_mm' => 258.0, 'width_mm' => 50.0, 'height_mm' => 8.0, 'font_pt' => 8.5, 'page' => 1],
                 'namnfortydligande' => ['label' => 'Namnf\xf6rtydligande', 'field' => 'namnfortydligande', 'kind' => 'line', 'x_mm' => 45.2, 'top_mm' => 247.5, 'width_mm' => 80.0, 'height_mm' => 8.0, 'font_pt' => 8.5, 'page' => 1],
             ],
         ],
@@ -97,9 +97,9 @@ function overlatelseavtal_field_map_for(string $bolag): array
                 'avtalsdatum' => ['label' => 'Ort och datum', 'field' => 'avtalsdatum', 'kind' => 'line', 'x_mm' => 45.0, 'top_mm' => 205.1, 'width_mm' => 53.4, 'height_mm' => 6.9, 'font_pt' => 8.0, 'page' => 2],
             ],
             'signatur' => [
-                'signature_png' => ['label' => 'Signatur', 'field' => 'signature_png', 'kind' => 'image', 'x_mm' => 25.0, 'top_mm' => 205.0, 'width_mm' => 60.0, 'height_mm' => 15.0, 'page' => 2],
-                'signature_date' => ['label' => 'P\xc3\xa5skrivet datum', 'field' => 'signature_date', 'kind' => 'line', 'x_mm' => 25.0, 'top_mm' => 222.0, 'width_mm' => 40.0, 'height_mm' => 8.0, 'font_pt' => 8.0, 'page' => 2],
-                'namnfortydligande' => ['label' => 'Namnf\xf6rtydligande', 'field' => 'namnfortydligande', 'kind' => 'line', 'x_mm' => 24.4, 'top_mm' => 235.7, 'width_mm' => 150.0, 'height_mm' => 8.0, 'font_pt' => 8.0, 'page' => 2],
+                'signature_png' => ['label' => 'Signatur', 'field' => 'signature_png', 'kind' => 'image', 'x_mm' => 25.0, 'top_mm' => 215.0, 'width_mm' => 60.0, 'height_mm' => 7.0, 'page' => 2],
+                'signature_date' => ['label' => 'P\xc3\xa5skrivet datum', 'field' => 'signature_date', 'kind' => 'line', 'x_mm' => 25.0, 'top_mm' => 223.0, 'width_mm' => 40.0, 'height_mm' => 8.0, 'font_pt' => 8.0, 'page' => 2],
+                'namnfortydligande' => ['label' => 'Namnf\xf6rtydligande', 'field' => 'namnfortydligande', 'kind' => 'line', 'x_mm' => 24.4, 'top_mm' => 231.0, 'width_mm' => 150.0, 'height_mm' => 8.0, 'font_pt' => 8.0, 'page' => 2],
             ],
         ],
     ];
