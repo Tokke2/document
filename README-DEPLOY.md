@@ -14,6 +14,10 @@ Kontrollerat efter `git fetch origin --prune`: GitHub listar `arena/a79f0d9d-doc
 
 Denna release publicerar branchregeln och granskningen, **inte** de separat beställda ändringarna för senare signering, signaturbredd eller logotyp/ikoner. Deras åtkomst-/designval stäms av före implementation.
 
+## Skadedatum frivilligt för central admin på skadeblanketten (0.0.46)
+
+- **Skadedatum frivilligt för alla admins:** `portal_skade_admin_can_omit_accident_date()` utökades att också omfatta **centrala admins**. Tidigare kontrollades endast faktura-admin-rollen — centrala admins (som loggar in via den separata centrala admin-PIN) fick fortfarande skadedatum som obligatoriskt. Nu kan **alla admins** lämna skadedatum tomt; PDF:en sparas och skickas som vanligt.
+
 ## Adminpanel-underfliken alltid visible (0.0.45)
 
 - **Adminpanel-underfliken syns alltid i Inställningar:** Underfliken visas nu **oavsett** om användaren är inloggad som central admin. Användaren kan klicka på **Adminpanel** för att logga in eller se status — innehållet hanterar behörighetskontrollen internt.
