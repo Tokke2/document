@@ -38,7 +38,7 @@
         .pwa-install-help { position:absolute; z-index:30; top:calc(100% + 9px); right:0; width:min(300px,82vw); padding:12px 14px; border:1px solid var(--line); border-radius:12px; background:#fff; color:var(--ink); box-shadow:var(--shadow); font-size:.78rem; line-height:1.45; }
         .pwa-install-help[hidden] { display:none; }
         .tabs-wrap { position:sticky; top:0; z-index:20; border-bottom:1px solid var(--line); background:#fff; box-shadow:0 4px 14px rgba(16,57,73,.035); }
-        .tabs { display:flex; gap:7px; max-width:1440px; min-width:0; margin:0 auto; padding:7px clamp(10px,2.5vw,34px); overflow-x:auto; overscroll-behavior-x:contain; -webkit-overflow-scrolling:touch; scrollbar-width:thin; scroll-padding-inline:16px; }
+        .tabs { display:flex; flex-wrap:wrap; gap:7px; max-width:1440px; min-width:0; margin:0 auto; padding:7px clamp(10px,2.5vw,34px); overflow-x:auto; overscroll-behavior-x:contain; -webkit-overflow-scrolling:touch; scrollbar-width:thin; scroll-padding-inline:16px; }
         .tab-btn { display:inline-flex; align-items:center; gap:8px; min-height:42px; padding:9px 13px; border:1px solid transparent; border-radius:11px; background:transparent; color:#536b77; cursor:pointer; font:inherit; font-size:.81rem; font-weight:740; text-decoration:none; white-space:nowrap; touch-action:manipulation; transition:color .15s,border-color .15s,background .15s,box-shadow .15s; }
         .tab-btn:hover { border-color:#e0ecef; background:#f5fafb; color:var(--brand-dark); }
         .tab-btn.active { border-color:#cce3e8; background:var(--brand-soft); color:var(--brand-dark); box-shadow:inset 3px 0 0 var(--brand),0 2px 8px rgba(14,49,65,.04); }
