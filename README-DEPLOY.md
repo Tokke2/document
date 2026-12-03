@@ -14,6 +14,11 @@ Kontrollerat efter `git fetch origin --prune`: GitHub listar `arena/a79f0d9d-doc
 
 Denna release publicerar branchregeln och granskningen, **inte** de separat beställda ändringarna för senare signering, signaturbredd eller logotyp/ikoner. Deras åtkomst-/designval stäms av före implementation.
 
+## TH-overlåtelseavtal: modell och avtalsdatum inte längre obligatoriska (0.0.50)
+
+- **Server-side-validering fixad:** Submission-logiken i `index.php` krävde fortfarande **fabrikat och modell** och **avtalsdatum** för TH även efter att fälten doldes i formuläret (0.0.49). Nu är required-fälten **bolagsspecifika**: TH kräver endast namn, personnummer, registreringsnummer och namnförtydligande. LF kräver namn, personnummer, registreringsnummer, fabrikat/modell och avtalsdatum (admin kan lämna avtalsdatum tomt).
+- **E-posthantering:** Överlåtelseavtal-e-posten skickas redan på samma sätt som skadeblankett — bara till den bekräftade ägarinkorgen, ingen kundkopia, inga ytterligare mottagare. Inga ändringar behövdes här.
+
 ## TH-formuläret visar endast kravfjällen (0.0.49)
 
 - **TH (Trygg Hansa) formuläret reducerat:** Följande fält är nu **dold** för TH: telefon, e-post, fabrikat/modell och avtalsdatum. Formuläret visar endast de fält som krävs enligt mallspecifikationen:
