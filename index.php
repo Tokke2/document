@@ -3145,7 +3145,7 @@ function portal_handle_overlatelseavtal_submission(): bool
     }
 
     $requiredFields = ['namn_adress', 'person_orgnr', 'regnr', 'modell'];
-    if ($bolagKey === 'trygg-hansa') {
+    if ($bolagKey === 'trygg-hansa' && !$overlatelseAdminCanOmitAgreementDate) {
         $requiredFields[] = 'avtalsdatum';
     }
     if ($customerRoute) {
