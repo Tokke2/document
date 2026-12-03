@@ -207,8 +207,8 @@ function load_settings(): array
         'notification_email' => '',
         'admin_email' => '',
         'additional_emails' => [],
-        'company_name' => '',
-        'company_orgnr' => '',
+        'company_name' => 'Laxå Glasmästeri / Bilrutan Sverige',
+        'company_orgnr' => '5567368732',
         'skade_recipient_email' => '',
         'low_stock_threshold' => 2,
         'quality_report_url' => '',
@@ -217,6 +217,13 @@ function load_settings(): array
     // The portal now relies on upstream authentication; never expose or reuse
     // the old plaintext settings password.
     unset($settings['password'], $settings['password_hash']);
+    // Fill empty values from defaults so new company fields appear even on
+    // existing installations that already have a settings file with empties.
+    foreach ($defaults as $key => $default) {
+        if (is_string($default) && ($settings[$key] ?? '') === '') {
+            $settings[$key] = $default;
+        }
+    }
     return array_merge($defaults, $settings);
 }
 
@@ -707,7 +714,8 @@ function ensure_base_files(): void
             'notification_email' => '',
             'admin_email' => '',
             'additional_emails' => [],
-            'company_name' => '',
+            'company_name' => 'Laxå Glasmästeri / Bilrutan Sverige',
+            'company_orgnr' => '5567368732',
             'skade_recipient_email' => '',
             'low_stock_threshold' => 2,
         ],
