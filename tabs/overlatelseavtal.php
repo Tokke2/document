@@ -510,14 +510,18 @@ if (!$overlatelseCustomerMode && $overlatelseMailStatus === 'failed' && $overlat
                             <label class="oa-label" for="oa-personnr"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Personal / company identification number' : 'Personnummer / organisationsnummer' ?> <span class="oa-required">*</span></label>
                             <input id="oa-personnr" name="o[person_orgnr]" inputmode="numeric" maxlength="40" autocomplete="off" required value="<?= $overlatelseText('person_orgnr') ?>">
                         </div>
+                        <?php if ($overlatelseActiveBolag !== 'trygg-hansa'): ?>
                         <div class="oa-field">
                             <label class="oa-label" for="oa-telefon">Telefonnummer <?php if ($overlatelseCustomerMode): ?><span class="oa-required">*</span><?php else: ?><small><?= ($portalLanguage ?? 'sv') === 'en' ? '(optional)' : '(frivilligt)' ?></small><?php endif; ?></label>
                             <input id="oa-telefon" name="o[telefon]" type="tel" inputmode="numeric" maxlength="40" autocomplete="<?= $overlatelseCustomerMode ? 'off' : 'tel' ?>" <?= $overlatelseCustomerMode ? 'required' : '' ?> value="<?= $overlatelseText('telefon') ?>">
                         </div>
+                        <?php endif; ?>
+                        <?php if ($overlatelseActiveBolag !== 'trygg-hansa'): ?>
                         <div class="oa-field oa-field-wide">
                             <label class="oa-label" for="oa-epost"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Email address' : 'E-postadress' ?> <small><?= ($portalLanguage ?? 'sv') === 'en' ? '(optional)' : '(frivillig)' ?></small></label>
                             <input id="oa-epost" name="o[epost]" type="email" inputmode="email" maxlength="254" autocomplete="<?= $overlatelseCustomerMode ? 'off' : 'email' ?>" value="<?= $overlatelseText('epost') ?>">
                         </div>
+                        <?php endif; ?>
                     </div>
                 </section>
 
@@ -529,10 +533,13 @@ if (!$overlatelseCustomerMode && $overlatelseMailStatus === 'failed' && $overlat
                             <input id="oa-regnr" name="o[regnr]" type="text" maxlength="12" pattern="[A-Za-z0-9 -]{2,12}" inputmode="text" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" required value="<?= $overlatelseText('regnr') ?>">
                             <small class="oa-help"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Example: ABC123. Letters are capitalized and spaces are removed automatically.' : 'Exempel: ABC123. Bokstäver blir versaler och mellanslag tas bort automatiskt.' ?></small>
                         </div>
+                        <?php if ($overlatelseActiveBolag !== 'trygg-hansa'): ?>
                         <div class="oa-field">
                             <label class="oa-label" for="oa-modell"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Make and model' : 'Fabrikat och modell' ?> <span class="oa-required">*</span></label>
                             <input id="oa-modell" name="o[modell]" maxlength="70" required value="<?= $overlatelseText('modell') ?>">
                         </div>
+                        <?php endif; ?>
+                        <?php if ($overlatelseActiveBolag !== 'trygg-hansa'): ?>
                         <div class="oa-field">
                             <label class="oa-label" for="oa-avtalsdatum">Avtalsdatum <?php if ($overlatelseAdminCanOmitAgreementDate || $overlatelseActiveBolag === 'lansforsakringar'): ?><small>(frivilligt)</small><?php else: ?><span class="oa-required">*</span><?php endif; ?></label>
                             <div style="display:flex;align-items:stretch;gap:8px">
@@ -544,6 +551,7 @@ if (!$overlatelseCustomerMode && $overlatelseMailStatus === 'failed' && $overlat
                             </div>
                             <small class="oa-help"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Enter six or eight digits, or pick a date in the calendar.' : 'Skriv sex eller åtta siffror, eller välj i kalendern.' ?></small>
                         </div>
+                        <?php endif; ?>
                         <?php if ($overlatelseActiveBolag === 'trygg-hansa'): ?>
                         <div class="oa-field">
                             <label class="oa-label" for="oa-skadenr"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Insurance / claim number' : 'Försäkrings- / skadenummer' ?> <small><?= ($portalLanguage ?? 'sv') === 'en' ? '(optional)' : '(valfritt)' ?></small></label>
@@ -582,8 +590,8 @@ if (!$overlatelseCustomerMode && $overlatelseMailStatus === 'failed' && $overlat
                             <small class="oa-help">Välj det datum då avtalet skrevs under. Lämna tomt om det inte är påskrivet — PDF:ens datumruta förblir då tom. Om en ritad signatur finns sätts dagens datum automatiskt.</small>
                         </div>
                         <div class="oa-field" style="margin-top:14px">
-                            <label class="oa-label" for="oa-namnfortydligande">Namnförtydligande <small><?= ($portalLanguage ?? 'sv') === 'en' ? '(optional)' : '(frivilligt)' ?></small></label>
-                            <input id="oa-namnfortydligande" name="o[namnfortydligande]" maxlength="80" autocomplete="off" value="<?= h($overlatelseText('namnfortydligande')) ?>">
+                            <label class="oa-label" for="oa-namnfortydligande">Namnförtydligande <?php if ($overlatelseActiveBolag === 'trygg-hansa'): ?><span class="oa-required">*</span><?php else: ?><small><?= ($portalLanguage ?? 'sv') === 'en' ? '(optional)' : '(frivilligt)' ?></small><?php endif; ?></label>
+                            <input id="oa-namnfortydligande" name="o[namnfortydligande]" maxlength="80" autocomplete="off" <?= $overlatelseActiveBolag === 'trygg-hansa' ? 'required' : '' ?> value="<?= h($overlatelseText('namnfortydligande')) ?>">
                             <small class="oa-help">Namnet i klar text under signaturen på avtalet. Syns i de mallarna som har en namnförtydligande-rad.</small>
                         </div>
                         <div style="display:flex;gap:10px;margin:13px 0 0;padding:11px 12px;border-radius:10px;background:#f3f7f8;color:#536974;font-size:.74rem">
@@ -647,7 +655,9 @@ if (!$overlatelseCustomerMode && $overlatelseMailStatus === 'failed' && $overlat
 <script>
 (function () {
     'use strict';
-    var progressFields = ['oa-namn', 'oa-personnr', 'oa-telefon', 'oa-regnr', 'oa-modell']<?php if ($overlatelseActiveBolag !== 'lansforsakringar'): ?>, 'oa-avtalsdatum'<?php endif; ?>;
+    var progressFields = ['oa-namn', 'oa-personnr', 'oa-regnr'];
+    <?php if ($overlatelseActiveBolag !== 'trygg-hansa'): ?>progressFields.push('oa-telefon'); progressFields.push('oa-modell');<?php if ($overlatelseActiveBolag !== 'lansforsakringar'): ?> progressFields.push('oa-avtalsdatum');<?php endif; ?><?php endif; ?>
+    <?php if ($overlatelseActiveBolag === 'trygg-hansa'): ?>progressFields.push('oa-namnfortydligande');<?php endif; ?>
     var progressBar = document.getElementById('oa-progress-bar');
     var progressText = document.getElementById('oa-progress-text');
     function updateProgress() {

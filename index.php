@@ -3145,8 +3145,11 @@ function portal_handle_overlatelseavtal_submission(): bool
     }
 
     $requiredFields = ['namn_adress', 'person_orgnr', 'regnr', 'modell'];
-    if ($bolagKey === 'trygg-hansa' && !$overlatelseAdminCanOmitAgreementDate) {
-        $requiredFields[] = 'avtalsdatum';
+    if ($bolagKey === 'trygg-hansa') {
+        if (!$overlatelseAdminCanOmitAgreementDate) {
+            $requiredFields[] = 'avtalsdatum';
+        }
+        $requiredFields[] = 'namnfortydligande';
     }
     if ($customerRoute) {
         $requiredFields[] = 'telefon';
@@ -3155,6 +3158,7 @@ function portal_handle_overlatelseavtal_submission(): bool
         'namn_adress' => 'namn och adress', 'person_orgnr' => 'person-/organisationsnummer',
         'telefon' => 'telefonnummer', 'regnr' => 'registreringsnummer', 'modell' => 'fabrikat och modell',
         'avtalsdatum' => 'avtalsdatum',
+        'namnfortydligande' => 'namnförtydligande',
     ];
     $missingRequired = [];
     $missingRequiredFields = [];

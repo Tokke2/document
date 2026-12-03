@@ -53,7 +53,7 @@ $check(str_contains($staff, 'name="o[bolag]"'), 'Staff form carries the company 
 $check(str_contains($staff, 'name="o[regnr]"'), 'Staff form carries the registration number field.');
 $check(str_contains($staff, 'name="o[namn_adress]"'), 'Staff form carries the customer name/address field.');
 $check(str_contains($staff, 'name="o[person_orgnr]"'), 'Staff form carries the personal/company number field.');
-$check(str_contains($staff, 'name="o[avtalsdatum]"'), 'Staff form carries the agreement date field.');
+$check(!str_contains($staff, 'name="o[avtalsdatum]"'), 'TH staff form hides the agreement date field (only LF has it).');
 $check(str_contains($staff, 'id="oa-signature-pad"'), 'Staff render has the signature canvas.');
 $check(str_contains($staff, 'TadegaSignaturePad.attach'), 'Staff render wires the signature pad to signature_pad.js.');
 $check(str_contains($staff, 'id="oa-save-sign-later"'), 'Staff render offers save-and-sign-later.');
