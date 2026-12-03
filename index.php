@@ -3144,12 +3144,13 @@ function portal_handle_overlatelseavtal_submission(): bool
         return $reject('Ange ett giltigt signaturdatum eller lämna fältet tomt.', 'overlatelse.signature_date_invalid', ['signature_date']);
     }
 
-    $requiredFields = ['namn_adress', 'person_orgnr', 'regnr', 'modell'];
     if ($bolagKey === 'trygg-hansa') {
+        $requiredFields = ['namn_adress', 'person_orgnr', 'regnr', 'namnfortydligande'];
+    } else {
+        $requiredFields = ['namn_adress', 'person_orgnr', 'regnr', 'modell'];
         if (!$overlatelseAdminCanOmitAgreementDate) {
             $requiredFields[] = 'avtalsdatum';
         }
-        $requiredFields[] = 'namnfortydligande';
     }
     if ($customerRoute) {
         $requiredFields[] = 'telefon';
