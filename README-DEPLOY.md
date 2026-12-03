@@ -14,6 +14,11 @@ Kontrollerat efter `git fetch origin --prune`: GitHub listar `arena/a79f0d9d-doc
 
 Denna release publicerar branchregeln och granskningen, **inte** de separat beställda ändringarna för senare signering, signaturbredd eller logotyp/ikoner. Deras åtkomst-/designval stäms av före implementation.
 
+## Företagsdefault: Laxå Glasmästeri / Bilrutan Sverige (0.0.47)
+
+- **Företagsnamn och organisationsnummer som default:** `load_settings()` och `ensure_base_files()` har nu **default-värden** för företagsnamn (**Laxå Glasmästeri / Bilrutan Sverige**) och organisationsnummer (**5567368732**). Dessa fylls automatiskt i i överlåtelseavtal-formuläret, headern och inställningarna.
+- **Befintliga installationer:** `load_settings()` fyller nu tomma värden från defaults — om en befintlig `settings.json` har tomt `company_name`/`company_orgnr` fylls de automatiskt med de nya default-värdena vid nästa laddning.
+
 ## Skadedatum frivilligt för central admin på skadeblanketten (0.0.46)
 
 - **Skadedatum frivilligt för alla admins:** `portal_skade_admin_can_omit_accident_date()` utökades att också omfatta **centrala admins**. Tidigare kontrollades endast faktura-admin-rollen — centrala admins (som loggar in via den separata centrala admin-PIN) fick fortfarande skadedatum som obligatoriskt. Nu kan **alla admins** lämna skadedatum tomt; PDF:en sparas och skickas som vanligt.
