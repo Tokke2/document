@@ -14,6 +14,10 @@ Kontrollerat efter `git fetch origin --prune`: GitHub listar `arena/a79f0d9d-doc
 
 Denna release publicerar branchregeln och granskningen, **inte** de separat beställda ändringarna för senare signering, signaturbredd eller logotyp/ikoner. Deras åtkomst-/designval stäms av före implementation.
 
+## Adminpanel-fliken visible i navigeringen (0.0.43)
+
+- **Adminpanel-fliken i huvudmenyn:** `.tabs` i `assets/portal.css` fick `flex-wrap:wrap` — med 10 tabbarna och `overflow-x:auto` hamnade **Adminpanel** (den sista) utanför synfältet och krävde horisontell scrollning. Nu wrappar tabbarna till nästa rad så alla, inklusive Adminpanel, syns utan scrollning.
+
 ## Signaturattrering och layoutjusteringar (0.0.42)
 
 - **Svenska texten i Verkstadsuppgifter-avsnittet** rättad från "Redigerbara här" till **"Ej redigerbara här"** —readonly-fälten är inte editable.
