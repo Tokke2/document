@@ -14,6 +14,14 @@ Kontrollerat efter `git fetch origin --prune`: GitHub listar `arena/a79f0d9d-doc
 
 Denna release publicerar branchregeln och granskningen, **inte** de separat beställda ändringarna för senare signering, signaturbredd eller logotyp/ikoner. Deras åtkomst-/designval stäms av före implementation.
 
+## Adminpanel som underflika under Inställningar (0.0.44)
+
+- **Adminpanelen flyttad från toppflika till underflika:** Adminpanelen är nu en **underflika under Inställningar** istället för en separat toppflika i navigeringen. Anröpning via `?tab=admin` omdirigeras automatiskt till `?tab=settings&sub=admin`.
+- **Ny underfliksmeny i Inställningar:** Underfliksmenyn i Inställningar visar nu **Allmänt**, **Profiler** (vid tillgång) och **Adminpanel** (för centrala admins) — alle tre synliga beroende på behörigheter.
+- **Adminpanel-innehåll integrerat:** All admin-innehåll (health checks, GitHub-releasekontroll, företagsinställningar, PIN-hantering, SFTP-återställning) renderas nu som en undervy inom Inställningar-fliken med samma säkerhet och behörighetsbegränsningar.
+- **Header-genväg uppdaterad:** Genvägsknappen för Adminpanel i headern länkar nu till `?tab=settings&sub=admin`.
+- **Redirect-logik uppdaterad:** Alla `portal_redirect('admin')`-anrop omdirigeras nu till Inställningar-fliken; release-endpoints och meddelandekontroller uppdaterade för att hantera admin som underflika.
+
 ## Adminpanel-fliken visible i navigeringen (0.0.43)
 
 - **Adminpanel-fliken i huvudmenyn:** `.tabs` i `assets/portal.css` fick `flex-wrap:wrap` — med 10 tabbarna och `overflow-x:auto` hamnade **Adminpanel** (den sista) utanför synfältet och krävde horisontell scrollning. Nu wrappar tabbarna till nästa rad så alla, inklusive Adminpanel, syns utan scrollning.
