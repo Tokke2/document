@@ -180,7 +180,7 @@ $csrfAvailable = csrf_token() !== '';
         </div>
     <?php endif; ?>
 
-    <?php $settingsShowAdminSub = !empty($centralAdminCanAccess); ?>
+    <?php $settingsShowAdminSub = true; ?>
     <?php if ($settingsProfileApps !== [] || $settingsShowAdminSub): ?>
         <nav class="settings-subnav" aria-label="<?= ($portalLanguage ?? 'sv') === 'en' ? 'Settings views' : 'Inställningsvyer' ?>">
             <a href="?tab=settings" <?= $settingsSub === 'allmant' ? 'aria-current="page"' : '' ?>><?= ($portalLanguage ?? 'sv') === 'en' ? 'General' : 'Allmänt' ?></a>
@@ -350,13 +350,8 @@ $csrfAvailable = csrf_token() !== '';
         </div>
     <?php endif; ?>
 
-    <?php if ($settingsSub === 'admin' && !empty($centralAdminCanAccess)): ?>
+    <?php if ($settingsSub === 'admin'): ?>
         <?php require_once __DIR__ . '/admin.php'; ?>
-    <?php elseif ($settingsSub === 'admin' && empty($centralAdminCanAccess)): ?>
-        <section class="central-admin-card" aria-labelledby="admin-access-required-title">
-            <h2 id="admin-access-required-title"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Adminpanel access required' : 'Adminpanel-behörighet krävs' ?></h2>
-            <p><?= ($portalLanguage ?? 'sv') === 'en' ? 'You need to sign in as central administrator to view the Adminpanel.' : 'Du behöver logga in som central administratör för att se Adminpanelen.' ?></p>
-        </section>
     <?php endif; ?>
 
     <div class="settings-privacy-footer"><span aria-hidden="true">ⓘ</span><div>Adminpanelen använder en separat central admin-PIN för personalsidorna. Den ersätter inte Websupport/proxyns grundskydd; behåll det och testa att alla privata resurser nekas vid direkt åtkomst innan publicering.</div></div>
