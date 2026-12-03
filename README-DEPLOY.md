@@ -14,6 +14,10 @@ Kontrollerat efter `git fetch origin --prune`: GitHub listar `arena/a79f0d9d-doc
 
 Denna release publicerar branchregeln och granskningen, **inte** de separat beställda ändringarna för senare signering, signaturbredd eller logotyp/ikoner. Deras åtkomst-/designval stäms av före implementation.
 
+## Adminpanel-underfliken alltid visible (0.0.45)
+
+- **Adminpanel-underfliken syns alltid i Inställningar:** Underfliken visas nu **oavsett** om användaren är inloggad som central admin. Användaren kan klicka på **Adminpanel** för att logga in eller se status — innehållet hanterar behörighetskontrollen internt.
+
 ## Adminpanel som underflika under Inställningar (0.0.44)
 
 - **Adminpanelen flyttad från toppflika till underflika:** Adminpanelen är nu en **underflika under Inställningar** istället för en separat toppflika i navigeringen. Anröpning via `?tab=admin` omdirigeras automatiskt till `?tab=settings&sub=admin`.
