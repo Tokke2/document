@@ -1642,7 +1642,16 @@ function portal_skade_admin_can_omit_accident_date(): bool
         return false;
     }
     $invoiceUser = portal_invoice_auth_current_user();
-    return is_array($invoiceUser) && ($invoiceUser['role'] ?? '') === 'admin';
+    if (is_array($invoiceUser) && ($invoiceUser['role'] ?? '') === 'admin') {
+        return true;
+    }
+    if (function_exists('portal_central_admin_auth_current_user')) {
+        $centralAdmin = portal_central_admin_auth_current_user();
+        if (is_array($centralAdmin) && ($centralAdmin['must_change_pin'] ?? true) !== true) {
+            return true;
+        }
+    }
+    return false;
 }
 
 function portal_skade_submission_required_fields(bool $legacySubmission, bool $adminCanOmitAccidentDate): array
