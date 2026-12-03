@@ -57,7 +57,7 @@ if ($portalIsScopedPwa) {
 // separately; the customer register continues to share the invoice PIN session.
 // During first-admin setup, keep the default portal session for its CSRF token.
 $requestedSessionTab = isset($_GET['tab']) && is_string($_GET['tab']) ? $_GET['tab'] : 'protocol';
-if (!in_array($requestedSessionTab, ['protocol', 'search', 'invoice', 'skadeblankett', 'overlatelseavtal', 'files', 'archive', 'customers', 'settings', 'admin', 'calendar'], true)) {
+if (!in_array($requestedSessionTab, ['protocol', 'search', 'invoice', 'skadeblankett', 'overlatelseavtal', 'files', 'archive', 'customers', 'settings', 'calendar'], true)) {
     $requestedSessionTab = 'protocol';
 }
 $useProtocolSession = false;
@@ -222,11 +222,10 @@ $portalTabs = [
     'files' => ['PDF-arkiv', 'Hitta och hantera arkiverade dokument.'],
     'archive' => ['Historik', 'Överblick över sparade dokument och filer.'],
     'settings' => ['Inställningar', 'E-post och företagsinställningar.'],
-    'admin' => ['Adminpanel', 'Central behörighet och åtkomst till portalens personalsidor.'],
 ];
 
 if ($portalLanguage === 'en') {
-    $englishTabs = ['calendar'=>['Calendar','Your schedule and daily overview.'], 'protocol'=>['Service report','Create and save service reports.'], 'search'=>['Search','Search authorized documents and registers.'], 'invoice'=>['Invoice basis','Collect time, materials and amounts.'], 'skadeblankett'=>['Damage form','Complete the damage form and create a PDF.'], 'overlatelseavtal'=>['Transfer agreement','Complete the transfer agreement for insurers and create a PDF.'], 'files'=>['PDF archive','Find and manage archived documents.'], 'archive'=>['History','Overview of saved documents and files.'], 'settings'=>['Settings','Email and company settings.'], 'admin'=>['Administration','Central access and administration.']];
+    $englishTabs = ['calendar'=>['Calendar','Your schedule and daily overview.'], 'protocol'=>['Service report','Create and save service reports.'], 'search'=>['Search','Search authorized documents and registers.'], 'invoice'=>['Invoice basis','Collect time, materials and amounts.'], 'skadeblankett'=>['Damage form','Complete the damage form and create a PDF.'], 'overlatelseavtal'=>['Transfer agreement','Complete the transfer agreement for insurers and create a PDF.'], 'files'=>['PDF archive','Find and manage archived documents.'], 'archive'=>['History','Overview of saved documents and files.'], 'settings'=>['Settings','Email and company settings.'], ];
     $portalTabs = $englishTabs;
 }
 $activeTab = isset($_GET['tab']) && is_string($_GET['tab']) ? $_GET['tab'] : 'protocol';
@@ -246,13 +245,14 @@ $centralAdminSetupState = portal_central_admin_auth_setup_state();
 $centralAdminUser = !$portalIsScopedPwa ? portal_central_admin_auth_current_user() : null;
 $centralAdminNeedsPinChange = is_array($centralAdminUser) && ($centralAdminUser['must_change_pin'] ?? false) === true;
 $centralAdminCanAccess = !$portalIsScopedPwa && portal_central_admin_auth_can_access_personal_portal();
-if ($invoiceSetupState === 'unconfigured' && !$portalIsScopedPwa && $activeTab !== 'admin' && !$centralAdminCanAccess) {
+if ($invoiceSetupState === 'unconfigured' && !$portalIsScopedPwa && $activeTab !== 'admin' && $activeTab !== 'settings' && !$centralAdminCanAccess) {
     $activeTab = 'invoice';
 }
-if (!$portalIsScopedPwa && $activeTab === 'admin' && $centralAdminSetupState === 'unconfigured') {
+if (!$portalIsScopedPwa && ($activeTab === 'admin' || ($activeTab === 'settings' && ($_GET['sub'] ?? '') === 'admin')) && $centralAdminSetupState === 'unconfigured') {
     // After the existing invoice admin signs in, return here to finish the
     // one-time central-admin enrollment (also across first invoice setup).
-    $_SESSION['portal_invoice_login_return_tab'] = 'admin';
+    $_SESSION['portal_invoice_login_return_tab'] = 'settings';
+    $_SESSION['portal_invoice_login_return_sub'] = 'admin';
 }
 $isSkadeCustomerMode = in_array($activeTab, ['skadeblankett', 'overlatelseavtal'], true)
     && isset($_GET['mode']) && is_string($_GET['mode']) && $_GET['mode'] === 'customer'
@@ -330,14 +330,14 @@ $protocolAuthUser = ($invoiceSetupState === 'configured' || $centralAdminCanAcce
         ? portal_protocol_auth_current_user()
         : ($activeTab === 'search' ? portal_search_protocol_auth_user() : null))
     : null;
-$invoiceAuthUser = in_array($activeTab, ['invoice', 'customers', 'search', 'admin'], true)
+$invoiceAuthUser = in_array($activeTab, ['invoice', 'customers', 'search'], true)
     && ($invoiceSetupState !== 'unconfigured' || $centralAdminCanAccess)
     ? portal_invoice_auth_current_user()
     : null;
 
 function portal_redirect(string $tab, string $message = '', array $context = []): never
 {
-    $allowed = ['protocol', 'search', 'invoice', 'skadeblankett', 'files', 'archive', 'customers', 'settings', 'admin', 'calendar'];
+    $allowed = ['protocol', 'search', 'invoice', 'skadeblankett', 'files', 'archive', 'customers', 'settings', 'calendar'];
     if (!in_array($tab, $allowed, true)) {
         $tab = 'protocol';
     }
@@ -374,8 +374,8 @@ function portal_redirect(string $tab, string $message = '', array $context = [])
     exit;
 }
 
-if ($centralAdminNeedsPinChange && !$portalIsScopedPwa && $activeTab !== 'admin') {
-    portal_redirect('admin', 'central_admin_pin_expired');
+if ($centralAdminNeedsPinChange && !$portalIsScopedPwa && $activeTab !== 'admin' && !($activeTab === 'settings' && ($_GET['sub'] ?? '') === 'admin')) {
+    portal_redirect('settings', 'central_admin_pin_expired');
 }
 
 if ($activeTab === 'customers' && !is_array($invoiceAuthUser)) {
@@ -3729,7 +3729,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
         http_response_code(404);
         $portalPostError = 'Åtgärden finns inte i den här fristående formulärappen.';
     } elseif ($centralAdminNeedsPinChange && !in_array($action, ['central_admin_change_pin', 'central_admin_logout', 'portal_logout_all'], true)) {
-        portal_redirect('admin', 'central_admin_pin_expired');
+        portal_redirect('settings', 'central_admin_pin_expired');
     } elseif (
         $invoiceSetupState === 'unconfigured' && $action !== 'invoice_first_admin_setup' &&
         !$portalIsScopedPwa &&
@@ -3768,7 +3768,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
                 $portalPostError = $portalLanguage === 'en' ? 'Could not save. Check the form, access, storage and whether the item was changed elsewhere.' : 'Kunde inte spara. Kontrollera formulär, behörighet och lagring samt om arbetet ändrats på annat håll.';
             }
         } elseif (in_array($action, ['portal_release_check', 'portal_release_install', 'portal_release_install_latest'], true)) {
-            if ($activeTab !== 'admin' || $portalIsScopedPwa) {
+            if ($activeTab !== 'admin' && !($activeTab === 'settings' && ($_GET['sub'] ?? '') === 'admin') || $portalIsScopedPwa) {
                 http_response_code(404);
                 if (ob_get_level() > 0 && !headers_sent()) {
                     ob_clean();
@@ -3790,7 +3790,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
                 if (($portalReleaseResult['ok'] ?? false) === true) {
                     $marker = portal_github_release_install_marker(__DIR__, $portalReleaseResult['tag'], $portalReleaseResult['commit'], ($portalReleaseResult['code'] ?? '') === 'installed' ? 'installed' : 'already_current');
                     portal_github_release_record_manual_status(__DIR__, $portalReleaseResult, $releaseCheckStartedAt);
-                    portal_redirect('admin', $marker === null ? 'release_marker_error' : (($portalReleaseResult['code'] ?? '') === 'installed' ? 'release_install_success' : 'release_already_current'));
+                    portal_redirect('settings', $marker === null ? 'release_marker_error' : (($portalReleaseResult['code'] ?? '') === 'installed' ? 'release_install_success' : 'release_already_current'));
                 }
             } elseif ($action === 'portal_release_check') {
                 if (function_exists('set_time_limit')) {
@@ -3827,7 +3827,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
                     if (($portalReleaseResult['ok'] ?? false) === true) {
                         $marker = portal_github_release_install_marker(__DIR__, $review['tag'], $review['commit'], ($portalReleaseResult['code'] ?? '') === 'installed' ? 'installed' : 'already_current');
                         portal_github_release_record_manual_status(__DIR__, ['ok'=>true,'tag'=>$review['tag'],'commit'=>$review['commit']], $releaseCheckStartedAt);
-                        portal_redirect('admin', $marker === null ? 'release_marker_error' : (($portalReleaseResult['code'] ?? '') === 'installed' ? 'release_install_success' : 'release_already_current'));
+                        portal_redirect('settings', $marker === null ? 'release_marker_error' : (($portalReleaseResult['code'] ?? '') === 'installed' ? 'release_install_success' : 'release_already_current'));
                     }
                 }
             }
@@ -4027,17 +4027,17 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
                 : ($setupCode === 'setup_closed' ? 'invoice_setup_closed' : 'invoice_setup_storage_error');
             portal_redirect('invoice', $setupNotice);
         } elseif ($action === 'central_admin_enroll') {
-            if ($activeTab !== 'admin' || $portalIsScopedPwa) {
-                portal_redirect('admin');
+            if ($activeTab !== 'admin' && !($activeTab === 'settings' && ($_GET['sub'] ?? '') === 'admin') || $portalIsScopedPwa) {
+                portal_redirect('settings');
             }
             $newPin = isset($_POST['new_pin']) && is_string($_POST['new_pin']) ? $_POST['new_pin'] : '';
             $confirmPin = isset($_POST['pin_confirm']) && is_string($_POST['pin_confirm']) ? $_POST['pin_confirm'] : '';
             if (!hash_equals($newPin, $confirmPin)) {
-                portal_redirect('admin', 'central_admin_pin_mismatch');
+                portal_redirect('settings', 'central_admin_pin_mismatch');
             }
             $created = portal_central_admin_auth_enroll($newPin);
             if (($created['ok'] ?? false) === true) {
-                portal_redirect('admin', 'central_admin_setup_success');
+                portal_redirect('settings', 'central_admin_setup_success');
             }
             $enrollMessage = match ($created['code'] ?? '') {
                 'invalid_pin' => 'central_admin_pin_policy_error',
@@ -4046,16 +4046,16 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
                 'session_error' => 'central_admin_session_error',
                 default => 'central_admin_storage_error',
             };
-            portal_redirect('admin', $enrollMessage);
+            portal_redirect('settings', $enrollMessage);
         } elseif ($action === 'central_admin_login') {
-            if ($activeTab !== 'admin' || $portalIsScopedPwa) {
-                portal_redirect('admin');
+            if ($activeTab !== 'admin' && !($activeTab === 'settings' && ($_GET['sub'] ?? '') === 'admin') || $portalIsScopedPwa) {
+                portal_redirect('settings');
             }
             $centralPin = isset($_POST['central_pin']) && is_string($_POST['central_pin']) ? $_POST['central_pin'] : '';
             $login = portal_central_admin_auth_login($centralPin);
             TadegaRequestLogger::outcome(($login['ok'] ?? false) ? 'success' : 'failure');
             if (($login['ok'] ?? false) === true) {
-                portal_redirect('admin', ($login['must_change_pin'] ?? false) === true
+                portal_redirect('settings', ($login['must_change_pin'] ?? false) === true
                     ? 'central_admin_pin_expired'
                     : 'central_admin_login_success');
             }
@@ -4066,16 +4066,16 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
                 'forbidden' => 'central_admin_login_forbidden',
                 default => 'central_admin_login_failed',
             };
-            portal_redirect('admin', $loginMessage);
+            portal_redirect('settings', $loginMessage);
         } elseif ($action === 'central_admin_change_pin') {
-            if ($activeTab !== 'admin' || $portalIsScopedPwa) {
-                portal_redirect('admin');
+            if ($activeTab !== 'admin' && !($activeTab === 'settings' && ($_GET['sub'] ?? '') === 'admin') || $portalIsScopedPwa) {
+                portal_redirect('settings');
             }
             $currentPin = isset($_POST['current_pin']) && is_string($_POST['current_pin']) ? $_POST['current_pin'] : '';
             $newPin = isset($_POST['new_pin']) && is_string($_POST['new_pin']) ? $_POST['new_pin'] : '';
             $confirmPin = isset($_POST['pin_confirm']) && is_string($_POST['pin_confirm']) ? $_POST['pin_confirm'] : '';
             if (!hash_equals($newPin, $confirmPin)) {
-                portal_redirect('admin', 'central_admin_pin_mismatch');
+                portal_redirect('settings', 'central_admin_pin_mismatch');
             }
             $changed = portal_central_admin_auth_change_pin($currentPin, $newPin);
             $changeMessage = match ($changed['code'] ?? '') {
@@ -4088,13 +4088,13 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
                 'session_error' => 'central_admin_session_error',
                 default => 'central_admin_storage_error',
             };
-            portal_redirect('admin', $changeMessage);
+            portal_redirect('settings', $changeMessage);
         } elseif ($action === 'central_admin_logout') {
-            if ($activeTab !== 'admin' || $portalIsScopedPwa) {
-                portal_redirect('admin');
+            if ($activeTab !== 'admin' && !($activeTab === 'settings' && ($_GET['sub'] ?? '') === 'admin') || $portalIsScopedPwa) {
+                portal_redirect('settings');
             }
             portal_central_admin_auth_logout();
-            portal_redirect('admin', 'central_admin_logout');
+            portal_redirect('settings', 'central_admin_logout');
         } elseif ($action === 'protocol_pin_login') {
             if ($activeTab !== 'protocol') {
                 portal_redirect('protocol');
@@ -4480,7 +4480,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
                 portal_redirect($localActions[$action], '');
             }
         } elseif ($action === 'save_company_settings') {
-            if ($activeTab !== 'admin' || !$centralAdminCanAccess || $centralAdminNeedsPinChange || $portalIsScopedPwa) {
+            if ($activeTab !== 'admin' && !($activeTab === 'settings' && ($_GET['sub'] ?? '') === 'admin') || !$centralAdminCanAccess || $centralAdminNeedsPinChange || $portalIsScopedPwa) {
                 http_response_code(403);
                 $portalPostError = 'Endast central admin kan ändra företagsinställningar.';
             } else {
@@ -4488,7 +4488,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
                 $companyOrgnr = portal_post_text($_POST, 'company_orgnr', 20);
                 $skadeRecipient = portal_post_text($_POST, 'skade_recipient_email', 254);
                 if ($companyName === null || str_contains($companyName, "\n") || $skadeRecipient === null || ($skadeRecipient !== '' && !filter_var($skadeRecipient, FILTER_VALIDATE_EMAIL)) || $companyOrgnr === null || str_contains($companyOrgnr, "\n")) {
-                    portal_redirect('admin', 'company_settings_invalid');
+                    portal_redirect('settings', 'company_settings_invalid');
                 }
                 $settings = load_settings();
                 $settings['company_name'] = $companyName;
@@ -4496,10 +4496,10 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
                 unset($settings['company_logo']); // Legacy overrides no longer affect the locked brand.
                 $settings['skade_recipient_email'] = $skadeRecipient;
                 if (!save_data(SETTINGS_FILE, $settings)) {
-                    portal_redirect('admin', 'company_settings_error');
+                    portal_redirect('settings', 'company_settings_error');
                 }
                 TadegaPrivacyLogger::event('settings.updated');
-                portal_redirect('admin', 'company_settings_saved');
+                portal_redirect('settings', 'company_settings_saved');
             }
         } elseif ($action === 'save_settings') {
             $email = portal_post_text($_POST, 'notification_email', 254);
@@ -4917,7 +4917,7 @@ if ($portalLanguage === 'en') {
 }
 $msgKey = isset($_GET['msg']) && is_string($_GET['msg']) ? $_GET['msg'] : '';
 $notice = $noticeMessages[$msgKey] ?? '';
-if (str_starts_with($msgKey, 'release_') && ($activeTab !== 'admin' || !$centralAdminCanAccess)) {
+if (str_starts_with($msgKey, 'release_') && ($activeTab !== 'settings' || ($_GET['sub'] ?? '') !== 'admin' || !$centralAdminCanAccess)) {
     $notice = '';
 }
 $noticeTone = 'success';
@@ -5039,7 +5039,6 @@ $languageLink = static function (string $language): string {
             'archive' => '<svg class="tab-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3 2"/></svg>',
             'calendar' => '<svg class="tab-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M7.5 3v4M16.5 3v4M3.5 9h17M8 13h2M14 13h2M8 17h2"/></svg>',
             'settings' => '<svg class="tab-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1-1.8 3.1-.2-.1a1.7 1.7 0 0 0-1.9.1l-.2.1h-3.6l-.1-.2a1.7 1.7 0 0 0-1.7-1l-.2.1-3.1-1.8.1-.2a1.7 1.7 0 0 0-.1-1.9L7 15v-3.6l.2-.1a1.7 1.7 0 0 0 1-1.7l-.1-.2 1.8-3.1.2.1a1.7 1.7 0 0 0 1.9-.1l.2-.1h3.6l.1.2a1.7 1.7 0 0 0 1.7 1l.2-.1 3.1 1.8-.1.2a1.7 1.7 0 0 0 .1 1.9l.1.2V15z"/></svg>',
-            'admin' => '<svg class="tab-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3 5 6v5c0 4.6 2.8 7.7 7 10 4.2-2.3 7-5.4 7-10V6z"/><path d="m9.2 12.2 1.8 1.8 3.9-4"/></svg>',
         ];
 ?>
 <!doctype html>
@@ -5163,7 +5162,7 @@ $languageLink = static function (string $language): string {
             <span><span class="brand-name"><?= h($portalCompanyName) ?></span><span class="brand-caption"><?= h($portalIsScopedPwa ? $portalPwaName : 'Dokumentportalen') ?></span></span>
         </a>
         <div class="header-actions">
-            <?php if ($centralAdminCanAccess): ?><a class="btn header-admin-btn<?= $portalAdminUpdateTag !== null ? ' is-update' : '' ?>" href="<?= $portalAdminUpdateTag !== null ? '?tab=admin#central-admin-release-title' : '?tab=admin' ?>"<?= $portalAdminUpdateTag !== null ? ' aria-label="' . h(($portalLanguage ?? 'sv') === 'en' ? 'Update to release ' . $portalAdminUpdateTag : 'Uppdatera till release ' . $portalAdminUpdateTag) . '"' : '' ?>><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3 5 6v5c0 4.6 2.8 7.7 7 10 4.2-2.3 7-5.4 7-10V6z"/><path d="m9.2 12.2 1.8 1.8 3.9-4"/></svg><span><?= $portalAdminUpdateTag !== null ? (($portalLanguage ?? 'sv') === 'en' ? 'Update ' : 'Uppdatera ') . h($portalAdminUpdateTag) : (($portalLanguage ?? 'sv') === 'en' ? 'Admin' : 'Adminpanel') ?></span></a><?php endif; ?>
+            <?php if ($centralAdminCanAccess): ?><a class="btn header-admin-btn<?= $portalAdminUpdateTag !== null ? ' is-update' : '' ?>" href="<?= $portalAdminUpdateTag !== null ? '?tab=settings&amp;sub=admin#central-admin-release-title' : '?tab=settings&amp;sub=admin' ?>"<?= $portalAdminUpdateTag !== null ? ' aria-label="' . h(($portalLanguage ?? 'sv') === 'en' ? 'Update to release ' . $portalAdminUpdateTag : 'Uppdatera till release ' . $portalAdminUpdateTag) . '"' : '' ?>><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3 5 6v5c0 4.6 2.8 7.7 7 10 4.2-2.3 7-5.4 7-10V6z"/><path d="m9.2 12.2 1.8 1.8 3.9-4"/></svg><span><?= $portalAdminUpdateTag !== null ? (($portalLanguage ?? 'sv') === 'en' ? 'Update ' : 'Uppdatera ') . h($portalAdminUpdateTag) : (($portalLanguage ?? 'sv') === 'en' ? 'Admin' : 'Adminpanel') ?></span></a><?php endif; ?>
             <?php if (!$portalIsScopedPwa && (is_array(portal_central_admin_auth_current_user()) || is_array(portal_invoice_auth_current_user()) || is_array(portal_protocol_auth_current_user()))): ?><form method="post" action="?tab=<?= h($activeTab) ?>" class="header-logout-form"><?= csrf_field() ?><input type="hidden" name="action" value="portal_logout_all" /><button class="btn header-logout-btn" type="submit"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Log out' : 'Logga ut' ?></button></form><?php endif; ?>
             <span class="header-language"><a href="<?= h($languageLink('sv')) ?>" onclick="return confirm(<?= h(json_encode($languageChangeWarning, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT)) ?>)" lang="sv" <?= $portalLanguage === 'sv' ? 'aria-current="true"' : '' ?>>Svenska</a> · <a href="<?= h($languageLink('en')) ?>" onclick="return confirm(<?= h(json_encode($languageChangeWarning, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT)) ?>)" lang="en" <?= $portalLanguage === 'en' ? 'aria-current="true"' : '' ?>>English</a></span>
             <!-- App installation picker: only the full portal may link between apps. -->
@@ -5222,7 +5221,7 @@ $languageLink = static function (string $language): string {
     </div>
 </header>
 <?php endif; ?>
-<?php if (($invoiceSetupState !== 'unconfigured' || $activeTab === 'admin' || $centralAdminCanAccess) && !$isSkadeCustomerMode && !$portalIsScopedPwa): ?>
+<?php if (($invoiceSetupState !== 'unconfigured' || $centralAdminCanAccess) && !$isSkadeCustomerMode && !$portalIsScopedPwa): ?>
 <nav class="tabs-wrap" aria-label="<?= ($portalLanguage ?? 'sv') === 'en' ? 'Main menu' : 'Huvudmeny' ?>">
     <button class="btn portal-nav-toggle" id="portal-nav-toggle" type="button" aria-expanded="false" aria-controls="portal-main-menu" aria-label="<?= ($portalLanguage ?? 'sv') === 'en' ? 'Open main menu' : 'Öppna huvudmenyn' ?>">
         <span class="portal-nav-toggle-label"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span><?= ($portalLanguage ?? 'sv') === 'en' ? 'Main menu' : 'Huvudmeny' ?></span></span>
@@ -5366,7 +5365,7 @@ $languageLink = static function (string $language): string {
                         <?= portal_ui_badge(($invoiceAuthUser['role'] ?? '') === 'admin' ? 'Admin' : 'Personal', 'info') ?>
                     </div>
                     <?php if (($invoiceAuthUser['auth_source'] ?? '') === 'central_admin'): ?>
-                        <a class="btn btn-outline" href="?tab=admin"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Manage central administrator session' : 'Hantera central adminsession' ?></a>
+                        <a class="btn btn-outline" href="?tab=settings&amp;sub=admin"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Manage central administrator session' : 'Hantera central adminsession' ?></a>
                     <?php else: ?>
                         <form class="invoice-session-form" method="post" action="?tab=invoice">
                             <input type="hidden" name="action" value="invoice_pin_logout">
@@ -5377,6 +5376,11 @@ $languageLink = static function (string $language): string {
                 </div>
             <?php endif; ?>
             <?php
+            if ($activeTab === 'admin') {
+                // Adminpanel is now a sub-view of Settings
+                $activeTab = 'settings';
+                $_GET['sub'] = 'admin';
+            }
             $tabFile = __DIR__ . '/tabs/' . $activeTab . '.php';
             if (is_file($tabFile)) {
                 include $tabFile;

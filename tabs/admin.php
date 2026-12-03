@@ -420,7 +420,7 @@ if (is_array($releaseUpdateResult)) {
         <section class="central-admin-card" aria-labelledby="company-settings-title">
             <h2 id="company-settings-title"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Company and damage forms' : 'Företag och skadeblanketter' ?></h2>
             <p><?= ($portalLanguage ?? 'sv') === 'en' ? 'The company name appears in the portal header and invoice and service report views. The portal logo is fixed and cannot be replaced in the app. No damage form email is sent without a recipient.' : 'Företagsnamnet visas i portalens sidhuvud och faktura- och protokollvyer. Portalens logotyp är fast och kan inte ersättas i appen. Utan mottagare skickas inget skadeblankettmejl.' ?></p>
-            <form method="post" action="?tab=admin" class="central-admin-form central-admin-form-grid">
+            <form method="post" action="?tab=settings&amp;sub=admin" class="central-admin-form central-admin-form-grid">
                 <input type="hidden" name="action" value="save_company_settings">
                 <?= csrf_field() ?>
                 <label><?= ($portalLanguage ?? 'sv') === 'en' ? 'Company name' : 'Företagsnamn' ?> <input class="settings-input" name="company_name" maxlength="100" value="<?= h($companySettings['company_name'] ?? '') ?>"></label>
@@ -500,7 +500,7 @@ if (is_array($releaseUpdateResult)) {
                 <?php if ($releaseCriticalFailure): ?>
                     <div class="central-admin-release-result is-error" role="alert">Återställningen misslyckades. Använd inte uppdateraren igen förrän du har återställt från webbhotellets kända säkerhetskopia och verifierat appen manuellt.</div>
                 <?php else: ?>
-                    <form class="central-admin-actions central-admin-release-one-click" method="post" action="?tab=admin">
+                    <form class="central-admin-actions central-admin-release-one-click" method="post" action="?tab=settings&amp;sub=admin">
                         <input type="hidden" name="action" value="portal_release_install_latest">
                         <?= csrf_field() ?>
                         <button class="btn btn-main" type="submit" <?= !$csrfReady ? 'disabled' : '' ?>><?= ($portalLanguage ?? 'sv') === 'en' ? 'Update the app now' : 'Uppdatera appen nu' ?></button>
@@ -557,7 +557,7 @@ if (is_array($releaseUpdateResult)) {
                         <div class="central-admin-meta-row"><span><?= ($portalLanguage ?? 'sv') === 'en' ? 'Last changed' : 'Senast bytt' ?></span><strong><?= h(date('Y-m-d', (int) ($centralAdminUser['pin_changed_at'] ?? time()))) ?></strong></div>
                         <div class="central-admin-meta-row"><span><?= ($portalLanguage ?? 'sv') === 'en' ? 'Next change due' : 'Nästa byte senast' ?></span><strong><?= h(date('Y-m-d', (int) ($centralAdminUser['pin_changed_at'] ?? time()) + 20 * 86400)) ?></strong></div>
                     </div>
-                    <form class="central-admin-form" method="post" action="?tab=admin" autocomplete="off">
+                    <form class="central-admin-form" method="post" action="?tab=settings&amp;sub=admin" autocomplete="off">
                         <input type="hidden" name="action" value="central_admin_change_pin">
                         <?= csrf_field() ?>
                         <div><label for="central-admin-current-pin"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Current central PIN' : 'Nuvarande central PIN-kod' ?></label><input id="central-admin-current-pin" name="current_pin" type="password" maxlength="128" inputmode="text" autocomplete="off" required></div>
@@ -569,7 +569,7 @@ if (is_array($releaseUpdateResult)) {
                     </form>
                     <p class="central-admin-help">PIN-koden ska innehålla 6–10 siffror och får ha högst 2 valfria specialtecken ur <code>!@#$%&amp;*+-_=</code>. Inga bokstäver eller mellanslag. För bäst skydd: använd 10 siffror och 2 symboler. PIN-koden lagras som envägshash och visas aldrig i gränssnittet eller loggen.</p>
                     <div class="central-admin-actions">
-                        <form method="post" action="?tab=admin">
+                        <form method="post" action="?tab=settings&amp;sub=admin">
                             <input type="hidden" name="action" value="central_admin_logout">
                             <?= csrf_field() ?>
                             <button class="btn btn-outline" type="submit"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Sign out of central administration' : 'Logga ut från central admin' ?></button>
@@ -599,7 +599,7 @@ if (is_array($releaseUpdateResult)) {
         </header>
         <section class="central-admin-card" aria-labelledby="central-admin-expired-title">
             <h2 id="central-admin-expired-title"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Choose a new PIN to continue' : 'Välj en ny PIN-kod för att fortsätta' ?></h2>
-            <form class="central-admin-form" method="post" action="?tab=admin" autocomplete="off">
+            <form class="central-admin-form" method="post" action="?tab=settings&amp;sub=admin" autocomplete="off">
                 <input type="hidden" name="action" value="central_admin_change_pin">
                 <?= csrf_field() ?>
                 <div><label for="central-admin-expired-current-pin"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Current central PIN' : 'Nuvarande central PIN-kod' ?></label><input id="central-admin-expired-current-pin" name="current_pin" type="password" maxlength="128" inputmode="text" autocomplete="off" required></div>
@@ -611,7 +611,7 @@ if (is_array($releaseUpdateResult)) {
             </form>
             <p class="central-admin-help">6–10 siffror och högst 2 valfria specialtecken ur <code>!@#$%&amp;*+-_=</code>; inga bokstäver eller mellanslag. För bäst skydd: använd 10 siffror och 2 symboler.</p>
             <div class="central-admin-actions">
-                <form method="post" action="?tab=admin"><input type="hidden" name="action" value="central_admin_logout"><?= csrf_field() ?><button class="btn btn-outline" type="submit"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Sign out' : 'Logga ut' ?></button></form>
+                <form method="post" action="?tab=settings&amp;sub=admin"><input type="hidden" name="action" value="central_admin_logout"><?= csrf_field() ?><button class="btn btn-outline" type="submit"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Sign out' : 'Logga ut' ?></button></form>
             </div>
         </section>
 
@@ -634,7 +634,7 @@ if (is_array($releaseUpdateResult)) {
         </header>
         <section class="central-admin-card" aria-labelledby="central-admin-enroll-title">
             <h2 id="central-admin-enroll-title"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Create central administrator access' : 'Skapa central adminåtkomst' ?></h2>
-            <form class="central-admin-form" method="post" action="?tab=admin" autocomplete="off">
+            <form class="central-admin-form" method="post" action="?tab=settings&amp;sub=admin" autocomplete="off">
                 <input type="hidden" name="action" value="central_admin_enroll">
                 <?= csrf_field() ?>
                 <div class="central-admin-form-grid">
@@ -677,7 +677,7 @@ if (is_array($releaseUpdateResult)) {
         <?php else: ?>
             <section class="central-admin-card" aria-labelledby="central-admin-login-title">
                 <h2 id="central-admin-login-title"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Sign in as central administrator' : 'Logga in som central admin' ?></h2>
-                <form class="central-admin-form" method="post" action="?tab=admin" autocomplete="off">
+                <form class="central-admin-form" method="post" action="?tab=settings&amp;sub=admin" autocomplete="off">
                     <input type="hidden" name="action" value="central_admin_login">
                     <?= csrf_field() ?>
                     <div><label for="central-admin-login-pin"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Central administrator PIN' : 'Central admin-PIN-kod' ?></label><input id="central-admin-login-pin" name="central_pin" type="password" maxlength="128" inputmode="text" autocomplete="off" required></div>

@@ -28,7 +28,7 @@ if ($settingsIsProfileAdmin) {
     $settingsProfileApps[] = 'protocol';
 }
 $settingsSub = isset($_GET['sub']) && is_string($_GET['sub']) ? $_GET['sub'] : 'allmant';
-if (!in_array($settingsSub, ['allmant', 'profiler'], true) || ($settingsSub === 'profiler' && $settingsProfileApps === [])) {
+if (!in_array($settingsSub, ['allmant', 'profiler', 'admin'], true) || ($settingsSub === 'profiler' && $settingsProfileApps === [])) {
     $settingsSub = 'allmant';
 }
 $settingsInvoiceProfiles = $settingsSub === 'profiler' && in_array('invoice', $settingsProfileApps, true)
@@ -180,10 +180,16 @@ $csrfAvailable = csrf_token() !== '';
         </div>
     <?php endif; ?>
 
-    <?php if ($settingsProfileApps !== []): ?>
+    <?php $settingsShowAdminSub = !empty($centralAdminCanAccess); ?>
+    <?php if ($settingsProfileApps !== [] || $settingsShowAdminSub): ?>
         <nav class="settings-subnav" aria-label="<?= ($portalLanguage ?? 'sv') === 'en' ? 'Settings views' : 'Inställningsvyer' ?>">
             <a href="?tab=settings" <?= $settingsSub === 'allmant' ? 'aria-current="page"' : '' ?>><?= ($portalLanguage ?? 'sv') === 'en' ? 'General' : 'Allmänt' ?></a>
+            <?php if ($settingsProfileApps !== []): ?>
             <a href="?tab=settings&amp;sub=profiler" <?= $settingsSub === 'profiler' ? 'aria-current="page"' : '' ?>><?= ($portalLanguage ?? 'sv') === 'en' ? 'Profiles' : 'Profiler' ?></a>
+            <?php endif; ?>
+            <?php if ($settingsShowAdminSub): ?>
+            <a href="?tab=settings&amp;sub=admin" <?= $settingsSub === 'admin' ? 'aria-current="page"' : '' ?>><?= ($portalLanguage ?? 'sv') === 'en' ? 'Adminpanel' : 'Adminpanel' ?></a>
+            <?php endif; ?>
         </nav>
     <?php endif; ?>
     <?php if ($settingsSub === 'allmant'): ?>
@@ -342,6 +348,15 @@ $csrfAvailable = csrf_token() !== '';
                 </section>
             <?php endif; ?>
         </div>
+    <?php endif; ?>
+
+    <?php if ($settingsSub === 'admin' && !empty($centralAdminCanAccess)): ?>
+        <?php require_once __DIR__ . '/admin.php'; ?>
+    <?php elseif ($settingsSub === 'admin' && empty($centralAdminCanAccess)): ?>
+        <section class="central-admin-card" aria-labelledby="admin-access-required-title">
+            <h2 id="admin-access-required-title"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Adminpanel access required' : 'Adminpanel-behörighet krävs' ?></h2>
+            <p><?= ($portalLanguage ?? 'sv') === 'en' ? 'You need to sign in as central administrator to view the Adminpanel.' : 'Du behöver logga in som central administratör för att se Adminpanelen.' ?></p>
+        </section>
     <?php endif; ?>
 
     <div class="settings-privacy-footer"><span aria-hidden="true">ⓘ</span><div>Adminpanelen använder en separat central admin-PIN för personalsidorna. Den ersätter inte Websupport/proxyns grundskydd; behåll det och testa att alla privata resurser nekas vid direkt åtkomst innan publicering.</div></div>

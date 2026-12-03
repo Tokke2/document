@@ -128,10 +128,11 @@ $assert(is_string($controllerSource) && is_int($csrfPosition) && is_int($release
 $releaseBranch = is_string($controllerSource) && is_int($releaseActionPosition) && is_int($releaseBranchEnd)
     ? substr($controllerSource, $releaseActionPosition, $releaseBranchEnd - $releaseActionPosition)
     : '';
-$assert(str_contains($releaseBranch, "\$activeTab !== 'admin' || \$portalIsScopedPwa"), 'Release endpoints must be confined to the full Adminpanel route, not scoped PWAs.');
+$assert(str_contains($releaseBranch, "\$activeTab !== 'admin' && !(\$activeTab === 'settings' && (\$_GET['sub'] ?? '') === 'admin') || \$portalIsScopedPwa"), 'Release endpoints must be confined to the full Adminpanel route, not scoped PWAs.');
+$assert(str_contains($releaseBranch, "\$activeTab !== 'admin' && !(\$activeTab === 'settings' && (\$_GET['sub'] ?? '') === 'admin')"), 'Release endpoints must be confined to the admin sub-view of Settings.');
 $assert(str_contains($releaseBranch, '!$centralAdminCanAccess') && str_contains($releaseBranch, 'is_array($centralAdminUser)'), 'Release endpoints must require an authenticated central admin.');
 $assert(str_contains($releaseBranch, "\$action === 'portal_release_install_latest'") && str_contains($releaseBranch, 'portal_github_release_install_latest(__DIR__)'), 'One-click installation must be explicitly requested on the protected POST route.');
-$assert(str_contains($controllerSource, "str_starts_with(\$msgKey, 'release_') && (\$activeTab !== 'admin' || !\$centralAdminCanAccess)"), 'Release notices must be hidden outside the authenticated Adminpanel.');
+$assert(str_contains($controllerSource, "str_starts_with(\$msgKey, 'release_') && (\$activeTab !== 'settings' || (\$_GET['sub'] ?? '') !== 'admin' || !\$centralAdminCanAccess)"), 'Release notices must be hidden outside the authenticated Adminpanel sub-view.');
 
 $expiredUser = $activeUser;
 $expiredUser['must_change_pin'] = true;
@@ -145,7 +146,7 @@ $policyUpdate = render_admin_panel_for_test('configured', $legacyPolicyUser, nul
 $assert(str_contains($policyUpdate, 'PIN-kod följer ett äldre format') && str_contains($policyUpdate, '6–10 siffror'), 'Legacy PIN users should be told why rotation is required and shown the new format.');
 
 $indexSource = (string) file_get_contents(__DIR__ . '/../../index.php');
-$assert(str_contains($indexSource, 'header-admin-btn') && str_contains($indexSource, "'?tab=admin'"), 'Central admin gets a permanent header shortcut to the Adminpanel.');
+$assert(str_contains($indexSource, 'header-admin-btn') && str_contains($indexSource, "'?tab=settings&amp;sub=admin'"), 'Central admin gets a permanent header shortcut to the Adminpanel.');
 $assert(str_contains($indexSource, 'portal_github_release_marker_differs') && str_contains($indexSource, '#central-admin-release-title'), 'The shortcut offers a direct update link when a newer release was checked.');
 $cssSource = (string) file_get_contents(__DIR__ . '/../../assets/portal.css');
 $assert(str_contains($cssSource, '.header-admin-btn') && str_contains($cssSource, '.header-admin-btn.is-update'), 'The admin shortcut has header styling and a distinct update state.');
