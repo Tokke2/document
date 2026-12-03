@@ -14,6 +14,20 @@ Kontrollerat efter `git fetch origin --prune`: GitHub listar `arena/a79f0d9d-doc
 
 Denna release publicerar branchregeln och granskningen, **inte** de separat beställda ändringarna för senare signering, signaturbredd eller logotyp/ikoner. Deras åtkomst-/designval stäms av före implementation.
 
+## TH-formuläret visar endast kravfjällen (0.0.49)
+
+- **TH (Trygg Hansa) formuläret reducerat:** Följande fält är nu **dold** för TH: telefon, e-post, fabrikat/modell och avtalsdatum. Formuläret visar endast de fält som krävs enligt mallspecifikationen:
+  - **Namn** (obligatoriskt)
+  - **Personnummer** (obligatoriskt)
+  - **Försäkringsbolag** (fast: Trygg-Hansa)
+  - **Försäkringsnummer** (valfritt)
+  - **Skadenummer** (valfritt)
+  - **Registreringsnummer** (obligatoriskt)
+  - **Underskrift** (valfritt för personal/admin, obligatoriskt för kunder)
+  - **Namnförtydligande** (obligatoriskt för TH)
+- **Namnförtydligande obligatoriskt för TH:** Server-side-valideringen kräver nu namnförtydligande för Trygg Hansa.
+- **LF-formuläret oåtalat:** Länsförsäkringars formulär har alla tidigare fält kvar.
+
 ## Avtalsdatum frivilligt för admin i överlåtelseavtal (0.0.48)
 
 - **Server-side-validering fixad:** Submission-logiken i `index.php` krävde fortfarande **avtalsdatum** för Trygg Hansa även när admin redan kunde lämna fältet tomt i formuläret (via `$overlatelseAdminCanOmitAgreementDate`). Nu kontrolleras administratörens omission också server-side — avtalsdatum är **frivilligt för alla admins** i båda mallarna, och PDF:en sparas och skickas som vanligt utan avtalsdatum.
