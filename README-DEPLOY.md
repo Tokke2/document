@@ -14,6 +14,10 @@ Kontrollerat efter `git fetch origin --prune`: GitHub listar `arena/a79f0d9d-doc
 
 Denna release publicerar branchregeln och granskningen, **inte** de separat beställda ändringarna för senare signering, signaturbredd eller logotyp/ikoner. Deras åtkomst-/designval stäms av före implementation.
 
+## Avtalsdatum frivilligt för admin i överlåtelseavtal (0.0.48)
+
+- **Server-side-validering fixad:** Submission-logiken i `index.php` krävde fortfarande **avtalsdatum** för Trygg Hansa även när admin redan kunde lämna fältet tomt i formuläret (via `$overlatelseAdminCanOmitAgreementDate`). Nu kontrolleras administratörens omission också server-side — avtalsdatum är **frivilligt för alla admins** i båda mallarna, och PDF:en sparas och skickas som vanligt utan avtalsdatum.
+
 ## Företagsdefault: Laxå Glasmästeri / Bilrutan Sverige (0.0.47)
 
 - **Företagsnamn och organisationsnummer som default:** `load_settings()` och `ensure_base_files()` har nu **default-värden** för företagsnamn (**Laxå Glasmästeri / Bilrutan Sverige**) och organisationsnummer (**5567368732**). Dessa fylls automatiskt i i överlåtelseavtal-formuläret, headern och inställningarna.
