@@ -14,6 +14,10 @@ Kontrollerat efter `git fetch origin --prune`: GitHub listar `arena/a79f0d9d-doc
 
 Denna release publicerar branchregeln och granskningen, **inte** de separat beställda ändringarna för senare signering, signaturbredd eller logotyp/ikoner. Deras åtkomst-/designval stäms av före implementation.
 
+## Verkstadsuppgifter följer inte med till överlåtelseavtal-PDF (0.0.51)
+
+- **Verkstadsuppgifter (företagsnamn + organisationsnummer) skrivs inte ut på PDF:en:** Kontorskartan (`overlatelseavtal_field_map_for()` i `includes/overlatelseavtal_pdf.php`) har nu **tagit bort `verkstad`-sektionen** för båda mallarna (TH + LF). Företagsnamn och organisationsnummer syns fortfarande i formuläret (read-only) för referens, men de följer **inte med** till den genererade PDF:en. Texten hamnar rätt eftersom inga ytterligare fält skrivs ut.
+
 ## TH-overlåtelseavtal: modell och avtalsdatum inte längre obligatoriska (0.0.50)
 
 - **Server-side-validering fixad:** Submission-logiken i `index.php` krävde fortfarande **fabrikat och modell** och **avtalsdatum** för TH även efter att fälten doldes i formuläret (0.0.49). Nu är required-fälten **bolagsspecifika**: TH kräver endast namn, personnummer, registreringsnummer och namnförtydligande. LF kräver namn, personnummer, registreringsnummer, fabrikat/modell och avtalsdatum (admin kan lämna avtalsdatum tomt).
