@@ -61,10 +61,6 @@ function overlatelseavtal_field_map_for(string $bolag): array
                 'namn' => ['label' => 'Namn', 'field' => 'namn_adress', 'kind' => 'line', 'x_mm' => 26.2, 'top_mm' => 44.2, 'width_mm' => 110.0, 'height_mm' => 8.0, 'font_pt' => 8.5, 'page' => 1],
                 'personnr' => ['label' => 'Personnummer', 'field' => 'person_orgnr', 'kind' => 'line', 'x_mm' => 40.9, 'top_mm' => 48.4, 'width_mm' => 80.0, 'height_mm' => 8.0, 'font_pt' => 8.5, 'page' => 1],
             ],
-            'verkstad' => [
-                'foretagsnamn' => ['label' => 'F\xf6retagsnamn', 'field' => 'company_name', 'kind' => 'line', 'x_mm' => 38.3, 'top_mm' => 61.1, 'width_mm' => 80.0, 'height_mm' => 8.0, 'font_pt' => 8.5, 'page' => 1],
-                'orgnr' => ['label' => 'Organisationsnummer', 'field' => 'company_orgnr', 'kind' => 'line', 'x_mm' => 51.5, 'top_mm' => 65.3, 'width_mm' => 70.0, 'height_mm' => 8.0, 'font_pt' => 8.5, 'page' => 1],
-            ],
             'fordon' => [
                 'forsakringsnummer' => ['label' => 'F\xf6rs\xe4kringsnummer', 'field' => 'forsakringsnummer', 'kind' => 'line', 'x_mm' => 45.2, 'top_mm' => 82.2, 'width_mm' => 60.0, 'height_mm' => 8.0, 'font_pt' => 8.5, 'page' => 1],
                 'skadenummer' => ['label' => 'Skadenummer', 'field' => 'skadenummer', 'kind' => 'line', 'x_mm' => 39.7, 'top_mm' => 86.4, 'width_mm' => 60.0, 'height_mm' => 8.0, 'font_pt' => 8.5, 'page' => 1],
@@ -80,10 +76,6 @@ function overlatelseavtal_field_map_for(string $bolag): array
             'kund' => [
                 'namn' => ['label' => 'Namn', 'field' => 'namn_adress', 'kind' => 'line', 'x_mm' => 33.7, 'top_mm' => 52.1, 'width_mm' => 53.4, 'height_mm' => 6.2, 'font_pt' => 8.0, 'page' => 1],
                 'personnr' => ['label' => 'Personnummer', 'field' => 'person_orgnr', 'kind' => 'line', 'x_mm' => 44.8, 'top_mm' => 59.0, 'width_mm' => 53.4, 'height_mm' => 6.2, 'font_pt' => 8.0, 'page' => 1],
-            ],
-            'verkstad' => [
-                'foretagsnamn' => ['label' => 'F\xf6retagsnamn', 'field' => 'company_name', 'kind' => 'line', 'x_mm' => 43.7, 'top_mm' => 72.5, 'width_mm' => 52.4, 'height_mm' => 6.2, 'font_pt' => 8.0, 'page' => 1],
-                'orgnr' => ['label' => 'Organisationsnummer', 'field' => 'company_orgnr', 'kind' => 'line', 'x_mm' => 53.4, 'top_mm' => 79.6, 'width_mm' => 53.4, 'height_mm' => 6.2, 'font_pt' => 8.0, 'page' => 1],
             ],
             'fordon' => [
                 'regnr' => ['label' => 'Registreringsnummer', 'field' => 'regnr', 'kind' => 'line', 'x_mm' => 52.5, 'top_mm' => 106.8, 'width_mm' => 52.9, 'height_mm' => 6.2, 'font_pt' => 8.0, 'page' => 1],
