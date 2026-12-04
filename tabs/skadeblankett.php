@@ -1728,8 +1728,8 @@ if (!$skadeCustomerMode && $skadeMailStatus === 'failed' && $skadeEmailRecordId 
             failPhotoCapture(fileInput, skMsg('Välj en bild i formatet JPG eller PNG.', 'Choose a photo in JPG or PNG format.'));
             return;
         }
-        if (file.size > 20 * 1024 * 1024) {
-            failPhotoCapture(fileInput, skMsg('Bilden är för stor (max 20 MB). Välj en mindre bild.', 'The photo is too large (max 20 MB). Choose a smaller photo.'));
+        if (file.size > 10 * 1024 * 1024) {
+            failPhotoCapture(fileInput, skMsg('Bilden är för stor (max 10 MB). Välj en mindre bild.', 'The photo is too large (max 10 MB). Choose a smaller photo.'));
             return;
         }
         fileInput.dataset.photoError = skMsg('Bilden bearbetas…', 'Processing photo…');
@@ -1751,7 +1751,7 @@ if (!$skadeCustomerMode && $skadeMailStatus === 'failed' && $skadeEmailRecordId 
                         failPhotoCapture(fileInput, skMsg('Bilden är för liten (minst 200×200 pixlar).', 'The photo is too small (at least 200×200 pixels).'));
                         return;
                     }
-                    var maxEdge = 1600;
+                    var maxEdge = 1200;
                     var scale = Math.min(1, maxEdge / Math.max(img.naturalWidth, img.naturalHeight));
                     var width = Math.max(1, Math.round(img.naturalWidth * scale));
                     var height = Math.max(1, Math.round(img.naturalHeight * scale));
@@ -1767,10 +1767,10 @@ if (!$skadeCustomerMode && $skadeMailStatus === 'failed' && $skadeEmailRecordId 
                         workCanvas.width = Math.max(1, Math.round(width * edge));
                         workCanvas.height = Math.max(1, Math.round(height * edge));
                         workContext.drawImage(img, 0, 0, workCanvas.width, workCanvas.height);
-                        var quality = 0.82;
-                        while (quality >= 0.55 && !dataUri) {
+                        var quality = 0.70;
+                        while (quality >= 0.45 && !dataUri) {
                             var candidate = workCanvas.toDataURL('image/jpeg', Math.round(quality * 100) / 100);
-                            if (typeof candidate === 'string' && candidate.length > 0 && candidate.length <= 540000) {
+                            if (typeof candidate === 'string' && candidate.length > 0 && candidate.length <= 400000) {
                                 dataUri = candidate;
                             }
                             quality = Math.round((quality - 0.09) * 100) / 100;

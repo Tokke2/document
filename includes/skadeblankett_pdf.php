@@ -409,7 +409,7 @@ function skade_photo_data_uri_bytes(string $value, ?string &$failureCode = null)
             break;
         }
     }
-    if ($prefix === null || strlen($value) > 550000) {
+    if ($prefix === null || strlen($value) > 450000) {
         return null;
     }
     $payload = substr($value, strlen($prefix));
@@ -417,7 +417,7 @@ function skade_photo_data_uri_bytes(string $value, ?string &$failureCode = null)
         return null;
     }
     $bytes = base64_decode($payload, true);
-    if (!is_string($bytes) || strlen($bytes) < 500 || strlen($bytes) > 410000) {
+    if (!is_string($bytes) || strlen($bytes) < 500 || strlen($bytes) > 350000) {
         return null;
     }
     if (!function_exists('getimagesizefromstring')) {

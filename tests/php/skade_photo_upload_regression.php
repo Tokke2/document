@@ -40,7 +40,7 @@ $p200Literal = 'iVBORw0KGgoAAAANSUhEUgAAAMgAAADICAIAAAAiOjnJAAAACXBIWXMAAAPoAAAD
 
 $validJpeg = skade_photo_data_uri_bytes('data:image/jpeg;base64,' . $j200Literal);
 $check(is_array($validJpeg) && $validJpeg['mime'] === 'image/jpeg' && $validJpeg['width'] === 200 && $validJpeg['height'] === 200, 'A 200x200 JPEG data URI must be accepted with its dimensions.');
-$check(is_array($validJpeg) && strlen($validJpeg['bytes']) >= 500 && strlen($validJpeg['bytes']) <= 410000, 'Accepted photo bytes must stay inside the byte bounds.');
+$check(is_array($validJpeg) && strlen($validJpeg['bytes']) >= 500 && strlen($validJpeg['bytes']) <= 350000, 'Accepted photo bytes must stay inside the byte bounds.');
 
 $validPng = skade_photo_data_uri_bytes('data:image/png;base64,' . $p200Literal);
 $check(is_array($validPng) && $validPng['mime'] === 'image/png' && $validPng['width'] === 200 && $validPng['height'] === 200, 'A 200x200 PNG data URI must be accepted.');
@@ -50,8 +50,8 @@ $tooSmall = skade_photo_data_uri_bytes('data:image/jpeg;base64,' . $j50Literal, 
 $check($tooSmall === null && $failureCode === 'skade.photo_image_invalid', 'A 50x50 photo must be rejected as an invalid image.');
 
 $failureCode = '';
-$overCap = skade_photo_data_uri_bytes('data:image/jpeg;base64,' . str_repeat('A', 550000), $failureCode);
-$check($overCap === null && $failureCode === 'skade.photo_invalid', 'A data URI above 550000 characters must be rejected as invalid.');
+$overCap = skade_photo_data_uri_bytes('data:image/jpeg;base64,' . str_repeat('A', 450000), $failureCode);
+$check($overCap === null && $failureCode === 'skade.photo_invalid', 'A data URI above 450000 characters must be rejected as invalid.');
 
 $failureCode = '';
 $wrongPrefix = skade_photo_data_uri_bytes('data:image/gif;base64,' . $j200Literal, $failureCode);

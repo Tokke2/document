@@ -1588,7 +1588,7 @@ $activeDiagnosticErrors = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPr
                             <input type="file" id="invoice-photo" accept="image/jpeg,image/png" capture="environment" data-photo-target="invoice-photo-value" data-photo-key="photo_work">
                             <input type="hidden" name="i[photo_work]" id="invoice-photo-value" value="<?= h($editInvoice['photo_work'] ?? '') ?>">
                             <div class="invoice-photo-preview" id="invoice-photo-preview" <?= empty($editInvoice['photo_work'] ?? '') ? 'hidden' : '' ?>><img alt="<?= h(($portalLanguage ?? 'sv') === 'en' ? 'Preview of the work photo' : 'Förhandsvisning av bilden på arbetet') ?>" src="<?= h($editInvoice['photo_work'] ?? '') ?>"><button class="btn btn-outline" type="button" data-photo-remove="invoice-photo"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Remove photo' : 'Ta bort bild' ?></button></div>
-                            <p class="invoice-help"><?= ($portalLanguage ?? 'sv') === 'en' ? 'JPG or PNG, max 20 MB. You can take the photo directly with your phone camera. The image is scaled down and stored with the record.' : 'JPG eller PNG, högst 20 MB. Du kan ta bilden direkt med mobilkameran. Bilden skalas ner och sparas med underlaget.' ?></p>
+                            <p class="invoice-help"><?= ($portalLanguage ?? 'sv') === 'en' ? 'JPG or PNG, max 10 MB. You can take the photo directly with your phone camera. The image is compressed and scaled down (max 1200 px) and stored with the record.' : 'JPG eller PNG, högst 10 MB. Du kan ta bilden direkt med mobilkameran. Bilden komprimeras och skalas ner (max 1200 px) och sparas med underlaget.' ?></p>
                         </div>
                         <div class="invoice-field invoice-field--wide invoice-fortnox-field">
                             <label for="invoice-fortnox-number"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Fortnox invoice number' : 'Fortnox fakturanummer' ?></label>
@@ -2751,8 +2751,8 @@ $activeDiagnosticErrors = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPr
             invFailPhotoCapture(fileInput, invMsg('Välj en bild i formatet JPG eller PNG.', 'Choose a photo in JPG or PNG format.'));
             return;
         }
-        if (file.size > 20 * 1024 * 1024) {
-            invFailPhotoCapture(fileInput, invMsg('Bilden är för stor (max 20 MB). Välj en mindre bild.', 'The photo is too large (max 20 MB). Choose a smaller photo.'));
+        if (file.size > 10 * 1024 * 1024) {
+            invFailPhotoCapture(fileInput, invMsg('Bilden är för stor (max 10 MB). Välj en mindre bild.', 'The photo is too large (max 10 MB). Choose a smaller photo.'));
             return;
         }
         fileInput.dataset.photoError = invMsg('Bilden bearbetas…', 'Processing photo…');
@@ -2772,7 +2772,7 @@ $activeDiagnosticErrors = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPr
                         invFailPhotoCapture(fileInput, invMsg('Bilden är för liten (minst 200×200 pixlar).', 'The photo is too small (at least 200×200 pixels).'));
                         return;
                     }
-                    var maxEdge = 1600;
+                    var maxEdge = 1200;
                     var scale = Math.min(1, maxEdge / Math.max(img.naturalWidth, img.naturalHeight));
                     var width = Math.max(1, Math.round(img.naturalWidth * scale));
                     var height = Math.max(1, Math.round(img.naturalHeight * scale));
@@ -2788,10 +2788,10 @@ $activeDiagnosticErrors = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPr
                         workCanvas.width = Math.max(1, Math.round(width * edge));
                         workCanvas.height = Math.max(1, Math.round(height * edge));
                         workContext.drawImage(img, 0, 0, workCanvas.width, workCanvas.height);
-                        var quality = 0.82;
-                        while (quality >= 0.55 && !dataUri) {
+                        var quality = 0.70;
+                        while (quality >= 0.45 && !dataUri) {
                             var candidate = workCanvas.toDataURL('image/jpeg', Math.round(quality * 100) / 100);
-                            if (typeof candidate === 'string' && candidate.length > 0 && candidate.length <= 540000) {
+                            if (typeof candidate === 'string' && candidate.length > 0 && candidate.length <= 400000) {
                                 dataUri = candidate;
                             }
                             quality = Math.round((quality - 0.09) * 100) / 100;

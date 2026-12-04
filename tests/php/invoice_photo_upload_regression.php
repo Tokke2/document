@@ -43,10 +43,10 @@ $check(str_contains($invoiceSource, 'invFailPhotoCapture'), 'Invoice JS must def
 $check(str_contains($invoiceSource, 'invFinishPhotoCapture'), 'Invoice JS must define invFinishPhotoCapture function.');
 $check(str_contains($invoiceSource, 'invCapturePhoto'), 'Invoice JS must define invCapturePhoto function.');
 $check(str_contains($invoiceSource, "form.querySelectorAll('input[type=\"file\"][data-photo-target]')"), 'Invoice JS must bind photo inputs via querySelectorAll on form.');
-$check(str_contains($invoiceSource, '540000'), 'Invoice JS must enforce 540000 byte data URI cap.');
-$check(str_contains($invoiceSource, '1600'), 'Invoice JS must enforce 1600px max edge for canvas resize.');
+$check(str_contains($invoiceSource, '400000'), 'Invoice JS must enforce 400000 byte data URI cap.');
+$check(str_contains($invoiceSource, '1200'), 'Invoice JS must enforce 1200px max edge for canvas resize.');
 $check(str_contains($invoiceSource, '200'), 'Invoice JS must enforce 200px minimum dimension check.');
-$check(str_contains($invoiceSource, '20 * 1024 * 1024'), 'Invoice JS must enforce 20 MB file size limit.');
+$check(str_contains($invoiceSource, '10 * 1024 * 1024'), 'Invoice JS must enforce 10 MB file size limit.');
 
 // --- Print CSS for photo in tabs/invoice.php ---
 $check(str_contains($invoiceSource, '.invoice-photo-preview img'), 'Invoice print CSS must include photo preview img styling.');
@@ -77,7 +77,7 @@ $validPhoto = skade_photo_data_uri_bytes('data:image/jpeg;base64,' . $j200Litera
 $check(is_array($validPhoto) && $validPhoto['mime'] === 'image/jpeg', 'skade_photo_data_uri_bytes must accept a valid JPEG for invoice photo validation.');
 
 $failureCode = '';
-$invalidPhoto = skade_photo_data_uri_bytes('data:image/jpeg;base64,' . str_repeat('A', 550000), $failureCode);
+$invalidPhoto = skade_photo_data_uri_bytes('data:image/jpeg;base64,' . str_repeat('A', 450000), $failureCode);
 $check($invalidPhoto === null && $failureCode !== '', 'skade_photo_data_uri_bytes must reject oversized data URIs for invoice photos.');
 
 // --- Verify photo_work is in the invoice record structure ---
