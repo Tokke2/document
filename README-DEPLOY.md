@@ -381,6 +381,9 @@ Vid bildoptimering i serviceprotokollet frigörs den avkodade bildens bitmap och
 
 Samtliga 34 Node-testfiler och 33 PHP-regressionsfiler passerade, inklusive riktig controller/auth/nedladdning/manuell ZIP och den nya registerbackupregressionens 36 kontroller. Ändrade/nya PHP-filer syntaxkontrollerade och `git diff --check` utan anmärkning. Playwright listar 75 test-/projektkombinationer i fem filer; det är inte browserexekvering. Browserbinärer/systembibliotek saknas i denna miljö, så full browserkörning, webbhotellets CLI/cron, HTTP-spärr och fysisk mobil återstår att verifiera i skyddad staging.
 
+## 0.0.53
+- Stärkt kompression för alla uppladdade bilder (fakturaunderlag + skadeblankett): maxfil 10 MB (från 20 MB), max sida 1200 px (från 1600), JPEG-kvalitet 0.70→0.45 (från 0.82→0.55), data URI ≤400 kB (från ≤540 kB). PHP-validering sänkt till 450 000 tecken / 350 000 byte.
+
 ## 0.0.52
 - Fotouppladdning i fakturaunderlag: frivilligt fotofält med mobilkamera-stöd (`capture="environment"`), JPEG/PNG med canvas-resning till ≤1600px och data URI ≤540 kB. Foton sparas privat med underlaget (`photo_work`), visas i arkivet som miniatyr och medföljer utskrift/PDF via print-CSS. Servervalidering via återanvändning av `skade_photo_data_uri_bytes()`. 31 regressionskontroller.
 
