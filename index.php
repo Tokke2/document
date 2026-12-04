@@ -1112,6 +1112,22 @@ function portal_save_invoice(): bool
             return false;
         }
     }
+
+    // Photo validation (photo_work)
+    $photoWorkRaw = portal_post_text($i, 'photo_work', 700000);
+    if ($photoWorkRaw === null) {
+        return false;
+    }
+    if ($photoWorkRaw !== '') {
+        $photoFailureCode = null;
+        $photoWorkBytes = skade_photo_data_uri_bytes($photoWorkRaw, $photoFailureCode);
+        if (!is_array($photoWorkBytes)) {
+            $_SESSION['portal_invoice_fixed_error'] = $photoFailureCode ?? 'invoice.photo_invalid';
+            return false;
+        }
+    } else {
+        $photoWorkBytes = null;
+    }
     $fortnoxNumber = null;
     $fortnoxDate = null;
     if ($isInvoiceAdmin) {
@@ -1218,6 +1234,7 @@ function portal_save_invoice(): bool
         'ref' => $fields['ref'],
         'customer' => $fields['customer'],
         'description' => $fields['description'],
+        'photo_work' => $photoWorkBytes ? $photoWorkRaw : '',
         'vat_mode' => $fields['vat_mode'],
         'items' => $items,
         'source_protocol_id' => $sourceProtocolId,

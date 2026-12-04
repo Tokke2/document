@@ -606,6 +606,10 @@ $activeDiagnosticErrors = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPr
     }
     .invoice-field { min-width: 0; }
     .invoice-field--wide { grid-column: 1 / -1; }
+    .invoice-photo-field { grid-column: 1 / -1; }
+    .invoice-photo-preview { margin-top:8px; padding:8px; border:1px solid var(--inv-line); border-radius:10px; background:#f8fbfc; display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+    .invoice-photo-preview img { max-width:200px; max-height:150px; border-radius:6px; }
+    .invoice-photo-preview[hidden] { display:none; }
     .invoice-field label {
         display: block;
         margin: 0 0 8px;
@@ -1222,6 +1226,9 @@ $activeDiagnosticErrors = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPr
         .invoice-content { padding: 14px 0 0; }
         .invoice-disclaimer { margin-bottom: 16px; background: #f5f8f9 !important; }
         .invoice-section { margin-top: 18px; }
+        .invoice-photo-field input[type="file"] { display: none !important; }
+        .invoice-photo-preview { border-color: #ccc !important; background: #f5f5f5 !important; }
+        .invoice-photo-preview img { max-width: 120mm !important; max-height: 80mm !important; }
         .invoice-field input, .invoice-field textarea, .invoice-table input, .invoice-table select {
             min-height: auto;
             padding: 2px 0;
@@ -1575,6 +1582,13 @@ $activeDiagnosticErrors = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPr
                             <label for="invoice-description"><?= ($portalLanguage ?? 'sv') === 'en' ? 'What is the record for?' : 'Vad gäller underlaget?' ?> <span class="invoice-help-inline">(fritext, valfritt)</span></label>
                             <textarea id="invoice-description" name="i[description]" maxlength="5000" placeholder="Skriv kort vad arbetet, materialet eller uppdraget gäller…" aria-describedby="invoice-description-help"><?= h($editInvoice['description'] ?? '') ?></textarea>
                             <p class="invoice-help" id="invoice-description-help">Förklarar omfattningen så administratören kan skapa rätt faktura; texten visas i granskningen, på utskriften och i den interna aviseringen.</p>
+                        </div>
+                        <div class="invoice-field invoice-field--wide invoice-photo-field">
+                            <label for="invoice-photo"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Photo of completed work' : 'Foto på utfört arbete' ?> <small><?= ($portalLanguage ?? 'sv') === 'en' ? '(optional)' : '(frivilligt)' ?></small></label>
+                            <input type="file" id="invoice-photo" accept="image/jpeg,image/png" capture="environment" data-photo-target="invoice-photo-value" data-photo-key="photo_work">
+                            <input type="hidden" name="i[photo_work]" id="invoice-photo-value" value="<?= h($editInvoice['photo_work'] ?? '') ?>">
+                            <div class="invoice-photo-preview" id="invoice-photo-preview" <?= empty($editInvoice['photo_work'] ?? '') ? 'hidden' : '' ?>><img alt="<?= h(($portalLanguage ?? 'sv') === 'en' ? 'Preview of the work photo' : 'Förhandsvisning av bilden på arbetet') ?>" src="<?= h($editInvoice['photo_work'] ?? '') ?>"><button class="btn btn-outline" type="button" data-photo-remove="invoice-photo"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Remove photo' : 'Ta bort bild' ?></button></div>
+                            <p class="invoice-help"><?= ($portalLanguage ?? 'sv') === 'en' ? 'JPG or PNG, max 20 MB. You can take the photo directly with your phone camera. The image is scaled down and stored with the record.' : 'JPG eller PNG, högst 20 MB. Du kan ta bilden direkt med mobilkameran. Bilden skalas ner och sparas med underlaget.' ?></p>
                         </div>
                         <div class="invoice-field invoice-field--wide invoice-fortnox-field">
                             <label for="invoice-fortnox-number"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Fortnox invoice number' : 'Fortnox fakturanummer' ?></label>
@@ -2691,9 +2705,136 @@ $activeDiagnosticErrors = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPr
     var invLang = <?= json_encode(($portalLanguage ?? 'sv') === 'en' ? 'en' : 'sv') ?>;
     function invMsg(sv, en) { return invLang === 'en' ? en : sv; }
 
+    // Photo upload logic (ported from skadeblankett pattern)
+    function invPhotoHiddenFor(fileInput) {
+        return fileInput && fileInput.dataset && fileInput.dataset.photoTarget
+            ? document.getElementById(fileInput.dataset.photoTarget)
+            : null;
+    }
+    function invPhotoPreviewFor(fileInput) {
+        return fileInput && fileInput.id ? document.getElementById(fileInput.id + '-preview') : null;
+    }
+    function invSyncPhotoPreview(fileInput) {
+        var hidden = invPhotoHiddenFor(fileInput);
+        var preview = invPhotoPreviewFor(fileInput);
+        if (!preview) return;
+        var hasPhoto = !!(hidden && hidden.value);
+        var hasError = !!(fileInput.dataset && fileInput.dataset.photoError);
+        preview.hidden = !(hasPhoto || hasError);
+        var img = preview.querySelector('img');
+        if (img) {
+            if (hasPhoto) { img.src = hidden.value; img.hidden = false; }
+            else { img.removeAttribute('src'); img.hidden = true; }
+        }
+        var removeButton = preview.querySelector('[data-photo-remove]');
+        if (removeButton) removeButton.hidden = !hasPhoto;
+    }
+    function invFailPhotoCapture(fileInput, message) {
+        fileInput.dataset.photoError = message;
+        fileInput.value = '';
+        invSyncPhotoPreview(fileInput);
+    }
+    function invFinishPhotoCapture(fileInput, dataUri) {
+        var hidden = invPhotoHiddenFor(fileInput);
+        if (!hidden || typeof dataUri !== 'string' || !dataUri) {
+            invFailPhotoCapture(fileInput, invMsg('Bilden kunde inte sparas. Försök igen eller välj en annan bild.', 'The photo could not be saved. Try again or choose another photo.'));
+            return;
+        }
+        hidden.value = dataUri;
+        delete fileInput.dataset.photoError;
+        invSyncPhotoPreview(fileInput);
+    }
+    function invCapturePhoto(fileInput) {
+        var file = fileInput.files && fileInput.files[0];
+        if (!file) return;
+        if (!/^image\//.test(String(file.type || ''))) {
+            invFailPhotoCapture(fileInput, invMsg('Välj en bild i formatet JPG eller PNG.', 'Choose a photo in JPG or PNG format.'));
+            return;
+        }
+        if (file.size > 20 * 1024 * 1024) {
+            invFailPhotoCapture(fileInput, invMsg('Bilden är för stor (max 20 MB). Välj en mindre bild.', 'The photo is too large (max 20 MB). Choose a smaller photo.'));
+            return;
+        }
+        fileInput.dataset.photoError = invMsg('Bilden bearbetas…', 'Processing photo…');
+        invSyncPhotoPreview(fileInput);
+        var reader = new FileReader();
+        reader.onerror = function () {
+            invFailPhotoCapture(fileInput, invMsg('Bilden kunde inte läsas. Försök igen eller välj en annan bild.', 'The photo could not be read. Try again or choose another photo.'));
+        };
+        reader.onload = function () {
+            var img = new Image();
+            img.onerror = function () {
+                invFailPhotoCapture(fileInput, invMsg('Bilden kunde inte läsas. Välj en JPG eller PNG.', 'The photo could not be read. Choose a JPG or PNG.'));
+            };
+            img.onload = function () {
+                try {
+                    if (img.naturalWidth < 200 || img.naturalHeight < 200) {
+                        invFailPhotoCapture(fileInput, invMsg('Bilden är för liten (minst 200×200 pixlar).', 'The photo is too small (at least 200×200 pixels).'));
+                        return;
+                    }
+                    var maxEdge = 1600;
+                    var scale = Math.min(1, maxEdge / Math.max(img.naturalWidth, img.naturalHeight));
+                    var width = Math.max(1, Math.round(img.naturalWidth * scale));
+                    var height = Math.max(1, Math.round(img.naturalHeight * scale));
+                    var workCanvas = document.createElement('canvas');
+                    var workContext = workCanvas.getContext('2d');
+                    if (!workContext || typeof workCanvas.toDataURL !== 'function') {
+                        invFailPhotoCapture(fileInput, invMsg('Bilden kunde inte bearbetas. Försök igen eller välj en annan bild.', 'The photo could not be processed. Try again or choose another photo.'));
+                        return;
+                    }
+                    var dataUri = '';
+                    var edge = 1;
+                    while (edge >= 0.25 && !dataUri) {
+                        workCanvas.width = Math.max(1, Math.round(width * edge));
+                        workCanvas.height = Math.max(1, Math.round(height * edge));
+                        workContext.drawImage(img, 0, 0, workCanvas.width, workCanvas.height);
+                        var quality = 0.82;
+                        while (quality >= 0.55 && !dataUri) {
+                            var candidate = workCanvas.toDataURL('image/jpeg', Math.round(quality * 100) / 100);
+                            if (typeof candidate === 'string' && candidate.length > 0 && candidate.length <= 540000) {
+                                dataUri = candidate;
+                            }
+                            quality = Math.round((quality - 0.09) * 100) / 100;
+                        }
+                        if (!dataUri) edge = Math.round(edge * 0.75 * 100) / 100;
+                    }
+                    if (!dataUri) {
+                        invFailPhotoCapture(fileInput, invMsg('Bilden kunde inte komprimeras tillräckligt. Välj en mindre bild.', 'The photo could not be compressed enough. Choose a smaller photo.'));
+                        return;
+                    }
+                    invFinishPhotoCapture(fileInput, dataUri);
+                } catch (error) {
+                    invFailPhotoCapture(fileInput, invMsg('Bilden kunde inte bearbetas. Försök igen eller välj en annan bild.', 'The photo could not be processed. Try again or choose another photo.'));
+                }
+            };
+            img.src = String(reader.result || '');
+        };
+        reader.readAsDataURL(file);
+    }
+
     var form = document.getElementById('invoice-form');
     var table = document.getElementById('invoice-table');
     if (!form || !table) return;
+
+    // Bind photo upload
+    Array.prototype.forEach.call(form.querySelectorAll('input[type="file"][data-photo-target]'), function (fileInput) {
+        invSyncPhotoPreview(fileInput);
+        fileInput.addEventListener('change', function () {
+            invCapturePhoto(fileInput);
+        });
+        var preview = invPhotoPreviewFor(fileInput);
+        var removeButton = preview && preview.querySelector('[data-photo-remove]');
+        if (removeButton) {
+            removeButton.addEventListener('click', function () {
+                var hidden = invPhotoHiddenFor(fileInput);
+                if (hidden) hidden.value = '';
+                fileInput.value = '';
+                delete fileInput.dataset.photoError;
+                invSyncPhotoPreview(fileInput);
+                fileInput.focus();
+            });
+        }
+    });
 
     var body = table.tBodies[0];
     var vatMode = document.getElementById('invoice-vat-mode');
