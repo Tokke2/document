@@ -19,6 +19,8 @@ $releaseUpdateConfiguration = ['ok' => false, 'code' => 'configuration_missing']
 $releaseUpdateResult = null;
 $releaseAutoStatus = null;
 $releaseInstalledMarker = null;
+$releaseHealResult = is_array($portalAdminHealResult ?? null) ? $portalAdminHealResult : null;
+$releaseIntegrityStatus = null;
 if ($centralAdminIsAuthenticated && !$centralAdminMustChangePin && !$centralAdminPinPolicyUpdateRequired && function_exists('portal_github_release_check_latest')) {
     $releaseUpdateConfiguration = ['ok'=>true,'code'=>'ready'];
     if (($_SERVER['REQUEST_METHOD'] ?? '') === 'GET' && function_exists('portal_github_release_auto_status')) $releaseAutoStatus = portal_github_release_auto_status(dirname(__DIR__));
@@ -31,6 +33,9 @@ if ($centralAdminIsAuthenticated && !$centralAdminMustChangePin && !$centralAdmi
             $releaseUpdateResult = $releaseCandidate;
         }
     }
+}
+if ($centralAdminIsAuthenticated && !$centralAdminMustChangePin && function_exists('portal_release_check_integrity')) {
+    $releaseIntegrityStatus = portal_release_check_integrity(dirname(__DIR__));
 }
 
 $adminHealthRows = [];
@@ -374,6 +379,15 @@ if (is_array($releaseUpdateResult)) {
     .central-admin-release-result.is-error { border-color:var(--color-danger-border); background:var(--color-danger-soft); }
     .central-admin-release-result p { margin:0; color:inherit; font-size:.8rem; line-height:1.55; }
     .central-admin-release-result p + p { margin-top:7px; }
+    .central-admin-heal { margin-top:12px; padding:13px 14px; border:1px solid var(--color-border); border-radius:12px; background:var(--color-surface); }
+    .central-admin-heal.is-ok { border-color:var(--color-success-border); background:var(--color-success-soft); }
+    .central-admin-heal.is-warning { border-color:var(--color-warning-border); background:var(--color-warning-soft); }
+    .central-admin-heal.is-error { border-color:var(--color-danger-border); background:var(--color-danger-soft); }
+    .central-admin-heal-head { display:flex; align-items:center; gap:8px; margin-bottom:6px; }
+    .central-admin-heal-dot { width:8px; height:8px; border-radius:50%; background:currentColor; flex:0 0 auto; }
+    .central-admin-heal-title { font-weight:800; font-size:.82rem; }
+    .central-admin-heal-detail { font-size:.75rem; line-height:1.5; }
+    .central-admin-heal-files { margin-top:6px; padding-left:18px; font-size:.73rem; color:var(--color-muted); }
     .central-admin-release-meta { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; margin:12px 0 0; }
     .central-admin-release-meta > div { min-width:0; padding:9px 11px; border:1px solid rgba(91,111,216,.16); border-radius:9px; background:rgba(255,255,255,.65); }
     .central-admin-release-meta dt { color:var(--color-muted); font-size:.66rem; font-weight:750; }
@@ -479,27 +493,64 @@ if (is_array($releaseUpdateResult)) {
                 </span>
             </div>
 
-            <p><strong><?= ($portalLanguage ?? 'sv') === 'en' ? 'Take a separate backup before updating.' : 'Ta en separat backup före uppdatering.' ?></strong> <?= ($portalLanguage ?? 'sv') === 'en' ? 'The button installs without showing a file list first. Rollback is best effort and does not replace a backup.' : 'Knappen installerar utan att först visa en fillista. Återställning vid fel är inte garanterad och ersätter inte backup.' ?></p>
-
+            <p class="central-admin-release-note"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Source: Tokke2/document. No separate cryptographic signature is checked; only trust releases published by the authorized GitHub account. Hashes compare files but do not authenticate the publisher. Take a separate backup before updating — rollback is best effort and does not replace a backup.' : 'Källa: Tokke2/document. Ingen separat signatur kontrolleras; lita endast på releaser från det behöriga GitHub-kontot. Hashar jämför filer men bevisar inte vem som publicerat dem. Ta en separat backup före uppdatering — återställning vid fel är inte garanterad och ersätter inte backup.' ?></p>
             <?php if (($releaseUpdateConfiguration['ok'] ?? false) !== true): ?>
                 <div class="central-admin-release-note" role="status">
                     <span class="central-admin-release-note-mark" aria-hidden="true">!</span>
                     <div class="central-admin-release-note-copy"><strong><?= ($portalLanguage ?? 'sv') === 'en' ? 'Updater unavailable' : 'Uppdateraren är inte tillgänglig' ?></strong><p><?= ($portalLanguage ?? 'sv') === 'en' ? 'The update module is missing. No installation is possible.' : 'Uppdateringsmodulen saknas. Ingen installation är möjlig.' ?></p></div>
                 </div>
             <?php else: ?>
-                
-                <p class="central-admin-release-note"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Source: Tokke2/document. No separate cryptographic signature is checked; only trust releases published by the authorized GitHub account. Hashes compare files and do not authenticate the publisher.' : 'Källa: Tokke2/document. Ingen separat signatur kontrolleras; lita endast på releaser från det behöriga GitHub-kontot. Hashar jämför filer men bevisar inte vem som publicerat dem.' ?></p>
-                <?php if (is_array($releaseAutoStatus)): ?>
-                    <p role="status"><?php if (($releaseAutoStatus['ok'] ?? false) === true && is_string($releaseAutoStatus['tag'] ?? null)): ?><?= ($portalLanguage ?? 'sv') === 'en' ? 'Last release check:' : 'Senaste releasekontroll:' ?> <strong><?= h($releaseAutoStatus['tag']) ?></strong><?php if (is_string($releaseAutoStatus['commit'] ?? null)): ?> · <code><?= h(substr($releaseAutoStatus['commit'],0,12)) ?></code><?php endif; ?><?php if (is_int($releaseAutoStatus['checked_at'] ?? null)): ?> · <?= h(gmdate('Y-m-d H:i', $releaseAutoStatus['checked_at'])) ?> UTC<?php endif; ?> · <?= ($portalLanguage ?? 'sv') === 'en' ? 'Checks may be cached for up to six hours. The update button checks again.' : 'Kontrollen kan vara upp till sex timmar gammal. Uppdateringsknappen kontrollerar på nytt.' ?><?php elseif (($releaseAutoStatus['code'] ?? '') === 'no_published_release'): ?><?= ($portalLanguage ?? 'sv') === 'en' ? 'No stable release was found at the last check.' : 'Ingen stabil release hittades vid senaste kontrollen.' ?><?php else: ?><?= ($portalLanguage ?? 'sv') === 'en' ? 'Automatic check unavailable. The update button retries and installs if successful.' : 'Automatisk kontroll kunde inte slutföras. Uppdateringsknappen försöker igen och installerar om kontrollen lyckas.' ?><?php endif; ?></p>
-                <?php endif; ?>
-                <?php if (is_array($releaseInstalledMarker)): ?><p><?= ($portalLanguage ?? 'sv') === 'en' ? 'Last installed or matched through this panel:' : 'Senast installerad eller matchad via panelen:' ?> <strong><?= h($releaseInstalledMarker['tag']) ?></strong><?php if (is_string($releaseInstalledMarker['commit'] ?? null)): ?> · <code><?= h(substr($releaseInstalledMarker['commit'],0,12)) ?></code><?php endif; ?><?php if (is_array($releaseAutoStatus) && portal_github_release_marker_differs($releaseAutoStatus,$releaseInstalledMarker)): ?><?php if (portal_github_release_status_predates_marker($releaseAutoStatus,$releaseInstalledMarker)): ?> · <?= ($portalLanguage ?? 'sv') === 'en' ? 'The cached check predates the last installation or match and may be out of date.' : 'Den sparade kontrollen är äldre än senaste installation eller matchning och kan vara inaktuell.' ?><?php else: ?> · <?= ($portalLanguage ?? 'sv') === 'en' ? 'A different release commit was reported at the last check, even if the version number is unchanged.' : 'En annan releasecommit rapporterades vid senaste kontrollen, även om versionsnumret är oförändrat.' ?><?php endif; ?><?php elseif (!is_string($releaseInstalledMarker['commit'] ?? null)): ?> · <?= ($portalLanguage ?? 'sv') === 'en' ? 'Use the update button to identify the installed commit.' : 'Använd uppdateringsknappen för att identifiera installerad commit.' ?><?php endif; ?></p><?php endif; ?>
-                <?php if (is_array($releaseInstalledMarker)): ?>
-                    <?php $lastReleaseMatchTime = portal_github_release_stockholm_time($releaseInstalledMarker['installed_at'] ?? null); $lastReleaseUpdateTime = portal_github_release_stockholm_time($releaseInstalledMarker['last_updated_at'] ?? null); ?>
-                    <p><?php if ($lastReleaseUpdateTime !== null): ?><strong><?= ($portalLanguage ?? 'sv') === 'en' ? 'Last file update:' : 'Senast uppdaterad:' ?></strong> <?= h($lastReleaseUpdateTime) ?> (Europe/Stockholm)<?php else: ?><?= ($portalLanguage ?? 'sv') === 'en' ? 'The last actual update time is unknown; older versions did not distinguish installation from a match.' : 'Datum för faktisk uppdatering saknas; äldre versioner skilde inte på installation och matchning.' ?><?php endif; ?><?php if ($lastReleaseMatchTime !== null): ?> · <?= ($portalLanguage ?? 'sv') === 'en' ? 'Last installed or matched:' : 'Senast installerad eller matchad:' ?> <?= h($lastReleaseMatchTime) ?> (Europe/Stockholm)<?php endif; ?></p>
+                <?php if (is_array($releaseAutoStatus) || is_array($releaseInstalledMarker)): ?>
+                    <?php
+                    $compactStatus = [];
+                    if (is_array($releaseAutoStatus)) {
+                        if (($releaseAutoStatus['ok'] ?? false) === true && is_string($releaseAutoStatus['tag'] ?? null)) {
+                            $compactStatus[] = ($portalLanguage ?? 'sv') === 'en' ? 'Latest check: ' : 'Senaste kontroll: ' . h($releaseAutoStatus['tag']);
+                            if (is_string($releaseAutoStatus['commit'] ?? null)) $compactStatus[] = '<code>' . h(substr($releaseAutoStatus['commit'],0,12)) . '</code>';
+                            if (is_int($releaseAutoStatus['checked_at'] ?? null)) $compactStatus[] = h(gmdate('Y-m-d H:i', $releaseAutoStatus['checked_at'])) . ' UTC';
+                        } elseif (($releaseAutoStatus['code'] ?? '') === 'no_published_release') {
+                            $compactStatus[] = ($portalLanguage ?? 'sv') === 'en' ? 'No stable release found' : 'Ingen stabil release hittad';
+                        }
+                    }
+                    if (is_array($releaseInstalledMarker)) {
+                        $compactStatus[] = ($portalLanguage ?? 'sv') === 'en' ? 'Installed: ' : 'Installerad: ' . h($releaseInstalledMarker['tag']);
+                        if (is_string($releaseInstalledMarker['commit'] ?? null)) $compactStatus[] = '<code>' . h(substr($releaseInstalledMarker['commit'],0,12)) . '</code>';
+                        $lastMatch = portal_github_release_stockholm_time($releaseInstalledMarker['installed_at'] ?? null);
+                        if ($lastMatch !== null) $compactStatus[] = h($lastMatch) . ' (Europe/Stockholm)';
+                    }
+                    ?>
+                    <p role="status"><?= implode(' · ', $compactStatus) ?></p>
                 <?php endif; ?>
                 <?php if ($releaseCriticalFailure): ?>
                     <div class="central-admin-release-result is-error" role="alert">Återställningen misslyckades. Använd inte uppdateraren igen förrän du har återställt från webbhotellets kända säkerhetskopia och verifierat appen manuellt.</div>
                 <?php else: ?>
+                    <?php if (is_array($releaseIntegrityStatus)): ?>
+                        <?php
+                        $healClass = ($releaseIntegrityStatus['ok'] ?? false) === true ? 'is-ok' : 'is-warning';
+                        $healTitle = (($releaseIntegrityStatus['ok'] ?? false) === true
+                            ? (($portalLanguage ?? 'sv') === 'en' ? 'Self-healing: all files verified' : 'Självläkande: alla filer verifierade')
+                            : (($portalLanguage ?? 'sv') === 'en' ? 'Self-healing: integrity check detected issues' : 'Självläkande: integritetskontroll fanv problem'));
+                        $healDetail = (($releaseIntegrityStatus['ok'] ?? false) === true
+                            ? (($portalLanguage ?? 'sv') === 'en' ? 'All monitored program files match the stored integrity manifest. The portal will self-heal automatically if any file changes or is corrupted.' : 'Alla overvakade programfiler matchar det sparade integritetsmanifestet. Portalen själläker automatiskt om en fil ändras eller korrupperas.')
+                            : (($portalLanguage ?? 'sv') === 'en' ? 'Some files differ from the integrity manifest. The portal will attempt to self-heal automatically. If healing fails, review manually.' : 'Vissa filer skiljer sig från integritetsmanifestet. Portalen försöker själläka automatiskt. Om läggningen misslyckas, granska manuellt.'));
+                        $healFiles = [];
+                        if (!empty($releaseIntegrityStatus['mismatched'])) $healFiles = array_merge($healFiles, $releaseIntegrityStatus['mismatched']);
+                        if (!empty($releaseIntegrityStatus['missing'])) $healFiles = array_merge($healFiles, $releaseIntegrityStatus['missing']);
+                        ?>
+                        <div class="central-admin-heal <?= $healClass ?>" role="status">
+                            <div class="central-admin-heal-head">
+                                <span class="central-admin-heal-dot" aria-hidden="true"></span>
+                                <span class="central-admin-heal-title"><?= h($healTitle) ?></span>
+                            </div>
+                            <div class="central-admin-heal-detail"><?= h($healDetail) ?></div>
+                            <?php if ($healFiles !== []): ?>
+                                <div class="central-admin-heal-files">
+                                    <?php foreach (array_slice($healFiles, 0, 10) as $healFile): ?><div><?= h($healFile) ?></div><?php endforeach; ?>
+                                    <?php if (count($healFiles) > 10): ?><div>… +<?= count($healFiles) - 10 ?> fler</div><?php endif; ?>
+                                </div>
+                            <?php endif; ?>
+                        </div>
+                    <?php endif; ?>
                     <form class="central-admin-actions central-admin-release-one-click" method="post" action="?tab=settings&amp;sub=admin">
                         <input type="hidden" name="action" value="portal_release_install_latest">
                         <?= csrf_field() ?>

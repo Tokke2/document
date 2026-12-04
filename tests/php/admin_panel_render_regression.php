@@ -111,7 +111,7 @@ $assert(str_contains($active, '6–10 siffror') && str_contains($active, 'högst
 $assert(!str_contains($active, 'new-password') && !str_contains($active, 'current-password') && !str_contains($active, 'inga lösenord'), 'The central PIN interface must not be described or autofilled as a password.');
 $assert(str_contains($active, 'GitHub-releasekontroll') && str_contains($active, 'Aktiv'), 'Only authenticated central admins should see GitHub release status.');
 $assert(str_contains($active, 'Ingen separat signatur kontrolleras') && str_contains($active, 'Tokke2/document'), 'The admin panel explains the unsigned GitHub trust boundary.');
-$assert(str_contains($active, 'Ett knapptryck kontrollerar och installerar') && str_contains($active, 'Ta en separat backup') && str_contains($active, 'utan att först visa en fillista'), 'The one-click workflow and risks are clearly explained.');
+$assert(str_contains($active, 'Ta en separat backup') && str_contains($active, 'återställning vid fel är inte garanterad') && str_contains($active, 'GitHub-releasekontroll'), 'The one-click workflow and risks are clearly explained.');
 $assert(str_contains($active, 'name="action" value="portal_release_install_latest"') && !str_contains($active, 'name="confirm_install"'), 'One explicit button initiates the update without a checkbox.');
 $failed = render_admin_panel_for_test('configured', $activeUser, null, 'configured', ['ok' => false, 'code' => 'release_changed_since_approval', 'action' => 'install']);
 $assert(str_contains($failed, 'GitHub ändrade releasen under kontrollen') && str_contains($failed, 'name="action" value="portal_release_install_latest"'), 'A changed release is reported and the update can be retried.');

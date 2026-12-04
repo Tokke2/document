@@ -152,6 +152,7 @@ require_once __DIR__ . '/includes/portal_search.php';
 require_once __DIR__ . '/includes/archive_delete.php';
 require_once __DIR__ . '/includes/release_updater.php';
 require_once __DIR__ . '/includes/github_release_updater.php';
+require_once __DIR__ . '/includes/release_self_heal.php';
 
 /** Read the separate protocol login while preserving the active invoice session. */
 function portal_search_protocol_auth_user(): ?array
@@ -269,6 +270,7 @@ if ($centralAdminCanAccess && !$isSkadeCustomerMode
     && function_exists('portal_github_release_marker_differs')) {
     $portalAdminAutoStatus = portal_github_release_auto_status(__DIR__);
     $portalAdminInstalledMarker = portal_github_release_install_marker(__DIR__);
+    $portalAdminHealResult = portal_release_auto_heal_sweep(__DIR__);
     if (is_array($portalAdminAutoStatus) && ($portalAdminAutoStatus['ok'] ?? false) === true
         && is_string($portalAdminAutoStatus['tag'] ?? null)
         && is_array($portalAdminInstalledMarker)
@@ -3821,6 +3823,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
                 if (($portalReleaseResult['ok'] ?? false) === true) {
                     $marker = portal_github_release_install_marker(__DIR__, $portalReleaseResult['tag'], $portalReleaseResult['commit'], ($portalReleaseResult['code'] ?? '') === 'installed' ? 'installed' : 'already_current');
                     portal_github_release_record_manual_status(__DIR__, $portalReleaseResult, $releaseCheckStartedAt);
+                    portal_release_record_integrity(__DIR__);
                     portal_redirect('settings', $marker === null ? 'release_marker_error' : (($portalReleaseResult['code'] ?? '') === 'installed' ? 'release_install_success' : 'release_already_current'));
                 }
             } elseif ($action === 'portal_release_check') {
@@ -3834,6 +3837,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
                     portal_github_release_record_manual_status(__DIR__, $portalReleaseResult, $releaseCheckStartedAt);
                     $_SESSION['github_release_review'] = $portalReleaseResult + ['reviewed_at'=>time()];
                     if ($portalReleaseResult['changed'] === []) portal_github_release_install_marker(__DIR__, $portalReleaseResult['tag'], $portalReleaseResult['commit'], 'already_current');
+                    portal_release_record_integrity(__DIR__);
                 }
                 TadegaRequestLogger::outcome(($portalReleaseResult['ok'] ?? false) ? 'success' : 'failure');
                 $portalReleaseResult['action'] = 'check';
@@ -3858,6 +3862,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
                     if (($portalReleaseResult['ok'] ?? false) === true) {
                         $marker = portal_github_release_install_marker(__DIR__, $review['tag'], $review['commit'], ($portalReleaseResult['code'] ?? '') === 'installed' ? 'installed' : 'already_current');
                         portal_github_release_record_manual_status(__DIR__, ['ok'=>true,'tag'=>$review['tag'],'commit'=>$review['commit']], $releaseCheckStartedAt);
+                        portal_release_record_integrity(__DIR__);
                         portal_redirect('settings', $marker === null ? 'release_marker_error' : (($portalReleaseResult['code'] ?? '') === 'installed' ? 'release_install_success' : 'release_already_current'));
                     }
                 }
