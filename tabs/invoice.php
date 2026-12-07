@@ -1112,7 +1112,7 @@ $activeDiagnosticErrors = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPr
         .invoice-page.invoice-wizard-ready[data-current-step="3"] #invoice-step-back { grid-column:1 / -1; }
         .invoice-page.invoice-wizard-ready .invoice-review-details { grid-template-columns:1fr; }
         .invoice-page.invoice-wizard-ready .invoice-review-details .invoice-review-wide { grid-column:1; }
-        .invoice-table-wrap { overflow: visible; border: 0; }
+        .invoice-table-wrap { overflow: visible; border: 0; max-height: none; }
         .invoice-table { display: block; min-width: 0; }
         .invoice-table thead { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
         .invoice-table tbody { display: grid; gap: 10px; }
@@ -1273,7 +1273,7 @@ $activeDiagnosticErrors = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPr
         .invoice-draft-item { border-radius:12px; }
         .invoice-field label { margin-bottom:6px; font-size:.9rem; }
         .invoice-section-heading { align-items:flex-start; }
-        .invoice-record-table-wrap { overflow:visible; border:0; background:transparent; }
+        .invoice-record-table-wrap { overflow:visible; border:0; background:transparent; max-height:none; }
         .invoice-record-table { display:block; min-width:0; }
         .invoice-record-table thead { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; border:0; }
         .invoice-record-table tbody { display:grid; gap:11px; }
@@ -1385,7 +1385,7 @@ $activeDiagnosticErrors = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPr
         <?php if ($invoiceDrafts): ?>
             <ul class="invoice-draft-list">
                 <?php foreach ($invoiceDrafts as $invoiceDraft): $draftFields = is_array($invoiceDraft['data']['i'] ?? null) ? $invoiceDraft['data']['i'] : []; $draftLabel = trim((string) ($draftFields['customer'] ?? '')); if ($draftLabel === '') { $draftLabel = trim((string) ($draftFields['ref'] ?? '')); } if ($draftLabel === '') { $draftLabel = 'Nytt fakturaunderlag'; } ?>
-                    <li class="invoice-draft-item"><span><strong><?= h($draftLabel) ?></strong><br><small>Senast ändrat <?= h(date('Y-m-d H:i', (int) ($invoiceDraft['updated_at'] ?? time()))) ?></small></span><span class="invoice-draft-actions"><a class="btn btn-outline" href="?tab=invoice&amp;draft_id=<?= h($invoiceDraft['id'] ?? '') ?>"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Open' : 'Öppna' ?></a><form method="post" action="?tab=invoice" onsubmit="return confirm('Radera det här utkastet?')"><input type="hidden" name="action" value="delete_autosaved_draft"><input type="hidden" name="draft_id" value="<?= h($invoiceDraft['id'] ?? '') ?>"><?= csrf_field() ?><button class="btn btn-outline" type="submit"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Delete' : 'Radera' ?></button></form></span></li>
+                    <li class="invoice-draft-item"><span><strong><?= h($draftLabel) ?></strong><br><small>Senast ändrat <?= h(date('Y-m-d H:i', (int) ($invoiceDraft['updated_at'] ?? time()))) ?></small></span><span class="invoice-draft-actions"><a class="btn btn-outline" href="?tab=invoice&amp;draft_id=<?= h($invoiceDraft['id'] ?? '') ?>"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Open' : 'Öppna' ?></a><form method="post" action="?tab=invoice" data-confirm="<?= h('Radera det här utkastet?') ?>"><input type="hidden" name="action" value="delete_autosaved_draft"><input type="hidden" name="draft_id" value="<?= h($invoiceDraft['id'] ?? '') ?>"><?= csrf_field() ?><button class="btn btn-outline" type="submit"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Delete' : 'Radera' ?></button></form></span></li>
                 <?php endforeach; ?>
             </ul>
         <?php else: ?>
@@ -1847,7 +1847,7 @@ $activeDiagnosticErrors = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPr
                                         <span class="invoice-record-primary"><?= h($invoiceEmailStatusLabel) ?></span>
                                         <?php if ($invoiceEmailAttempts > 0): ?><span class="invoice-record-muted">Försök: <?= $invoiceEmailAttempts ?><?= $invoiceEmailLastAttempt !== '' ? ' · Senast ' . h($invoiceEmailLastAttempt) . ' UTC' : '' ?></span><?php endif; ?>
                                         <?php if ($isInvoiceAdmin): ?>
-                                            <form method="post" action="?tab=invoice&amp;invoice_view=processing" onsubmit="return confirm('Försöka skicka den interna aviseringen igen? Ett tidigare försök kan redan ha accepterats och ett nytt mejl kan bli en dubblett. Transportens svar bekräftar inte leverans till inkorgen.')">
+                                            <form method="post" action="?tab=invoice&amp;invoice_view=processing" data-confirm="<?= h('Försöka skicka den interna aviseringen igen? Ett tidigare försök kan redan ha accepterats och ett nytt mejl kan bli en dubblett. Transportens svar bekräftar inte leverans till inkorgen.') ?>">
                                                 <input type="hidden" name="action" value="retry_invoice_email">
                                                 <input type="hidden" name="invoice_id" value="<?= h($invoiceRecordId) ?>">
                                                 <?= csrf_field() ?>
@@ -1943,7 +1943,7 @@ $activeDiagnosticErrors = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPr
                                         <p><?= h($invoiceEmailStatusLabel) ?></p>
                                         <?php if ($invoiceEmailAttempts > 0): ?><span class="invoice-record-muted">Försök: <?= $invoiceEmailAttempts ?><?= $invoiceEmailLastAttempt !== '' ? ' · Senast ' . h($invoiceEmailLastAttempt) . ' UTC' : '' ?></span><?php endif; ?>
                                         <?php if ($isInvoiceAdmin): ?>
-                                            <form method="post" action="?tab=invoice&amp;invoice_view=invoice_history" onsubmit="return confirm('Försöka skicka den interna aviseringen igen? Ett tidigare försök kan redan ha accepterats och ett nytt mejl kan bli en dubblett. Transportens svar bekräftar inte leverans till inkorgen.')">
+                                            <form method="post" action="?tab=invoice&amp;invoice_view=invoice_history" data-confirm="<?= h('Försöka skicka den interna aviseringen igen? Ett tidigare försök kan redan ha accepterats och ett nytt mejl kan bli en dubblett. Transportens svar bekräftar inte leverans till inkorgen.') ?>">
                                                 <input type="hidden" name="action" value="retry_invoice_email">
                                                 <input type="hidden" name="invoice_id" value="<?= h($invoiceRecordId) ?>">
                                                 <?= csrf_field() ?>
@@ -2112,7 +2112,7 @@ $activeDiagnosticErrors = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPr
                                 <div class="invoice-catalog-card-actions">
                                     <?php if (empty($invoiceArticle['fixed_price']) || $canManageFixedPrices): ?>
                                     <a class="btn btn-outline" href="?tab=invoice&amp;invoice_view=articles<?= $invoiceContextHtml ?>&amp;edit_article=<?= rawurlencode($invoiceArticle['id']) ?>#invoice-article-editor"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Edit' : 'Ändra' ?></a>
-                                    <form method="post" action="?tab=invoice&amp;invoice_view=articles<?= $invoiceContextHtml ?>" onsubmit="return confirm('Ta bort artikeln från katalogen?')">
+                                    <form method="post" action="?tab=invoice&amp;invoice_view=articles<?= $invoiceContextHtml ?>" data-confirm="<?= h('Ta bort artikeln från katalogen?') ?>">
                                         <input type="hidden" name="action" value="invoice_catalog_delete_article">
                                         <input type="hidden" name="article_id" value="<?= h($invoiceArticle['id']) ?>">
                                         <?= csrf_field() ?>
@@ -2308,7 +2308,7 @@ $activeDiagnosticErrors = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPr
                                     <strong><?= h($activeTitle) ?><?= $activeCode !== '' ? ' · ' . h($activeCode) : '' ?></strong>
                                     <small><?= h($activeFile) ?><?= $activeLine > 0 ? ':' . $activeLine : '' ?> · <?= $activeCount ?> förekomst<?= $activeCount === 1 ? '' : 'er' ?><?= $activeLast !== false ? ' · senast ' . h(date('Y-m-d H:i', $activeLast)) : '' ?></small>
                                 </div>
-                                <form method="post" action="?tab=invoice&amp;invoice_view=debug" onsubmit="return confirm('Ta bort detta fel ur felloggen? Det kan dyka upp igen om felet inte är åtgärdat.')">
+                                <form method="post" action="?tab=invoice&amp;invoice_view=debug" data-confirm="<?= h('Ta bort detta fel ur felloggen? Det kan dyka upp igen om felet inte är åtgärdat.') ?>">
                                     <?= csrf_field() ?>
                                     <input type="hidden" name="action" value="resolve_diagnostic">
                                     <input type="hidden" name="signature" value="<?= h((string) ($activeError['signature'] ?? '')) ?>">
@@ -2471,7 +2471,7 @@ $activeDiagnosticErrors = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPr
                         </article>
                     <?php endforeach; ?>
                 </div>
-                <script>
+                <script nonce="<?= h($cspNonce ?? '') ?>">
     var invLang = <?= json_encode(($portalLanguage ?? 'sv') === 'en' ? 'en' : 'sv') ?>;
     function invMsg(sv, en) { return invLang === 'en' ? en : sv; }
                 (function () {
@@ -2699,7 +2699,7 @@ $activeDiagnosticErrors = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPr
 <?php if ($invoiceView === 'invoice_history'): ?>
 <script src="<?= h($portalAssetEntry ?? './index.php') ?>?view_file=assets/table_sort.js&amp;v=<?= (string) (@filemtime(__DIR__ . '/../assets/table_sort.js') ?: '1') ?>"></script>
 <?php endif; ?>
-<script>
+<script nonce="<?= h($cspNonce ?? '') ?>">
 (function () {
     'use strict';
     var invLang = <?= json_encode(($portalLanguage ?? 'sv') === 'en' ? 'en' : 'sv') ?>;
@@ -4924,7 +4924,7 @@ $activeDiagnosticErrors = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPr
     });
 })();
 </script>
-<script>
+<script nonce="<?= h($cspNonce ?? '') ?>">
 (function () {
     'use strict';
     var invLang = <?= json_encode(($portalLanguage ?? 'sv') === 'en' ? 'en' : 'sv') ?>;
@@ -4955,7 +4955,7 @@ $activeDiagnosticErrors = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPr
     bindFilter('invoice-customer-search', '[data-invoice-customer-card]', 'invoice-customer-no-results');
 })();
 </script>
-<script>
+<script nonce="<?= h($cspNonce ?? '') ?>">
 (function () {
     'use strict';
     function normalize(value) {

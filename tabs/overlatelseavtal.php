@@ -652,7 +652,7 @@ if (!$overlatelseCustomerMode && $overlatelseMailStatus === 'failed' && $overlat
     <?php endif; ?>
 </div>
 
-<script>
+<script nonce="<?= h($cspNonce ?? '') ?>">
 (function () {
     'use strict';
     var progressFields = ['oa-namn', 'oa-personnr', 'oa-regnr'];

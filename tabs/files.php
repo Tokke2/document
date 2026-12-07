@@ -286,7 +286,7 @@ if ($sub !== 'all') {
     <?php endif; ?>
 </section>
 <script src="<?= h($portalAssetEntry ?? './index.php') ?>?view_file=assets/table_sort.js&amp;v=<?= (string) (@filemtime(__DIR__ . '/../assets/table_sort.js') ?: '1') ?>"></script>
-<script>
+<script nonce="<?= h($cspNonce ?? '') ?>">
 (function () {
     'use strict';
     var search = document.getElementById('file-search');

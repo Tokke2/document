@@ -21,6 +21,12 @@ if (ob_get_level() === 0 && !headers_sent()) {
     ob_start();
 }
 
+// A per-request script nonce keeps the strict Content-Security-Policy without
+// permitting inline event handlers: every inline script element carries this
+// nonce, and confirmation dialogs are handled by a delegated listener reading
+// data-confirm attributes instead of inline onclick/onsubmit handlers.
+$cspNonce = bin2hex(random_bytes(32));
+
 if (!headers_sent()) {
     header('X-Content-Type-Options: nosniff');
     header('X-Frame-Options: SAMEORIGIN');
@@ -29,7 +35,7 @@ if (!headers_sent()) {
     header('Permissions-Policy: camera=(self), microphone=(self), geolocation=()');
     header('Cache-Control: no-store, private, max-age=0, must-revalidate');
     header('Pragma: no-cache');
-    header("Content-Security-Policy: default-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; frame-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'");
+    header("Content-Security-Policy: default-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; script-src 'self' 'nonce-" . $cspNonce . "'; frame-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'");
 }
 
 // A scoped PWA entry point pins this request to its own form area. The wrapper
@@ -5083,7 +5089,7 @@ $languageLink = static function (string $language): string {
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="color-scheme" content="light">
-    <script>
+    <script nonce="<?= h($cspNonce ?? '') ?>">
     (function () {
         'use strict';
         var root = document.documentElement;
@@ -5125,7 +5131,7 @@ $languageLink = static function (string $language): string {
     <link rel="shortcut icon" type="image/png" href="<?= h($portalAssetEntry . '?view_file=assets/pwa-icon-192.png&v=windshield-2') ?>">
     <link rel="apple-touch-icon" sizes="180x180" href="<?= h($portalAssetEntry . '?view_file=assets/apple-touch-icon.png&v=' . (string) (@filemtime(__DIR__ . '/assets/apple-touch-icon.png') ?: '1')) ?>">
     <link rel="stylesheet" href="<?= h($portalAssetEntry . '?view_file=assets/portal.css&v=' . (string) (@filemtime(__DIR__ . '/assets/portal.css') ?: '1')) ?>">
-    <script>
+    <script nonce="<?= h($cspNonce ?? '') ?>">
     (function () {
         'use strict';
         var page = <?= json_encode($activeTab, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
@@ -5186,10 +5192,47 @@ $languageLink = static function (string $language): string {
         });
     }());
     </script>
+    <script nonce="<?= h($cspNonce ?? '') ?>">
+    (function () {
+        'use strict';
+        // Central confirmation handler: forms and links carry a data-confirm
+        // attribute instead of inline onclick/onsubmit handlers, which a strict
+        // Content-Security-Policy would otherwise block. The attribute value is
+        // HTML-escaped; language-change notices are JSON-encoded strings.
+        function message(element) {
+            var raw = element.getAttribute('data-confirm');
+            if (!raw) return '';
+            if (raw.charAt(0) === '"') {
+                try {
+                    var parsed = JSON.parse(raw);
+                    if (typeof parsed === 'string') return parsed;
+                } catch (ignore) {}
+            }
+            return raw;
+        }
+        function confirmElement(element) {
+            var text = message(element);
+            return !text || window.confirm(text);
+        }
+        document.addEventListener('click', function (event) {
+            var link = event.target instanceof Element ? event.target.closest('a[data-confirm]') : null;
+            if (link && !confirmElement(link)) {
+                event.preventDefault();
+            }
+        }, true);
+        document.addEventListener('submit', function (event) {
+            var form = event.target;
+            if (form instanceof HTMLFormElement && form.hasAttribute('data-confirm') && !confirmElement(form)) {
+                event.preventDefault();
+                event.stopImmediatePropagation();
+            }
+        }, true);
+    }());
+    </script>
 </head>
 <body<?= $isSkadeCustomerMode ? ' class="skade-kiosk-mode"' : '' ?>>
 <a class="skip-link" href="#main-content"><?= $portalLanguage === 'en' ? ($isSkadeCustomerMode ? 'Skip to form' : 'Skip to main content') : ($isSkadeCustomerMode ? 'Hoppa till formuläret' : 'Hoppa till huvudinnehåll') ?></a>
-<?php if ($isSkadeCustomerMode): ?><nav aria-label="Language / Språk"><a href="<?= h($languageLink('sv')) ?>" onclick="return confirm(<?= h(json_encode($languageChangeWarning, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT)) ?>)" lang="sv">Svenska</a> · <a href="<?= h($languageLink('en')) ?>" onclick="return confirm(<?= h(json_encode($languageChangeWarning, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT)) ?>)" lang="en">English</a></nav><?php endif; ?>
+<?php if ($isSkadeCustomerMode): ?><nav aria-label="Language / Språk"><a href="<?= h($languageLink('sv')) ?>" data-confirm="<?= h(json_encode($languageChangeWarning, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT)) ?>" lang="sv">Svenska</a> · <a href="<?= h($languageLink('en')) ?>" data-confirm="<?= h(json_encode($languageChangeWarning, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT)) ?>" lang="en">English</a></nav><?php endif; ?>
 <?php if (!$isSkadeCustomerMode): ?>
 <header class="app-header">
     <div class="app-header-inner">
@@ -5200,7 +5243,7 @@ $languageLink = static function (string $language): string {
         <div class="header-actions">
             <?php if ($centralAdminCanAccess): ?><a class="btn header-admin-btn<?= $portalAdminUpdateTag !== null ? ' is-update' : '' ?>" href="<?= $portalAdminUpdateTag !== null ? '?tab=settings&amp;sub=admin#central-admin-release-title' : '?tab=settings&amp;sub=admin' ?>"<?= $portalAdminUpdateTag !== null ? ' aria-label="' . h(($portalLanguage ?? 'sv') === 'en' ? 'Update to release ' . $portalAdminUpdateTag : 'Uppdatera till release ' . $portalAdminUpdateTag) . '"' : '' ?>><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3 5 6v5c0 4.6 2.8 7.7 7 10 4.2-2.3 7-5.4 7-10V6z"/><path d="m9.2 12.2 1.8 1.8 3.9-4"/></svg><span><?= $portalAdminUpdateTag !== null ? (($portalLanguage ?? 'sv') === 'en' ? 'Update ' : 'Uppdatera ') . h($portalAdminUpdateTag) : (($portalLanguage ?? 'sv') === 'en' ? 'Admin' : 'Adminpanel') ?></span></a><?php endif; ?>
             <?php if (!$portalIsScopedPwa && (is_array(portal_central_admin_auth_current_user()) || is_array(portal_invoice_auth_current_user()) || is_array(portal_protocol_auth_current_user()))): ?><form method="post" action="?tab=<?= h($activeTab) ?>" class="header-logout-form"><?= csrf_field() ?><input type="hidden" name="action" value="portal_logout_all" /><button class="btn header-logout-btn" type="submit"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Log out' : 'Logga ut' ?></button></form><?php endif; ?>
-            <span class="header-language"><a href="<?= h($languageLink('sv')) ?>" onclick="return confirm(<?= h(json_encode($languageChangeWarning, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT)) ?>)" lang="sv" <?= $portalLanguage === 'sv' ? 'aria-current="true"' : '' ?>>Svenska</a> · <a href="<?= h($languageLink('en')) ?>" onclick="return confirm(<?= h(json_encode($languageChangeWarning, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT)) ?>)" lang="en" <?= $portalLanguage === 'en' ? 'aria-current="true"' : '' ?>>English</a></span>
+            <span class="header-language"><a href="<?= h($languageLink('sv')) ?>" data-confirm="<?= h(json_encode($languageChangeWarning, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT)) ?>" lang="sv" <?= $portalLanguage === 'sv' ? 'aria-current="true"' : '' ?>>Svenska</a> · <a href="<?= h($languageLink('en')) ?>" data-confirm="<?= h(json_encode($languageChangeWarning, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT)) ?>" lang="en" <?= $portalLanguage === 'en' ? 'aria-current="true"' : '' ?>>English</a></span>
             <!-- App installation picker: only the full portal may link between apps. -->
             <?php if (!$portalIsScopedPwa): ?>
             <details class="pwa-app-picker" id="pwa-app-picker">
@@ -5431,7 +5474,7 @@ $languageLink = static function (string $language): string {
         <footer class="app-footer">Dokumentportalen · © Rickard Längkvist</footer>
     <?php endif; ?>
 </main>
-<script>
+<script nonce="<?= h($cspNonce ?? '') ?>">
 (function () {
     'use strict';
 
@@ -5505,7 +5548,7 @@ $languageLink = static function (string $language): string {
     });
 })();
 </script>
-<script>
+<script nonce="<?= h($cspNonce ?? '') ?>">
 (function () {
     'use strict';
 
@@ -5665,7 +5708,7 @@ $languageLink = static function (string $language): string {
     }
 })();
 </script>
-<script>
+<script nonce="<?= h($cspNonce ?? '') ?>">
 (function () {
     'use strict';
     var tabList = document.querySelector('.tabs');
@@ -5717,7 +5760,7 @@ $languageLink = static function (string $language): string {
     else revealActiveTab();
 })();
 </script>
-<script>
+<script nonce="<?= h($cspNonce ?? '') ?>">
 (function () {
     'use strict';
     var docks = Array.prototype.slice.call(document.querySelectorAll('[data-mobile-action-dock]'));
@@ -5802,7 +5845,7 @@ $languageLink = static function (string $language): string {
     syncDocks();
 })();
 </script>
-<script>
+<script nonce="<?= h($cspNonce ?? '') ?>">
 (function () {
     'use strict';
 
@@ -5961,5 +6004,55 @@ $languageLink = static function (string $language): string {
     };
 })();
 </script>
+<script nonce="<?= h($cspNonce ?? '') ?>">
+(function () {
+    'use strict';
+    // Smart scroll affordances: a back-to-top button appears on long pages,
+    // and the active tab is scrolled into view when the page loads.
+    var button = document.getElementById('portal-back-to-top');
+    if (button) {
+        var showAt = 480;
+        var onScroll = function () {
+            if (window.scrollY > showAt) {
+                button.classList.add('is-visible');
+                button.setAttribute('aria-hidden', 'false');
+            } else {
+                button.classList.remove('is-visible');
+                button.setAttribute('aria-hidden', 'true');
+            }
+        };
+        window.addEventListener('scroll', onScroll, { passive: true });
+        window.addEventListener('resize', onScroll, { passive: true });
+        button.addEventListener('click', function () {
+            var prefersReduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+            window.scrollTo({ top: 0, behavior: prefersReduced ? 'auto' : 'smooth' });
+        });
+        onScroll();
+    }
+    // Keep the active tab visible inside the sticky navigation on load and
+    // after a hash navigation to a deep section.
+    function alignActiveTab() {
+        var active = document.querySelector('.tabs-wrap .tab-btn.active, .tabs-wrap .tab-btn[aria-current="page"]');
+        var nav = document.querySelector('.tabs-wrap');
+        if (!active || !nav) return;
+        try {
+            var navRect = nav.getBoundingClientRect();
+            var btnRect = active.getBoundingClientRect();
+            if (btnRect.left < navRect.left + 8 || btnRect.right > navRect.right - 8) {
+                active.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+            }
+        } catch (ignore) {}
+    }
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', alignActiveTab);
+    } else {
+        alignActiveTab();
+    }
+    window.addEventListener('hashchange', alignActiveTab);
+})();
+</script>
+<button type="button" id="portal-back-to-top" class="portal-back-to-top" aria-hidden="true" title="<?= ($portalLanguage ?? 'sv') === 'en' ? 'Back to top' : 'Till toppen' ?>" aria-label="<?= ($portalLanguage ?? 'sv') === 'en' ? 'Back to top' : 'Till toppen' ?>">
+    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 5 5 12h4v7h6v-7h4z"/></svg>
+</button>
 </body>
 </html>

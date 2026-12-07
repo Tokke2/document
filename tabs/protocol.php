@@ -230,7 +230,7 @@ $rowCount = max(8, count($items));
     </div>
     <div class="pro-view-actions pro-noprint"><button class="btn btn-main" type="button" id="protocol-saved-print"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Print A4' : 'Skriv ut A4' ?></button><a class="btn btn-outline" href="?tab=protocol&amp;edit_id=<?= h(rawurlencode((string) ($editProtocol['id'] ?? ''))) ?>"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Edit' : 'Redigera' ?></a><a class="btn btn-outline" href="?tab=protocol"><?= ($portalLanguage ?? 'sv') === 'en' ? 'New report' : 'Nytt protokoll' ?></a></div>
 </section>
-<script>(function(){var button=document.getElementById('protocol-saved-print');if(button)button.addEventListener('click',function(){window.print();});})();</script>
+<script nonce="<?= h($cspNonce ?? '') ?>">(function(){var button=document.getElementById('protocol-saved-print');if(button)button.addEventListener('click',function(){window.print();});})();</script>
 <?php return; endif; ?>
 <section class="pro-wrap" aria-label="<?= ($portalLanguage ?? 'sv') === 'en' ? 'Service reports' : 'Serviceprotokoll' ?>">
     <div class="invoice-session-bar"><div class="invoice-session-person"><strong><?= h($protocolAuthUser['name'] ?? $protocolAuthUser['username'] ?? 'Inloggad') ?></strong><span class="invoice-session-role"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Service report account' : 'Protokollkonto' ?></span></div><form class="invoice-session-form" method="post" action="?tab=protocol"><input type="hidden" name="action" value="protocol_pin_logout"><?= csrf_field() ?><button class="btn btn-outline" type="submit"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Sign out of service reports' : 'Logga ut från protokoll' ?></button></form></div>
@@ -240,7 +240,7 @@ $rowCount = max(8, count($items));
         <?php if ($protocolDrafts): ?>
             <ul style="list-style:none;margin:12px 0 0;padding:0;display:grid;gap:8px">
                 <?php foreach ($protocolDrafts as $protocolDraft): $draftFields = is_array($protocolDraft['data']['p'] ?? null) ? $protocolDraft['data']['p'] : []; $draftLabel = trim((string) ($draftFields['customer'] ?? '')); if ($draftLabel === '') { $draftLabel = trim((string) ($draftFields['reg'] ?? '')); } if ($draftLabel === '') { $draftLabel = 'Nytt serviceprotokoll'; } ?>
-                    <li style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:10px;border:1px solid #dce3ea;border-radius:9px;background:#fff"><span><strong><?= h($draftLabel) ?></strong><br><small style="color:#667085">Senast ändrat <?= h(date('Y-m-d H:i', (int) ($protocolDraft['updated_at'] ?? time()))) ?></small></span><span style="display:flex;gap:7px;align-items:center"><a class="btn btn-outline" href="?tab=protocol&amp;draft_id=<?= h($protocolDraft['id'] ?? '') ?>"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Open' : 'Öppna' ?></a><form method="post" action="?tab=protocol" onsubmit="return confirm('Radera det här utkastet?')"><input type="hidden" name="action" value="delete_autosaved_draft"><input type="hidden" name="draft_id" value="<?= h($protocolDraft['id'] ?? '') ?>"><?= csrf_field() ?><button class="btn btn-outline" type="submit"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Delete' : 'Radera' ?></button></form></span></li>
+                    <li style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:10px;border:1px solid #dce3ea;border-radius:9px;background:#fff"><span><strong><?= h($draftLabel) ?></strong><br><small style="color:#667085">Senast ändrat <?= h(date('Y-m-d H:i', (int) ($protocolDraft['updated_at'] ?? time()))) ?></small></span><span style="display:flex;gap:7px;align-items:center"><a class="btn btn-outline" href="?tab=protocol&amp;draft_id=<?= h($protocolDraft['id'] ?? '') ?>"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Open' : 'Öppna' ?></a><form method="post" action="?tab=protocol" data-confirm="<?= h('Radera det här utkastet?') ?>"><input type="hidden" name="action" value="delete_autosaved_draft"><input type="hidden" name="draft_id" value="<?= h($protocolDraft['id'] ?? '') ?>"><?= csrf_field() ?><button class="btn btn-outline" type="submit"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Delete' : 'Radera' ?></button></form></span></li>
                 <?php endforeach; ?>
             </ul>
         <?php else: ?>
@@ -369,7 +369,7 @@ $rowCount = max(8, count($items));
         </form>
     </div>
 </section>
-<script>
+<script nonce="<?= h($cspNonce ?? '') ?>">
 (function(){
  'use strict';
  var proLang = <?= json_encode(($portalLanguage ?? 'sv') === 'en' ? 'en' : 'sv') ?>;

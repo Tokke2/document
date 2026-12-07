@@ -136,6 +136,6 @@ $archiveAuditEvents = static function (array $record): array {
     </section>
     <div class="arc-empty" id="archive-no-results" hidden><?= ($portalLanguage ?? 'sv') === 'en' ? 'No results. Try another search.' : 'Inga träffar. Prova en annan sökning.' ?></div>
 </section>
-<script>
+<script nonce="<?= h($cspNonce ?? '') ?>">
 (function(){var input=document.getElementById('archive-search'),rows=[].slice.call(document.querySelectorAll('.arc-row')),empty=document.getElementById('archive-no-results');if(!input)return;input.addEventListener('input',function(){var q=input.value.toLocaleLowerCase('sv-SE').trim(),shown=0;rows.forEach(function(row){var match=(row.getAttribute('data-search')||'').toLocaleLowerCase('sv-SE').indexOf(q)!==-1;row.hidden=!match;if(match)shown++;});if(empty)empty.hidden=shown!==0;});})();
 </script>

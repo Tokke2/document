@@ -284,10 +284,30 @@
         }
         .page-content :is(.arc-table-wrap,.file-table-wrap,.invoice-record-table-wrap,.invoice-table-wrap,.pro-table-wrap,.protocol-records-table-wrap) {
             border-color:#dce7e4; border-radius:13px; overscroll-behavior-x:contain; scrollbar-color:#a8c9c1 #f1f6f4;
+            /* Long tables scroll inside their wrap with the sticky header in view;
+               short tables keep their natural height and show no scrollbars. */
+            max-height:min(72vh,760px);
         }
         .page-content :is(.arc-table,.file-table,.invoice-record-table,.invoice-table,.protocol-records-table) th {
             background:#f1f7f4; color:#38565a;
         }
+        /* Smart sticky headers: long tables keep their column labels visible
+           while scrolling inside their scroll-capable wrap containers. */
+        .page-content :is(.arc-table-wrap,.file-table-wrap,.invoice-record-table-wrap,.invoice-table-wrap,.pro-table-wrap,.protocol-records-table-wrap) :is(.arc-table,.file-table,.invoice-record-table,.invoice-table,.protocol-records-table) th {
+            position:sticky; top:0; z-index:1;
+            box-shadow:inset 0 -1px 0 rgba(18,54,58,.08);
+        }
+        /* Back-to-top affordance for long pages. */
+        #portal-back-to-top {
+            position:fixed; right:clamp(14px,3vw,30px); bottom:calc(18px + env(safe-area-inset-bottom));
+            z-index:60; display:none; align-items:center; justify-content:center;
+            width:46px; height:46px; border:0; border-radius:14px; cursor:pointer;
+            background:var(--brand); color:#fff; box-shadow:0 8px 22px rgba(16,48,54,.24);
+        }
+        #portal-back-to-top.is-visible { display:flex; }
+        #portal-back-to-top:hover { transform:translateY(-2px); }
+        #portal-back-to-top svg { width:22px; height:22px; }
+        html[data-theme="dark"] #portal-back-to-top { box-shadow:0 8px 22px rgba(0,0,0,.4); }
         .page-content :is(.arc-table,.file-table,.invoice-record-table,.invoice-table,.protocol-records-table) tbody tr:hover td {
             background:#f5faf7;
         }

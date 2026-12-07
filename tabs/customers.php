@@ -883,7 +883,7 @@ $tc_actions_ready = $tc_data_ready && $tc_csrf_ready;
                     </div>
                     <div class="tc-card-actions">
                         <a class="tc-link-btn" href="?tab=invoice&amp;invoice_view=customers&amp;edit_id=<?= rawurlencode($tc_customer['id']) ?>"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Edit' : 'Redigera' ?></a>
-                        <?php if ($tc_can_delete): ?><form class="tc-delete-form" method="post" action="?tab=invoice&amp;invoice_view=customers" onsubmit="return confirm('Vill du verkligen radera den här kunden?');">
+                        <?php if ($tc_can_delete): ?><form class="tc-delete-form" method="post" action="?tab=invoice&amp;invoice_view=customers" data-confirm="<?= h('Vill du verkligen radera den här kunden?') ?>">
                             <input type="hidden" name="action" value="delete_customer">
                             <input type="hidden" name="id" value="<?= $tc_escape($tc_customer['id']) ?>">
                             <?php if ($tc_csrf_ready): ?><input type="hidden" name="csrf_token" value="<?= $tc_escape($tc_csrf_token) ?>"><?php endif; ?>
@@ -909,7 +909,7 @@ $tc_actions_ready = $tc_data_ready && $tc_csrf_ready;
     </section>
 </section>
 
-<script>
+<script nonce="<?= h($cspNonce ?? '') ?>">
 (function () {
     'use strict';
     var search = document.getElementById('tc-customer-search');

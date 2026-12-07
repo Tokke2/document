@@ -51,7 +51,7 @@ declare(strict_types=1);
                             <?php if ($protocolCatalogArticle['spec'] !== ''): ?><span><?= h($protocolCatalogArticle['spec']) ?></span><?php endif; ?>
                         </div>
                         <?php if ($protocolIsAdmin): ?>
-                            <form method="post" action="?tab=protocol&amp;protocol_view=articles" onsubmit="return confirm('Ta bort artikeln från registret?');">
+                            <form method="post" action="?tab=protocol&amp;protocol_view=articles" data-confirm="<?= h('Ta bort artikeln från registret?') ?>">
                                 <input type="hidden" name="action" value="protocol_catalog_delete">
                                 <input type="hidden" name="id" value="<?= h($protocolCatalogArticle['id']) ?>">
                                 <?= csrf_field() ?>

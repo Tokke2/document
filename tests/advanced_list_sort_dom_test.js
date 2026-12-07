@@ -61,7 +61,7 @@ for (const [i, html] of invoices.entries()) {
     assert.match(accepted.textContent, i % 2 ? /does not confirm delivery/ : /bekräftar inte att det nått inkorgen/);
     const retry = new c.w.FormData(accepted.querySelector('form'));
     assert.equal(retry.get('action'), 'retry_invoice_email'); assert.equal(retry.get('invoice_id'), 'id10'); assert.equal(retry.get('csrf_token'), 'test');
-    assert.match(accepted.querySelector('form').getAttribute('onsubmit'), /dubblett/);
+    assert.match(accepted.querySelector('form').getAttribute('data-confirm'), /dubblett/);
     const numbers = () => rows().map(row => row.dataset.number);
     choose('sort', 'customer:ascending');
     assert.equal(c.controls.querySelector('[data-list-control="primary"]').value, 'customer');

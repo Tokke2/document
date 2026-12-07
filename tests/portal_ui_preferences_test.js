@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const { JSDOM, VirtualConsole } = require('jsdom');
 const source = fs.readFileSync('index.php', 'utf8');
 const css = fs.readFileSync('assets/portal.css', 'utf8');
-const early = source.match(/<script>\s*([\s\S]*?var savedWidth[\s\S]*?)<\/script>/)[1];
+const early = source.match(/<script nonce="[^"]*">\s*([\s\S]*?var savedWidth[\s\S]*?)<\/script>/)[1];
 const prefPos = source.indexOf("var preferences = document.getElementById('portal-ui-preferences')");
 const start = source.lastIndexOf('(function () {', prefPos);
 const end = source.indexOf('})();', prefPos) + '})();'.length;

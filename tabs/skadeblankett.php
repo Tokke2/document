@@ -892,7 +892,7 @@ if (!$skadeCustomerMode && $skadeMailStatus === 'failed' && $skadeEmailRecordId 
     <?php endif; ?>
 </div>
 
-<script>
+<script nonce="<?= h($cspNonce ?? '') ?>">
 (function () {
     <?php if ($skadeCustomerMode): ?>
     // Standalone gesture restrictions are scoped to the customer app. They do
