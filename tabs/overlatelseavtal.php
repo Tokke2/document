@@ -584,11 +584,13 @@ if (!$overlatelseCustomerMode && $overlatelseMailStatus === 'failed' && $overlat
                         <small class="oa-signature-disclaimer">Formuläruppgifterna och signaturen sparas i portalens privata lagring så personalen kan redigera överlåtelseavtalet. Gallringen körs vid en portalöppning (högst en kontroll per 24 timmar) när ett år har gått sedan senaste ändring, annars sedan skapandet; PDF-versionerna behålls. PDF:en skickas endast om admin har valt en mottagare. En ritad signatur verifierar inte identiteten via BankID.</small>
                     </div>
                     <?php if (!$overlatelseCustomerMode): ?>
+                        <?php if ($overlatelseActiveBolag !== 'trygg-hansa'): ?>
                         <div class="oa-field" style="margin-top:14px">
                             <label class="oa-label" for="oa-signature-date">Påskrivet datum (frivilligt)</label>
                             <input id="oa-signature-date" name="o[signature_date]" type="date" maxlength="10" autocomplete="off" value="<?= h($overlatelseText('signature_date')) ?>">
                             <small class="oa-help">Välj det datum då avtalet skrevs under. Lämna tomt om det inte är påskrivet — PDF:ens datumruta förblir då tom. Om en ritad signatur finns sätts dagens datum automatiskt.</small>
                         </div>
+                        <?php endif; ?>
                         <div class="oa-field" style="margin-top:14px">
                             <label class="oa-label" for="oa-namnfortydligande">Namnförtydligande <?php if ($overlatelseActiveBolag === 'trygg-hansa'): ?><span class="oa-required">*</span><?php else: ?><small><?= ($portalLanguage ?? 'sv') === 'en' ? '(optional)' : '(frivilligt)' ?></small><?php endif; ?></label>
                             <input id="oa-namnfortydligande" name="o[namnfortydligande]" maxlength="80" autocomplete="off" <?= $overlatelseActiveBolag === 'trygg-hansa' ? 'required' : '' ?> value="<?= h($overlatelseText('namnfortydligande')) ?>">
