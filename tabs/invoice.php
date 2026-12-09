@@ -1488,7 +1488,7 @@ $activeDiagnosticErrors = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPr
                         <select id="voice-destination"><option value="auto"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Next empty row' : 'Nästa tomma rad' ?></option></select>
                         <small class="invoice-help"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Select a row or focus one in the invoice table. Replacing existing values requires confirmation.' : 'Välj en rad här eller markera en rad i fakturatabellen. Befintliga uppgifter ersätts bara efter bekräftelse.' ?></small>
                         <label for="voice-target"><?= ($portalLanguage ?? 'sv') === 'en' ? 'What would you like to enter?' : 'Vad vill du ange?' ?></label>
-                        <select id="voice-target"><option value="row"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Invoice line' : 'Fakturarad' ?></option><option value="customer"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Customer' : 'Kund' ?></option><option value="reference"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Reference' : 'Referens' ?></option><option value="catalog"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Search item' : 'Sök artikel' ?></option></select>
+                        <select id="voice-target"><option value="row"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Invoice line' : 'Fakturarad' ?></option><option value="customer"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Customer' : 'Kund' ?></option><option value="reference"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Reference' : 'Referens' ?></option><option value="date"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Date' : 'Datum' ?></option><option value="description"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Description' : 'Beskrivning' ?></option><option value="catalog"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Search item' : 'Sök artikel' ?></option></select>
                         <p class="invoice-help" id="voice-finish-help"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Tap Start voice input once. Dictate in Swedish and finish by saying “slut” or “färdigt”. The final command is removed from the text. You can also use Stop and review. Microphone permission may be requested the first time.' : 'Tryck en gång på Starta röstinmatning. Diktera och avsluta med att säga ”slut” eller ”färdigt”. Avslutsordet tas bort från texten. Du kan också trycka Stoppa och granska. Första gången kan du behöva tillåta mikrofonen.' ?></p>
                         <p class="invoice-help" id="voice-next-help"><?= ($portalLanguage ?? 'sv') === 'en' ? 'In Invoice line mode, say “nästa” to end dictation and move to the next row. Review and apply any pending proposal first. A row ending with “nästa” moves on after approval. In Customer mode “nästa” is ordinary text, never a row command.' : 'När Fakturarad är valt kan du säga ”nästa” för att avsluta dikteringen och gå till nästa rad. Ett oanvänt förslag måste först granskas och användas. En dikterad rad som avslutas med ”nästa” går vidare efter godkännande. I Kund är ”nästa” vanlig text, aldrig ett radkommando.' ?></p>
                         <p id="voice-heard" class="invoice-help" aria-live="off" hidden></p>
@@ -3062,6 +3062,23 @@ $activeDiagnosticErrors = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPr
         return parts[2] + '.' + parts[1] + '.' + parts[0];
     }
 
+    // Normalisera svenskt datum till ISO YYYY-MM-DD för röstinmatning.
+    function toIsoDate(text) {
+        var raw = String(text || '').trim();
+        var iso = raw.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
+        if (iso) return iso[1] + '-' + String(iso[2]).padStart(2, '0') + '-' + String(iso[3]).padStart(2, '0');
+        var months = { januari: '01', februari: '02', mars: '03', april: '04', maj: '05', juni: '06', juli: '07', augusti: '08', september: '09', oktober: '10', november: '11', december: '12' };
+        var sw = raw.match(/^(\d{1,4})\s+(januari|februari|mars|april|maj|juni|juli|augusti|september|oktober|november|december)[a-zé]*\s+(\d{4})$/i);
+        if (sw) {
+            var day = sw[1];
+            var mon = months[sw[2].toLowerCase().replace(/e$/, '')];
+            if (mon) return sw[3] + '-' + mon + '-' + String(day).padStart(2, '0');
+        }
+        var dot = raw.match(/^(\d{1,2})\.(\d{1,2})\.(\d{4})$/);
+        if (dot) return dot[3] + '-' + String(dot[2]).padStart(2, '0') + '-' + String(dot[1]).padStart(2, '0');
+        return null;
+    }
+
     function updateReview() {
         var list = document.getElementById('invoice-review-items');
         if (!list) return;
@@ -4410,6 +4427,29 @@ $activeDiagnosticErrors = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPr
                 if (matches.length !== 1) { status.textContent = matches.length ? invMsg('Flera artiklar matchar. Välj artikel i katalogen.', 'Several items match. Choose an item in the catalogue.') : invMsg('Ingen artikel matchar sökningen.', 'No item matches the search.'); return; }
                 select.value = matches[0].value; select.closest('details').open = true;
                 status.textContent = invMsg('Artikeln är vald i katalogen. Kontrollera priset och välj Lägg till på fakturarad.', 'The item is selected in the catalogue. Check the price and choose Add to invoice row.');
+            } else if (target.value === 'date') {
+                var dateField = document.getElementById('invoice-date');
+                var dateText = transcript.value.trim();
+                if (!dateText) { status.textContent = invMsg('Ange ett datum innan det används.', 'Enter a date before it is used.'); return; }
+                var isoDate = toIsoDate(dateText);
+                if (!isoDate || !/^\d{4}-\d{2}-\d{2}$/.test(isoDate)) { status.textContent = invMsg('Datumet kunde inte tolkas. Skriv datum i formatet yyyy-mm-dd, 14 mars 2025 eller 14.03.2025. Inget ändrades.', 'The date could not be interpreted. Write the date as yyyy-mm-dd, 14 mars 2025 or 14.03.2025. Nothing changed.'); return; }
+                var previousDate = dateField.value;
+                dateField.value = isoDate;
+                dateField.dispatchEvent(new Event('input', { bubbles: true }));
+                updateReview();
+                lastApplied = { undo: function () { if (dateField.value !== isoDate) return false; dateField.value = previousDate; dateField.dispatchEvent(new Event('input', { bubbles: true })); updateReview(); return true; } };
+                status.textContent = invMsg('Datumet har uppdaterats. Kontrollera datumet.', 'The date was updated. Check the date.');
+            } else if (target.value === 'description') {
+                var descField = document.getElementById('invoice-description');
+                if (!transcript.value.trim()) { status.textContent = invMsg('Ange text innan den används.', 'Enter text before it is used.'); return; }
+                var previousDesc = descField.value;
+                var newDesc = (previousDesc ? previousDesc + '\n' : '') + transcript.value.trim().slice(0, 5000);
+                newDesc = Array.from(newDesc).slice(0, 5000).join('');
+                descField.value = newDesc;
+                descField.dispatchEvent(new Event('input', { bubbles: true }));
+                updateReview();
+                lastApplied = { undo: function () { if (descField.value !== newDesc) return false; descField.value = previousDesc; descField.dispatchEvent(new Event('input', { bubbles: true })); updateReview(); return true; } };
+                status.textContent = invMsg('Beskrivningen har uppdaterats. Granska texten.', 'The description was updated. Review the text.');
             } else {
                 var field = document.getElementById(target.value === 'customer' ? 'invoice-customer' : 'invoice-reference');
                 if (!transcript.value.trim()) { status.textContent = invMsg('Ange text innan den används.', 'Enter text before it is used.'); return; }

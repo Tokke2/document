@@ -215,7 +215,74 @@
         if (!result.name && !quantityParsed) result.name = raw.slice(0, (pieces[0] || '').length).trim();
         return result;
     }
-    var api = { parseRow: parseRow, parseDictation: parseDictation, number: number, setParseErrorReporter: function (fn) { reportParseError = typeof fn === 'function' ? fn : null; } };
+    // Parse one service-protocol row: article/work, quantity, specification.
+    // Protocol rows have no unit price, so the parser extracts art, qty and spec
+    // from labelled, comma-separated or free dictation such as:
+    //   "Vindusviskare två", "två Vindusviskare Fram", "2 st Vindusviskare Fram"
+    //   "artikel Vindusviskare, antal 2, spec Fram"
+    function parseProtocolRow(text) {
+        var raw = String(text || '').trim().replace(/[.!?]+$/, '');
+        if (!raw) return { art: '', qty: '', spec: '' };
+        // Strip an explicit leading "artikel"/"beskrivning" label.
+        var leadingLabel = raw.match(/^(?:artikel|beskrivning)\s*:?\s*/i);
+        if (leadingLabel) raw = raw.slice(leadingLabel[0].length).trim();
+
+        var result = { art: '', qty: '', spec: '' };
+        var unitWords = /^(?:timmar|timme|tim|stycken|styck|st|kilometer|km|dagar|dag|meter|m|kilogram|kilo|kg|kvm|kvadratmeter)$/i;
+
+        // 1) Explicit "spec" label: text after it is the specification.
+        var specLabel = /(?:^|[\s,;])(?:spec(?:ifikation)?|teknisk\s+spec(?:ifikation)?|spec)\s*:?\s+/i.exec(raw);
+        var specText = '';
+        if (specLabel) {
+            specText = raw.slice(specLabel.index + specLabel[0].length).replace(/[\s,;:]+$/, '').trim();
+            raw = raw.slice(0, specLabel.index).replace(/[\s,;:]+$/, '').trim();
+        }
+        // 2) "antal" label: the number after it is the quantity.
+        var qtyLabel = /(?:^|[\s,;])antal(?:et)?\s*:?\s+/i.exec(raw);
+        if (qtyLabel) {
+            var qtyRest = raw.slice(qtyLabel.index + qtyLabel[0].length);
+            var qn = number(qtyRest.replace(/^(?:och|en|ett)\s+/i, '').split(/[\s,;]/)[0]);
+            if (qn !== null) result.qty = String(qn);
+            raw = raw.slice(0, qtyLabel.index).replace(/[\s,;:]+$/, '').trim();
+        }
+
+        // 3) Remaining text: split into tokens and locate the quantity number.
+        var tokens = raw.split(/[\s,;]+/).filter(function (part) { return part !== ''; });
+        var qtyIndex = -1;
+        for (var i = 0; i < tokens.length; i++) {
+            var bare = tokens[i].replace(/^(?:och|en|ett)\s+/i, '');
+            if (number(bare) !== null && !/^(?:kronor|krona|kr|total|summa)$/i.test(tokens[i])) {
+                qtyIndex = i;
+                if (!result.qty) result.qty = String(number(bare));
+                break;
+            }
+        }
+        // 4) Build the article and specification. For quantity-first form
+        //    ("två Vindusviskare Fram"), everything after the quantity is the
+        //    article and the last token is guessed as the specification. For
+        //    quantity-last or quantity-middle form, text before the quantity is
+        //    the article and text after it is the specification.
+        var artTokens = [], afterTokens = [];
+        for (var j = 0; j < tokens.length; j++) {
+            if (j === qtyIndex) continue;
+            var isUnitNext = unitWords.test(tokens[j]) && (j === qtyIndex - 1 || j === qtyIndex + 1);
+            if (isUnitNext) continue;
+            if (qtyIndex === 0) artTokens.push(tokens[j]);
+            else if (qtyIndex > 0 && j > qtyIndex) afterTokens.push(tokens[j]);
+            else artTokens.push(tokens[j]);
+        }
+        if (qtyIndex === 0 && artTokens.length >= 2 && !specText) {
+            // Quantity-first form: last token is the specification.
+            specText = artTokens.pop().slice(0, 300);
+        }
+        if (!specText && afterTokens.length) specText = afterTokens.join(' ').slice(0, 300);
+        result.art = artTokens.join(' ').replace(/^(?:och|en|ett)\s+/i, '').slice(0, 200).trim();
+        result.spec = specText.slice(0, 300);
+        // If nothing was found, keep the whole text as art.
+        if (result.art === '' && result.qty === '' && result.spec === '') result.art = raw.slice(0, 200);
+        return result;
+    }
+    var api = { parseRow: parseRow, parseDictation: parseDictation, parseProtocolRow: parseProtocolRow, number: number, setParseErrorReporter: function (fn) { reportParseError = typeof fn === 'function' ? fn : null; } };
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
     if (root) root.InvoiceVoice = api;
     // Register a reporter for parse failures when the host page provides one,
