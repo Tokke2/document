@@ -6,6 +6,11 @@
 
 Det här är en uppdaterad **arbetskopia** av portalen. Den har inte publicerats och ändrar inte den befintliga webbplatsen. Inga aktiva kundregister, fakturor, protokoll eller lagerdata ingår. Den tillhandahållna Bilrutan-originalblanketten finns däremot med som projektmall.
 
+## TH-overlåtelseavtal: ingen påskrivet-datum-rad (0.0.55)
+
+- **Påskrivet datum tas bort för Trygg Hansa:** TH-mallen (`Overlatelseavtal_Trygg-Hansa_Bilglas_Stenskott_Rutbyte.pdf`) har ingen rad för påskrivet datum, så `signature_date` har tagits bort från TH field-map (`overlatelseavtal_field_map_for()` i `includes/overlatelseavtal_pdf.php`) och knappen döljer motsvarande datum-fält för TH. Länsförsäkringar-mallen behåller sin datum-rad oförändrat.
+- **Renderat och verifierat:** En ny regressionstest (`tests/php/overlatelse_th_render_test.php` + `tests/php/overlatelse_th_render_check.py`) renderar TH-avtalet med testdata och kontrollerar att alla fyllda värdar (namn, personnummer, försäkringsnummer, skadenummer, registreringsnummer, namnförtydligande) hamnar på samma rad som sina labels (6/6 PASS) och att ingen datum-text renderas.
+
 ## En gemensam branch mellan chattar (0.0.37)
 
 Användarens uttryckliga hårdregel finns i `AGENTS.md` regel 1: all fortsatt kod, dokumentation och releaser hör till `arena/a79f0d9d-document`, även vid nya chattar. Välj/öppna samma branch i Arena inför ny session; repo-regeln kan inte ändra Arenas automatiska branchtilldelning eller kringgå dess sessionslås.
