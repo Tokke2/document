@@ -323,6 +323,8 @@ if (is_array($releaseUpdateResult)) {
     .central-admin-status::before { content:""; width:8px; height:8px; border-radius:50%; background:#12a66a; box-shadow:0 0 0 4px rgba(18,166,106,.12); }
     .central-admin-status-warning { border-color:#fedf89; background:#fffaeb; color:#93370d; }
     .central-admin-status-warning::before { background:#dc6803; box-shadow:0 0 0 4px rgba(220,104,3,.12); }
+    .central-admin-status-ok { border-color:#b8e5d0; background:#effaf3; color:#05603a; }
+    .central-admin-status-ok::before { background:#12a66a; box-shadow:0 0 0 4px rgba(18,166,106,.12); }
     .central-admin-card { min-width:0; padding:clamp(18px,2.8vw,25px); border:1px solid #dbe7eb; border-radius:17px; background:#fff; box-shadow:0 9px 24px rgba(16,57,73,.055); }
     .central-admin-card h2 { margin:0; color:#173747; font-size:1rem; letter-spacing:-.02em; }
     .central-admin-card > p { margin:8px 0 0; color:#536b77; font-size:.83rem; line-height:1.55; }
@@ -352,6 +354,7 @@ if (is_array($releaseUpdateResult)) {
     .central-admin-meta { display:grid; gap:8px; margin:15px 0 0; }
     .central-admin-meta-row { display:flex; justify-content:space-between; gap:12px; padding:9px 0; border-top:1px solid #eef2f4; color:#536b77; font-size:.77rem; }
     .central-admin-meta-row strong { color:#173747; text-align:right; }
+    .central-admin-meta-row .central-admin-status { padding:3px 10px; font-size:.72rem; }
     .central-admin-form { display:grid; gap:13px; margin-top:17px; }
     .central-admin-form label { display:block; margin-bottom:6px; color:#405b68; font-size:.78rem; font-weight:760; }
     .central-admin-form input { display:block; width:100%; min-height:45px; padding:10px 13px; border:1px solid #cfdee3; border-radius:10px; background:#fff; color:#173747; font:inherit; font-size:.93rem; }
@@ -608,10 +611,19 @@ if (is_array($releaseUpdateResult)) {
                 <section class="central-admin-card" aria-labelledby="central-admin-session-title">
                     <h2 id="central-admin-session-title"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Administrator PIN and session' : 'Admin-PIN och session' ?></h2>
                     <p><?= ($portalLanguage ?? 'sv') === 'en' ? 'The central PIN must be changed at least every 20 days. You can change it here at any time.' : 'Den centrala PIN:en måste bytas senast var 20:e dag. Du kan byta den när som helst här.' ?></p>
+                    <?php
+                    $pinChangedAt = (int) ($centralAdminUser['pin_changed_at'] ?? time());
+                    $pinRemainingDays = (int) floor((($pinChangedAt + 20 * 86400) - time()) / 86400);
+                    $pinStatus = $pinRemainingDays <= 3 ? 'warning' : 'ok';
+                    ?>
                     <div class="central-admin-meta">
-                        <div class="central-admin-meta-row"><span><?= ($portalLanguage ?? 'sv') === 'en' ? 'Last changed' : 'Senast bytt' ?></span><strong><?= h(date('Y-m-d', (int) ($centralAdminUser['pin_changed_at'] ?? time()))) ?></strong></div>
-                        <div class="central-admin-meta-row"><span><?= ($portalLanguage ?? 'sv') === 'en' ? 'Next change due' : 'Nästa byte senast' ?></span><strong><?= h(date('Y-m-d', (int) ($centralAdminUser['pin_changed_at'] ?? time()) + 20 * 86400)) ?></strong></div>
+                        <div class="central-admin-meta-row"><span><?= ($portalLanguage ?? 'sv') === 'en' ? 'Last changed' : 'Senast bytt' ?></span><strong><?= h(date('Y-m-d', $pinChangedAt)) ?></strong></div>
+                        <div class="central-admin-meta-row"><span><?= ($portalLanguage ?? 'sv') === 'en' ? 'Next change due' : 'Nästa byte senast' ?></span><strong><?= h(date('Y-m-d', $pinChangedAt + 20 * 86400)) ?></strong></div>
+                        <div class="central-admin-meta-row"><span><?= ($portalLanguage ?? 'sv') === 'en' ? 'Days remaining' : 'Dagar kvar' ?></span><strong class="central-admin-status central-admin-status-<?= $pinStatus ?>"><?= $pinRemainingDays ?? 0 ?></strong></div>
                     </div>
+                    <?php if ($pinRemainingDays <= 3): ?>
+                        <p class="central-admin-help central-admin-warning"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Only a few days remain before the PIN must be changed again. Administrator access is paused until the change is done.' : 'Det återstår bara några dagar innan PIN:en måste bytas igen. Adminåtkomsten stängs tills byte har gjorts.' ?></p>
+                    <?php endif; ?>
                     <form class="central-admin-form" method="post" action="?tab=settings&amp;sub=admin" autocomplete="off">
                         <input type="hidden" name="action" value="central_admin_change_pin">
                         <?= csrf_field() ?>
@@ -622,7 +634,7 @@ if (is_array($releaseUpdateResult)) {
                         </div>
                         <button class="btn btn-main" type="submit" <?= !$csrfReady ? 'disabled' : '' ?>><?= ($portalLanguage ?? 'sv') === 'en' ? 'Change central PIN' : 'Byt central PIN-kod' ?></button>
                     </form>
-                    <p class="central-admin-help">PIN-koden ska innehålla 6–10 siffror och får ha högst 2 valfria specialtecken ur <code>!@#$%&amp;*+-_=</code>. Inga bokstäver eller mellanslag. För bäst skydd: använd 10 siffror och 2 symboler. PIN-koden lagras som envägshash och visas aldrig i gränssnittet eller loggen.</p>
+                    <p class="central-admin-help"><?= ($portalLanguage ?? 'sv') === 'en' ? 'PIN rules: ' : 'PIN-regler: ' ?>6–10 siffror och högst 2 valfria specialtecken ur <code>!@#$%&amp;*+-_=</code>. Inga bokstäver eller mellanslag. För bäst skydd: använd 10 siffror och 2 symboler. PIN-koden lagras som envägshash och visas aldrig i gränssnittet eller loggen.</p>
                     <p class="central-admin-help"><a class="bitwarden-save-pin" href="<?= h(portal_admin_pin_bitwarden_save_url($portalLanguage ?? 'sv')) ?>" rel="noopener noreferrer"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Save this PIN in Bitwarden' : 'Spara denna PIN i Bitwarden' ?></a> <?= ($portalLanguage ?? 'sv') === 'en' ? '— opens Bitwarden with the item pre-filled; enter the PIN there.' : '— öppnar Bitwarden med förinställd item; ange PIN:en där.' ?></p>
                     <div class="central-admin-actions">
                         <form method="post" action="?tab=settings&amp;sub=admin">
@@ -635,7 +647,7 @@ if (is_array($releaseUpdateResult)) {
 
                 <section class="central-admin-card" aria-labelledby="central-admin-users-title">
                     <h2 id="central-admin-users-title"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Staff accounts and access' : 'Personalkonton och behörigheter' ?></h2>
-                    <p><?= ($portalLanguage ?? 'sv') === 'en' ? 'All user and role management is centralised here. Invoice and service report staff sign in with their own credentials, but they never create accounts or change rights — that is reserved for this central administrator.' : 'All hantering av användare och behörigheter sker centralt här. Faktura- och protokollpersonal loggar in med egna uppgifter, men skapar inga konto och ändrar inga rättigheter — det är central admin som skönter det.' ?></p>
+                    <p><?= ($portalLanguage ?? 'sv') === 'en' ? 'All user and role management is centralised here. Invoice and service report staff sign in with their own credentials, but they never create accounts or change rights — that is reserved for this central administrator.' : 'All hantering av användare och behörigheter sker centralt här. Faktura- och protokollpersonal loggar in med egna uppgifter, men skapar inga konto och ändrar inga rättigheter — det är central admin som sköns det.' ?></p>
 
                     <h3 class="settings-subheading"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Fakturaunderlag accounts' : 'Fakturaunderlag-konto' ?></h3>
                     <form class="central-admin-form central-admin-form-grid" method="post" action="?tab=settings&amp;sub=admin" autocomplete="off">
@@ -704,30 +716,51 @@ if (is_array($releaseUpdateResult)) {
 
                 <section class="central-admin-card central-admin-sftp" aria-labelledby="central-admin-sftp-title">
                     <h2 id="central-admin-sftp-title"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Forgotten PIN? Reset via SFTP' : 'Glömd PIN? Återställ via SFTP' ?></h2>
+                    <p class="central-admin-help"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Use this only when the central PIN cannot be used anymore. Deleting the central admin file invalidates all previous central admin sessions.' : 'Använd detta endast när den centrala PIN:en inte kan användas längre. Att radera den centrala adminfilen ogiltigförklarar alla tidigare centrala admin-sessioner.' ?></p>
                     <ol>
-                        <li>Ta en säkerhetskopia och radera <code>storage/central_admin.json</code> via SFTP. Om inloggningen är spärrad eller försöksfilen är skadad, radera även <code>storage/central_admin_login_attempts.json</code>.</li>
-                        <li>Logga in med ett befintligt Fakturaunderlag-adminkonto och öppna Adminpanelen.</li>
-                        <li>Välj en ny central admin-PIN. Faktura- och protokollkontonas filer ska inte ändras.</li>
+                        <li><?= ($portalLanguage ?? 'sv') === 'en' ? 'Over SFTP, back up and delete' : 'Ta en säkerhetskopia och radera' ?> <code>storage/central_admin.json</code> <?= ($portalLanguage ?? 'sv') === 'en' ? 'via SFTP.' : 'via SFTP.' ?> <?= ($portalLanguage ?? 'sv') === 'en' ? 'If sign-in is locked out or the attempts file is damaged, also delete' : 'Om inloggningen är spärrad eller försöksfilen är skadad, radera även' ?> <code>storage/central_admin_login_attempts.json</code>.</li>
+                        <li><?= ($portalLanguage ?? 'sv') === 'en' ? 'Open the admin panel and sign in with the temporary PIN' : 'Öppna Adminpanelen och logga in med den tillfälliga PIN-koden' ?> <code>1234*</code>, <?= ($portalLanguage ?? 'sv') === 'en' ? 'or with an existing Fakturaunderlag admin account.' : 'eller med ett befintligt Fakturaunderlag-adminkonto.' ?></li>
+                        <li><?= ($portalLanguage ?? 'sv') === 'en' ? 'Choose a new central admin PIN. The separate invoice and service report accounts and their files are not changed.' : 'Välj en ny central admin-PIN. De separata faktura- och protokollkontona och deras filer ändras inte.' ?></li>
                     </ol>
-                    <p class="central-admin-help">Borttagningen ogiltigförklarar alla tidigare centrala admin-sessioner. Om filen är skadad visas också ett säkert stopp tills den har återställts via SFTP.</p>
+                    <p class="central-admin-help"><?= ($portalLanguage ?? 'sv') === 'en' ? 'If the file is damaged, a safety stop is shown until it is restored via SFTP.' : 'Om filen är skadad visas ett säkert stopp tills den har återställts via SFTP.' ?></p>
                 </section>
             </div>
         </div>
 
     <?php elseif ($centralAdminIsAuthenticated && $centralAdminMustChangePin): ?>
+        <?php
+        $pinChangeReason = $centralAdminUser['temporary_pin'] ?? false
+            ? 'temp'
+            : ($centralAdminPinPolicyUpdateRequired ? 'policy' : 'expiry');
+        $pinChangeReasonSv = match ($pinChangeReason) {
+            'temp' => 'Du har loggat in med den tillfälliga PIN-koden 1234*. Den är en engångsväg in och måste omedelbart bytas ut mot en egen PIN innan adminåtkomsten kan användas.',
+            'policy' => 'Din centrala PIN-kod följer ett äldre format. Bekräfta den nuvarande koden och välj en ny enligt kraven nedan för att fortsätta.',
+            default => 'Det har gått 20 dagar sedan senaste bytet. Bekräfta din nuvarande PIN-kod och välj en ny innan adminåtkomsten kan användas igen.',
+        };
+        $pinChangeReasonEn = match ($pinChangeReason) {
+            'temp' => 'You signed in with the temporary PIN 1234*. It is a one-time gate and must be replaced with your own PIN before administrator access can be used.',
+            'policy' => 'Your central PIN follows an older format. Confirm the current code and choose a new one that meets the requirements below to continue.',
+            default => 'It has been 20 days since your last change. Confirm your current PIN and choose a new one before administrator access can be used again.',
+        };
+        ?>
         <header class="central-admin-hero">
             <div>
-                <h2><?= ($portalLanguage ?? 'sv') === 'en' ? 'Central PIN change required' : 'Byte av central PIN-kod krävs' ?></h2>
-                <p><?= $centralAdminUser['temporary_pin'] ?? false
-                        ? 'Du har loggat in med den tillfälliga PIN-koden 1234*. Den är en engångsväg in och måste omedelbart bytas ut mot en egen PIN innan adminåtkomsten kan användas.'
-                        : ($centralAdminPinPolicyUpdateRequired ? 'Din centrala PIN-kod följer ett äldre format. Bekräfta den nuvarande koden och välj en ny enligt kraven nedan.' : 'Det har gått 20 dagar sedan senaste bytet. Bekräfta din nuvarande PIN-kod och välj en ny innan adminåtkomsten kan användas igen.') ?></p>
+                <h2><?= ($portalLanguage ?? 'sv') === 'en' ? 'Set your central administrator PIN' : 'Välj din centrala admin-PIN-kod' ?></h2>
+                <p><?= ($portalLanguage ?? 'sv') === 'en' ? $pinChangeReasonEn : $pinChangeReasonSv ?></p>
             </div>
-            <span class="central-admin-status central-admin-status-warning"><?= $centralAdminUser['temporary_pin'] ?? false ? (($portalLanguage ?? 'sv') === 'en' ? 'Temporary PIN' : 'Tillfällig PIN') : (($portalLanguage ?? 'sv') === 'en' ? 'PIN change required' : 'PIN-byte krävs') ?></span>
+            <span class="central-admin-status central-admin-status-warning"><?= match ($pinChangeReason) {
+                'temp' => ($portalLanguage ?? 'sv') === 'en' ? 'Temporary PIN' : 'Tillfällig PIN',
+                'policy' => ($portalLanguage ?? 'sv') === 'en' ? 'PIN update required' : 'PIN-uppdatering krävs',
+                default => ($portalLanguage ?? 'sv') === 'en' ? 'PIN change due' : 'PIN-byte aktuellt',
+            } ?></span>
         </header>
         <section class="central-admin-card" aria-labelledby="central-admin-expired-title">
-            <h2 id="central-admin-expired-title"><?= $centralAdminUser['temporary_pin'] ?? false
-                    ? (($portalLanguage ?? 'sv') === 'en' ? 'Choose your own PIN now' : 'Välj din egen PIN-kod nu')
-                    : (($portalLanguage ?? 'sv') === 'en' ? 'Choose a new PIN to continue' : 'Välj en ny PIN-kod för att fortsätta') ?></h2>
+            <h2 id="central-admin-expired-title"><?= match ($pinChangeReason) {
+                'temp' => ($portalLanguage ?? 'sv') === 'en' ? 'Choose your own PIN now' : 'Välj din egen PIN-kod nu',
+                'policy' => ($portalLanguage ?? 'sv') === 'en' ? 'Choose a new PIN that meets the rules' : 'Välj en ny PIN-kod som uppfyller reglerna',
+                default => ($portalLanguage ?? 'sv') === 'en' ? 'Choose a new PIN to continue' : 'Välj en ny PIN-kod för att fortsätta',
+            } ?></h2>
+            <p class="central-admin-help"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Admin access is paused until the PIN is changed. No other action is available while this form is pending.' : 'Adminåtkomsten är pausad fram tills PIN:en har bytts. Ingen annan åtgärd är tillgänglig medan detta formulär är öppet.' ?></p>
             <form class="central-admin-form" method="post" action="?tab=settings&amp;sub=admin" autocomplete="off">
                 <input type="hidden" name="action" value="central_admin_change_pin">
                 <?= csrf_field() ?>
@@ -738,7 +771,7 @@ if (is_array($releaseUpdateResult)) {
                 </div>
                 <button class="btn btn-main" type="submit" <?= !$csrfReady ? 'disabled' : '' ?>><?= ($portalLanguage ?? 'sv') === 'en' ? 'Change PIN and continue' : 'Byt PIN-kod och fortsätt' ?></button>
             </form>
-            <p class="central-admin-help">6–10 siffror och högst 2 valfria specialtecken ur <code>!@#$%&amp;*+-_=</code>; inga bokstäver eller mellanslag. För bäst skydd: använd 10 siffror och 2 symboler.</p>
+            <p class="central-admin-help"><?= ($portalLanguage ?? 'sv') === 'en' ? 'PIN rules: ' : 'PIN-regler: ' ?>6–10 siffror och högst 2 valfria specialtecken ur <code>!@#$%&amp;*+-_=</code>; inga bokstäver eller mellanslag. För bäst skydd: använd 10 siffror och 2 symboler.</p>
             <p class="central-admin-help"><a class="bitwarden-save-pin" href="<?= h(portal_admin_pin_bitwarden_save_url($portalLanguage ?? 'sv')) ?>" rel="noopener noreferrer"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Save this PIN in Bitwarden' : 'Spara denna PIN i Bitwarden' ?></a> <?= ($portalLanguage ?? 'sv') === 'en' ? '— opens Bitwarden with the item pre-filled; enter the PIN there.' : '— öppnar Bitwarden med förinställd item; ange PIN:en där.' ?></p>
             <div class="central-admin-actions">
                 <form method="post" action="?tab=settings&amp;sub=admin"><input type="hidden" name="action" value="central_admin_logout"><?= csrf_field() ?><button class="btn btn-outline" type="submit"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Sign out' : 'Logga ut' ?></button></form>
@@ -757,13 +790,14 @@ if (is_array($releaseUpdateResult)) {
     <?php elseif ($centralAdminSetupState === 'unconfigured' && $canEnrollCentralAdmin): ?>
         <header class="central-admin-hero">
             <div>
-                <h2><?= ($portalLanguage ?? 'sv') === 'en' ? 'Choose central administrator PIN' : 'Välj central admin-PIN' ?></h2>
-                <p>Du är inloggad med det befintliga Fakturaunderlag-adminet. Välj nu en separat PIN som ger adminåtkomst till personalsidorna utan att ersätta faktura- eller protokollkontona.</p>
+                <h2><?= ($portalLanguage ?? 'sv') === 'en' ? 'Set up the central administrator PIN' : 'Inställning av central admin-PIN' ?></h2>
+                <p><?= ($portalLanguage ?? 'sv') === 'en' ? 'You are signed in with the existing Fakturaunderlag admin account. Choose a separate central PIN that grants administrator access to all staff pages — without replacing the invoice or service report accounts.' : 'Du är inloggad med det befintliga Fakturaunderlag-adminet. Välj nu en separat PIN som ger adminåtkomst till alla personalsidor — utan att ersätta faktura- eller protokollkontona.' ?></p>
             </div>
             <span class="central-admin-status"><?= ($portalLanguage ?? 'sv') === 'en' ? 'First-time setup' : 'Förstagångsinställning' ?></span>
         </header>
         <section class="central-admin-card" aria-labelledby="central-admin-enroll-title">
             <h2 id="central-admin-enroll-title"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Create central administrator access' : 'Skapa central adminåtkomst' ?></h2>
+            <p class="central-admin-help"><?= ($portalLanguage ?? 'sv') === 'en' ? 'This PIN is the one administrators use to sign in to the admin panel. It is stored only as a one-way hash and must be changed at least every 20 days.' : 'Den här PIN:en är den som admins använder för inloggning i adminpanelen. Den lagras bara som envägshash och måste bytas minst var 20:e dag.' ?></p>
             <form class="central-admin-form" method="post" action="?tab=settings&amp;sub=admin" autocomplete="off">
                 <input type="hidden" name="action" value="central_admin_enroll">
                 <?= csrf_field() ?>
@@ -773,7 +807,7 @@ if (is_array($releaseUpdateResult)) {
                 </div>
                 <button class="btn btn-main" type="submit" <?= !$csrfReady ? 'disabled' : '' ?>><?= ($portalLanguage ?? 'sv') === 'en' ? 'Create central administrator PIN' : 'Skapa central admin-PIN' ?></button>
             </form>
-            <p class="central-admin-help">Krav: 6–10 siffror och högst 2 valfria specialtecken ur <code>!@#$%&amp;*+-_=</code>; inga bokstäver eller mellanslag. För bäst skydd: använd 10 siffror och 2 symboler. Den första PIN-koden väljs av ett befintligt Fakturaunderlag-admin och måste bytas var 20:e dag.</p>
+            <p class="central-admin-help"><?= ($portalLanguage ?? 'sv') === 'en' ? 'PIN rules: ' : 'PIN-regler: ' ?>6–10 siffror och högst 2 valfria specialtecken ur <code>!@#$%&amp;*+-_=</code>; inga bokstäver eller mellanslag. För bäst skydd: använd 10 siffror och 2 symboler.</p>
             <p class="central-admin-help"><a class="bitwarden-save-pin" href="<?= h(portal_admin_pin_bitwarden_save_url($portalLanguage ?? 'sv')) ?>" rel="noopener noreferrer"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Save this PIN in Bitwarden' : 'Spara denna PIN i Bitwarden' ?></a> <?= ($portalLanguage ?? 'sv') === 'en' ? '— opens Bitwarden with the item pre-filled; enter the PIN there.' : '— öppnar Bitwarden med förinställd item; ange PIN:en där.' ?></p>
         </section>
 
@@ -781,7 +815,7 @@ if (is_array($releaseUpdateResult)) {
         <header class="central-admin-hero">
             <div>
                 <h2><?= $centralAdminSetupState === 'unconfigured' ? 'Central Adminpanel är inte inställd ännu' : 'Central admininloggning' ?></h2>
-                <p>Logga in med den separata centrala admin-PIN:en för att få adminåtkomst till personalsidorna. Kundernas fristående PWA:er ger inte åtkomst till denna panel.</p>
+                <p><?= ($portalLanguage ?? 'sv') === 'en' ? 'Sign in with the separate central admin PIN to get administrator access to the staff pages. Customer PWAs do not open this panel.' : 'Logga in med den separata centrala admin-PIN:en för att få adminåtkomst till personalsidorna. Kundernas fristående PWA:er öppnar inte denna panel.' ?></p>
             </div>
         </header>
 
@@ -790,8 +824,8 @@ if (is_array($releaseUpdateResult)) {
                 <?php if ($centralAdminSetupState === 'unconfigured'): ?>
                     <section class="central-admin-card central-admin-warning" aria-labelledby="central-admin-temp-pin-title">
                         <h2 id="central-admin-temp-pin-title"><?= ($portalLanguage ?? 'sv') === 'en' ? 'First-time sign-in' : 'Förstagångsinloggning' ?></h2>
-                        <p>Portalen har ingen central admin-PIN ännu. Logga in med den tillfälliga PIN-koden <code>1234*</code>. Direkt efter inloggningen blir du ombedd att välja en egen, stark PIN-kod innan adminåtkomsten kan användas.</p>
-                        <p class="central-admin-help">Den tillfälliga PIN:en är en engångsväg in och ersätts omedelbart — den finns inte kvar som enstående kod.</p>
+                        <p><?= ($portalLanguage ?? 'sv') === 'en' ? 'No central admin PIN is set yet. Sign in with the temporary code' : 'Portalen har ingen central admin-PIN ännu. Logga in med den tillfälliga PIN-koden' ?> <code>1234*</code>. <?= ($portalLanguage ?? 'sv') === 'en' ? 'Right after signing in you will be asked to choose your own PIN before administrator access can be used.' : 'Direkt efter inloggningen blir du ombedd att välja en egen PIN innan adminåtkomsten kan användas.' ?></p>
+                        <p class="central-admin-help"><?= ($portalLanguage ?? 'sv') === 'en' ? 'The temporary PIN is a one-time gate and is replaced immediately — it does not remain as a standing code.' : 'Den tillfälliga PIN:en är en engångsväg in och ersätts omedelbart — den finns inte kvar som enstående kod.' ?></p>
                     </section>
                 <?php endif; ?>
                 <form class="central-admin-form" method="post" action="?tab=settings&amp;sub=admin" autocomplete="off">
@@ -800,18 +834,19 @@ if (is_array($releaseUpdateResult)) {
                     <div><label for="central-admin-login-pin"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Central administrator PIN' : 'Central admin-PIN-kod' ?></label><input id="central-admin-login-pin" name="central_pin" type="password" maxlength="128" inputmode="text" autocomplete="off" required></div>
                     <button class="btn btn-main" type="submit" <?= !$csrfReady ? 'disabled' : '' ?>><?= ($portalLanguage ?? 'sv') === 'en' ? 'Sign in' : 'Logga in' ?></button>
                 </form>
-                <p class="central-admin-help">Nya PIN-koder innehåller 6–10 siffror och högst 2 valfria symboler ur <code>!@#$%&amp;*+-_=</code>; inga bokstäver eller mellanslag. Om du redan har en äldre PIN-kod kan du logga in med den en gång och blir då ombedd att välja en ny. Om PIN-koden har glömts bort: återställ via SFTP enligt instruktionen nedan. Faktura- och protokollkontonas PIN-koder ändras inte.</p>
+                <p class="central-admin-help"><?= ($portalLanguage ?? 'sv') === 'en' ? 'New PINs contain 6–10 digits and at most 2 chosen symbols from' : 'Nya PIN-koder innehåller 6–10 siffror och högst 2 valfria symboler ur' ?> <code>!@#$%&amp;*+-_=</code>; <?= ($portalLanguage ?? 'sv') === 'en' ? 'no letters or spaces. If you still have an older PIN, you can sign in with it once and will then be asked to choose a new one. If the PIN has been forgotten: reset via SFTP as described below. Invoice and service report PINs are not affected.' : 'inga bokstäver eller mellanslag. Om du redan har en äldre PIN-kod kan du logga in med den en gång och blir då ombedd att välja en ny. Om PIN-koden har glömts bort: återställ via SFTP enligt instruktionen nedan. Faktura- och protokollkontonas PIN-koder ändras inte.' ?></p>
                 <?php if ($centralAdminSetupState === 'unconfigured'): ?>
                     <p class="central-admin-help"><?= ($portalLanguage ?? 'sv') === 'en' ? 'No PIN is set yet — sign in with the temporary code' : 'Ingen PIN är yet inställd — logga in med den tillfälliga koden' ?> <code>1234*</code> <?= ($portalLanguage ?? 'sv') === 'en' ? 'and choose your own PIN immediately after.' : 'och välj din egen PIN direkt efter.' ?></p>
                 <?php endif; ?>
             </section>
 
         <section class="central-admin-card central-admin-sftp" aria-labelledby="central-admin-sftp-login-title">
-            <h2 id="central-admin-sftp-login-title"><?= ($portalLanguage ?? 'sv') === 'en' ? 'SFTP reset' : 'SFTP-återställning' ?></h2>
+            <h2 id="central-admin-sftp-login-title"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Reset the PIN via SFTP' : 'Återställ PIN:en via SFTP' ?></h2>
+            <p class="central-admin-help"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Use this only when the central PIN is forgotten or sign-in is locked out.' : 'Använd detta endast när den centrala PIN:en är glömd eller inloggningen är spärrad.' ?></p>
             <ol>
-                <li>Via SFTP, säkerhetskopiera och radera <code>storage/central_admin.json</code>. Om inloggningen är spärrad eller försöksfilen är skadad, ta även bort <code>storage/central_admin_login_attempts.json</code>.</li>
-                <li>Öppna Adminpanelen och logga in med den tillfälliga PIN-koden <code>1234*</code>, eller med ett befintligt Fakturaunderlag-admin om det redan är inställt.</li>
-                <li>Välj en ny central admin-PIN. Ändra inte de separata faktura- och protokollkontona.</li>
+                <li><?= ($portalLanguage ?? 'sv') === 'en' ? 'Over SFTP, back up and delete' : 'Via SFTP, säkerhetskopiera och radera' ?> <code>storage/central_admin.json</code>. <?= ($portalLanguage ?? 'sv') === 'en' ? 'If sign-in is locked out or the attempts file is damaged, also remove' : 'Om inloggningen är spärrad eller försöksfilen är skadad, ta även bort' ?> <code>storage/central_admin_login_attempts.json</code>.</li>
+                <li><?= ($portalLanguage ?? 'sv') === 'en' ? 'Open the admin panel and sign in with the temporary PIN' : 'Öppna Adminpanelen och logga in med den tillfälliga PIN-koden' ?> <code>1234*</code>, <?= ($portalLanguage ?? 'sv') === 'en' ? 'or with an existing Fakturaunderlag admin if one is already set up.' : 'eller med ett befintligt Fakturaunderlag-admin om det redan är inställt.' ?></li>
+                <li><?= ($portalLanguage ?? 'sv') === 'en' ? 'Choose a new central admin PIN. Do not change the separate invoice and service report accounts.' : 'Välj en ny central admin-PIN. Ändra inte de separata faktura- och protokollkontona.' ?></li>
             </ol>
         </section>
     <?php endif; ?>
