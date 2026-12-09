@@ -3,6 +3,9 @@
     'use strict';
     var ones = { noll: 0, en: 1, ett: 1, två: 2, tre: 3, fyra: 4, fem: 5, sex: 6, sju: 7, åtta: 8, nio: 9, tio: 10, elva: 11, tolv: 12, tretton: 13, fjorton: 14, femton: 15, sexton: 16, sjutton: 17, arton: 18, nitton: 19 };
     var tens = { tjugo: 20, trettio: 30, fyrtio: 40, femtio: 50, sextio: 60, sjuttio: 70, åttio: 80, nittio: 90 };
+    // Host pages can register a callback to report voice-parse failures to the
+    // advanced troubleshooting fellogg. Never sends audio or user data.
+    var reportParseError = null;
     function integerWords(text) {
         if (Object.prototype.hasOwnProperty.call(ones, text)) return ones[text];
         if (Object.prototype.hasOwnProperty.call(tens, text)) return tens[text];
@@ -24,6 +27,16 @@
         }
         if (!text) return n || null;
         if (Object.prototype.hasOwnProperty.call(ones, text)) return n + ones[text];
+        // "tjugo och fem" style joins between a tens word and a ones word.
+        // Spaces are already removed before this point, so match the bare join.
+        var joined = text.indexOf('och');
+        if (joined > 0) {
+            var head = integerWords(text.slice(0, joined));
+            if (head !== null && head >= 10 && head % 10 === 0 && head <= 90) {
+                var tailValue = integerWords(text.slice(joined + 3));
+                if (tailValue !== null && tailValue >= 0 && tailValue < 10) return n + head + tailValue;
+            }
+        }
         for (var key in tens) {
             if (Object.prototype.hasOwnProperty.call(tens, key) && text.indexOf(key) === 0) {
                 var end = text.slice(key.length);
@@ -38,11 +51,18 @@
         if (/^\d{1,3}(?: \d{3})+(?:[.,]\d{1,2})?$/.test(text)) return Number(text.replace(/ /g, '').replace(',', '.'));
         if (/^\d+(?:[.,]\d{1,2})?$/.test(text)) return Number(text.replace(',', '.'));
         if (/^(?:en|ett) halv(?:a)?$/.test(text)) return 0.5;
+        // Quarters: "en kvart" is a quarter, "två kvartar" half, "tre kvartar" three quarters.
+        var quarter = text.match(/^(?:en|ett)\s+kvart$/) ? 'en'
+            : text.match(/^två\s+kvartar$/) ? 'två'
+            : text.match(/^tre\s+kvartar$/) ? 'tre' : null;
+        if (quarter === 'en') return 0.25;
+        if (quarter === 'två') return 0.5;
+        if (quarter === 'tre') return 0.75;
         var half = text.match(/^(.+?)\s+och\s+(?:en|ett)\s+halv(?:a)?$/);
         if (half) { var wholeHalf = number(half[1]); return wholeHalf === null || !Number.isInteger(wholeHalf) ? null : wholeHalf + 0.5; }
         var decimal = text.match(/^(.+?)\s+komma\s+(.+)$/);
         if (decimal) {
-            var whole = number(decimal[1]), fraction = decimal[2].trim();
+            var whole = number(decimal[1]), fraction = decimal[2].trim().replace(/^(?:och|en|ett)\s+/i, '');
             if (whole === null || !Number.isInteger(whole)) return null;
             if (/^[a-zåäö]+$/.test(fraction) && !Object.prototype.hasOwnProperty.call(ones, fraction)) {
                 var spokenFraction = integerWords(fraction);
@@ -62,7 +82,7 @@
         text = text.replace(/(hundra|tusen)\s+och\s+/g, '$1 ');
         return integerWords(text.replace(/\s+/g, ''));
     }
-    var units = { timme: 'tim', timmar: 'tim', tim: 'tim', styck: 'st', stycken: 'st', st: 'st', kilometer: 'km', km: 'km', dag: 'dag', dagar: 'dag', meter: 'm', m: 'm', kilo: 'kg', kilogram: 'kg', kg: 'kg' };
+    var units = { timme: 'tim', timmar: 'tim', tim: 'tim', styck: 'st', stycken: 'st', st: 'st', kilometer: 'km', km: 'km', dag: 'dag', dagar: 'dag', meter: 'm', m: 'm', kilo: 'kg', kilogram: 'kg', kg: 'kg', kvm: 'kvm', kvadratmeter: 'kvm' };
     // Take the longest valid number suffix, but do not drop unrecognized words or
     // interpret an unsupported amount as a shorter, different number.
     function numberSuffix(prefix) {
@@ -152,12 +172,17 @@
         if (!raw) return result;
         var labeled = parseLabeledRow(raw);
         if (labeled) return labeled;
+        // Voice-parse failures are reported to the advanced troubleshooting
+        // fellogg when the host page wires up the callback (client_diagnostic).
+        if (typeof reportParseError === 'function') {
+            try { reportParseError('voice_parse_error', raw); } catch (ignore) {}
+        }
         var quantityFirst = parseQuantityFirst(raw);
         if (quantityFirst) return quantityFirst;
         // Protect decimal commas, but keep separators between dictated fields.
         var normalized = raw.replace(/(\d),(?=\d)/g, '$1.');
         var pieces = normalized.split(/\s*[,;]\s*/);
-        var unitPattern = /(?:^|[\s,;])(timmar|timme|tim|stycken|styck|st|kilometer|km|dagar|dag|meter|m|kilogram|kilo|kg)(?=[\s,;]|$)/gi;
+        var unitPattern = /(?:^|[\s,;])(timmar|timme|tim|stycken|styck|st|kilometer|km|dagar|dag|meter|m|kilogram|kilo|kg|kvm|kvadratmeter)(?=[\s,;]|$)/gi;
         var matches = [], match;
         while ((match = unitPattern.exec(normalized))) matches.push({ index: match.index + (match[0].length - match[1].length), end: unitPattern.lastIndex, word: match[1].toLocaleLowerCase('sv-SE') });
         // Do not count the unit in a price suffix, such as "per timme".
@@ -190,7 +215,13 @@
         if (!result.name && !quantityParsed) result.name = raw.slice(0, (pieces[0] || '').length).trim();
         return result;
     }
-    var api = { parseRow: parseRow, parseDictation: parseDictation, number: number };
+    var api = { parseRow: parseRow, parseDictation: parseDictation, number: number, setParseErrorReporter: function (fn) { reportParseError = typeof fn === 'function' ? fn : null; } };
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
     if (root) root.InvoiceVoice = api;
+    // Register a reporter for parse failures when the host page provides one,
+    // so voice-parse errors reach the complete troubleshooting fellogg without
+    // this file needing to know about the reporting endpoint.
+    if (root && typeof root.__invoiceVoiceParseError === 'function') {
+        reportParseError = root.__invoiceVoiceParseError;
+    }
 })(typeof window !== 'undefined' ? window : null);

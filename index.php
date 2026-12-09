@@ -52,6 +52,9 @@ $portalPwaApp = defined('TADEGA_PWA_APP') && is_string(TADEGA_PWA_APP) && isset(
     ? TADEGA_PWA_APP
     : '';
 $portalIsScopedPwa = $portalPwaApp !== '';
+// Record which application entry handles this request so the troubleshooting
+// fellogg can tag every error with its context (portal or scoped PWA/mobile).
+TadegaPrivacyLogger::setAppContext($portalIsScopedPwa ? $portalPwaApp : 'portal');
 $portalPwaEntry = $portalIsScopedPwa ? $portalPwaConfig[$portalPwaApp]['entry'] : '';
 $portalPwaManifest = $portalIsScopedPwa ? $portalPwaConfig[$portalPwaApp]['manifest'] : '';
 if ($portalIsScopedPwa) {
@@ -333,6 +336,9 @@ TadegaPrivacyLogger::cleanupDiagnostics(30);
 TadegaPrivacyLogger::cleanupArchivedLogs(7);
 // Yesterday's log writes are archived (audit/diagnostics/requests → .1–.3).
 TadegaPrivacyLogger::archiveYesterdayLogs();
+// Daily cleanup: remediated errors are removed automatically from the
+// complete troubleshooting fellogg (active-error ledger + errors.jsonl).
+TadegaPrivacyLogger::clearResolvedTroubleshooting();
 $protocolAuthUser = ($invoiceSetupState === 'configured' || $centralAdminCanAccess)
     ? ($activeTab === 'protocol'
         ? portal_protocol_auth_current_user()
@@ -3830,6 +3836,11 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
                     $marker = portal_github_release_install_marker(__DIR__, $portalReleaseResult['tag'], $portalReleaseResult['commit'], ($portalReleaseResult['code'] ?? '') === 'installed' ? 'installed' : 'already_current');
                     portal_github_release_record_manual_status(__DIR__, $portalReleaseResult, $releaseCheckStartedAt);
                     portal_release_record_integrity(__DIR__);
+                    // A successful release install remediated the previous
+                    // version's errors: auto-clear them from the complete
+                    // troubleshooting fellogg and the active-error ledger.
+                    $troubleshootingCleared = TadegaPrivacyLogger::clearResolvedTroubleshooting();
+                    $portalReleaseTroubleshootingCleared = $troubleshootingCleared;
                     portal_redirect('settings', $marker === null ? 'release_marker_error' : (($portalReleaseResult['code'] ?? '') === 'installed' ? 'release_install_success' : 'release_already_current'));
                 }
             } elseif ($action === 'portal_release_check') {
@@ -3869,6 +3880,9 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
                         $marker = portal_github_release_install_marker(__DIR__, $review['tag'], $review['commit'], ($portalReleaseResult['code'] ?? '') === 'installed' ? 'installed' : 'already_current');
                         portal_github_release_record_manual_status(__DIR__, ['ok'=>true,'tag'=>$review['tag'],'commit'=>$review['commit']], $releaseCheckStartedAt);
                         portal_release_record_integrity(__DIR__);
+                        // Successful install: previous-version errors are remediated.
+                        $troubleshootingCleared = TadegaPrivacyLogger::clearResolvedTroubleshooting();
+                        $portalReleaseTroubleshootingCleared = $troubleshootingCleared;
                         portal_redirect('settings', $marker === null ? 'release_marker_error' : (($portalReleaseResult['code'] ?? '') === 'installed' ? 'release_install_success' : 'release_already_current'));
                     }
                 }
@@ -3890,7 +3904,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
             }
         } elseif ($action === 'client_diagnostic') {
             $clientType = isset($_POST['diagnostic_type']) && is_string($_POST['diagnostic_type']) ? $_POST['diagnostic_type'] : '';
-            if (!in_array($clientType, ['js_error', 'js_unhandled_rejection', 'client_validation'], true)) {
+            if (!in_array($clientType, ['js_error', 'js_unhandled_rejection', 'client_validation', 'voice_parse_error'], true)) {
                 http_response_code(400);
                 header('Content-Type: application/json; charset=UTF-8');
                 header('Cache-Control: no-store, private, max-age=0, must-revalidate');
@@ -3958,7 +3972,47 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
             $line = ctype_digit($rawLine) ? max(0, min((int) $rawLine, 999999)) : 0;
             $column = ctype_digit($rawColumn) ? max(0, min((int) $rawColumn, 999999)) : 0;
 
+            if ($clientType === 'voice_parse_error') {
+                // Voice-parse failures are collected in the complete troubleshooting
+                // fellogg. The raw dictated text is never submitted or stored; only
+                // a fixed code and the parser file are recorded.
+                TadegaPrivacyLogger::troubleshooting(
+                    'voice_parse_error',
+                    'voice.parse_failed',
+                    'Rösttolkaren kunde inte tolka ett indataområde',
+                    [
+                        'file' => $clientFile,
+                        'line' => $line,
+                        'source' => $activeTab,
+                        'context' => ['tab' => $activeTab, 'mobile' => $portalIsScopedPwa ? 1 : 0],
+                    ],
+                    'warning'
+                );
+                http_response_code(200);
+                header('Content-Type: application/json; charset=UTF-8');
+                header('Cache-Control: no-store, private, max-age=0, must-revalidate');
+                echo json_encode(['ok' => true]);
+                exit;
+            }
+
             TadegaPrivacyLogger::diagnostic($clientType, null, $clientFile, $line, $errorName, $activeTab, $column);
+            // Advanced troubleshooting fellogg: the same client error is also
+            // collected in the complete, append-only errors.jsonl file with the
+            // app context (portal or scoped PWA/mobile app) attached.
+            TadegaPrivacyLogger::troubleshooting(
+                $clientType === 'js_error' ? 'js_error' : 'js_unhandled_rejection',
+                'client_' . $errorName,
+                $errorName . ' i ' . $clientFile,
+                [
+                    'file' => $clientFile,
+                    'line' => $line,
+                    'column' => $column,
+                    'exception_class' => $errorName,
+                    'source' => $activeTab,
+                    'context' => ['tab' => $activeTab, 'mobile' => $portalIsScopedPwa ? 1 : 0],
+                ],
+                $clientType === 'js_unhandled_rejection' ? 'error' : 'warning'
+            );
             http_response_code(200);
             header('Content-Type: application/json; charset=UTF-8');
             header('Cache-Control: no-store, private, max-age=0, must-revalidate');
@@ -5190,6 +5244,14 @@ $languageLink = static function (string $language): string {
             var reasonName = reason && typeof reason.name === 'string' ? reason.name : 'UnhandledRejection';
             report('js_unhandled_rejection', reasonName, reason && (reason.fileName || reason.filename), reason && reason.lineNumber, reason && reason.columnNumber);
         });
+        // Voice-parse failures from the invoice voice parser are reported to the
+        // complete troubleshooting fellogg. The raw dictated text is never sent;
+        // only the error type, a fixed code and the page are submitted. The
+        // voice parser script loads asynchronously and reads this global when
+        // it initializes, so the callback is available no matter the load order.
+        window.__invoiceVoiceParseError = function () {
+            report('voice_parse_error', 'Error', 'invoice_voice.js', 0, 0);
+        };
     }());
     </script>
     <script nonce="<?= h($cspNonce ?? '') ?>">

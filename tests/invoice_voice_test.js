@@ -26,6 +26,21 @@ assert.equal(voice.number('två komma fem'), 2.5);
 assert.equal(voice.number('två komma femtio'), 2.5);
 assert.equal(voice.number('tvåhundra och femtio'), 250);
 assert.equal(voice.number('två komma noll fem'), 2.05);
+// Tjugo-tal med "och"-leden
+assert.equal(voice.number('tjugo och fem'), 25);
+assert.equal(voice.number('tjugo och en'), 21);
+assert.equal(voice.number('tjugo och nio'), 29);
+assert.equal(voice.number('tjugo'), 20);
+// Kvartalkfraktioner
+assert.equal(voice.number('en kvart'), 0.25);
+assert.equal(voice.number('två kvartar'), 0.5);
+assert.equal(voice.number('tre kvartar'), 0.75);
+// "komma och X"-decimaler
+assert.equal(voice.number('två komma och åtta'), 2.8);
+assert.equal(voice.number('en komma och fem'), 1.5);
+// kvm-enhet för glasbranschen
+assert.deepEqual(voice.parseRow('Glasbyte, 3 kvm, 500 kronor'), { name: 'Glasbyte', qty: '3', unit: 'kvm', price: '500' });
+assert.deepEqual(voice.parseRow('Glasbyte, 2 kvadratmeter, 500 kronor'), { name: 'Glasbyte', qty: '2', unit: 'kvm', price: '500' });
 assert.equal(voice.number('2,55'), 2.55);
 assert.equal(voice.number('1 500'), 1500);
 assert.equal(voice.number('2,555'), null);

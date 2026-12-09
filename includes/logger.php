@@ -69,6 +69,19 @@ if (!class_exists('TadegaPrivacyLogger', false)) {
         private static bool $diagnosticWriting = false;
         private static bool $errorHandlersRegistered = false;
         private static bool $shutdownRegistered = false;
+        private static string $appContext = 'portal';
+
+        /** Identify which application entry is handling the request (portal or a scoped PWA app). */
+        public static function setAppContext(string $app): void
+        {
+            $app = preg_replace('/[^A-Za-z0-9_-]/', '', $app) ?? '';
+            self::$appContext = $app !== '' ? substr($app, 0, 40) : 'portal';
+        }
+
+        public static function getAppContext(): string
+        {
+            return self::$appContext;
+        }
 
         public static function init(array $options = []): void
         {
@@ -1034,6 +1047,143 @@ if (!class_exists('TadegaPrivacyLogger', false)) {
          * Write a privacy-minimized diagnostic record. Raw error messages, full paths,
          * stack traces, request data, credentials, and customer information are omitted.
          */
+        /**
+         * Record a troubleshooting error in the complete fellogg. Every error
+         * type (PHP, JS, app, voice, release) is collected here in one file
+         * that grows by appending. The record carries which app context the
+         * error happened in (portal or a scoped PWA app), the safe message
+         * and structured context, and it refreshes the active-error ledger so
+         * remediated errors can be auto-cleared by clearResolvedTroubleshooting().
+         */
+        public static function troubleshooting(
+            string $type,
+            string $code,
+            string $message,
+            array $context = [],
+            ?string $severity = null
+        ): string {
+            $allowedTypes = [
+                'php_error', 'php_fatal', 'uncaught_exception',
+                'js_error', 'js_unhandled_rejection', 'app_error',
+                'voice_parse_error', 'request_error', 'release_error',
+            ];
+            if (!in_array($type, $allowedTypes, true)) {
+                $type = 'app_error';
+            }
+            if (is_string($code) && preg_match('/^[A-Za-z0-9_.:-]{1,80}$/D', $code) !== 1) {
+                $code = 'unclassified';
+            }
+            $message = is_string($message) ? substr($message, 0, 300) : '';
+            $severity = is_string($severity) && preg_match('/^[A-Za-z-]{1,20}$/D', $severity) === 1
+                ? strtolower(substr($severity, 0, 20))
+                : ($type === 'php_fatal' || $type === 'uncaught_exception' ? 'critical' : 'error');
+            $source = is_string($context['source'] ?? null) ? substr($context['source'], 0, 120) : '';
+            $file = is_string($context['file'] ?? null) ? substr($context['file'], 0, 160) : '';
+            $line = is_int($context['line'] ?? null) ? max(1, min(99999, $context['line'])) : 0;
+            $exceptionClass = is_string($context['exception_class'] ?? null)
+                ? preg_replace('/[^A-Za-z0-9_\\\\]/', '', $context['exception_class']) ?? ''
+                : '';
+            $signature = self::diagnosticSignature([
+                'type' => $type,
+                'code' => $code,
+                'file' => $file,
+                'line' => $line,
+                'exception_class' => $exceptionClass,
+            ]);
+            $entry = [
+                'timestamp_utc' => gmdate('Y-m-d\TH:i:s\Z'),
+                'request_id' => self::getRequestId(),
+                'app' => self::$appContext,
+                'type' => $type,
+                'code' => $code,
+                'severity' => $severity,
+                'signature' => $signature,
+                'message' => $message,
+                'source' => $source,
+                'file' => $file,
+                'line' => $line,
+                'release' => self::diagnosticReleaseLabel(),
+                'build_id' => self::diagnosticBuildId(),
+            ];
+            if ($exceptionClass !== '') {
+                $entry['exception_class'] = substr($exceptionClass, 0, 120);
+            }
+            // Only structured context with safe keys — never user data or raw messages.
+            if (is_array($context['context'] ?? null)) {
+                $safeContext = [];
+                foreach ($context['context'] as $key => $value) {
+                    if (is_string($key) && preg_match('/^[a-z_][a-z0-9_]{0,39}$/iD', $key) === 1 && is_scalar($value)) {
+                        $safeContext[$key] = is_string($value) ? substr($value, 0, 80) : $value;
+                    }
+                }
+                if ($safeContext !== []) {
+                    $entry['context'] = $safeContext;
+                }
+            }
+            self::troubleshootingEntry($entry);
+            try {
+                self::upsertActiveError([
+                    'type' => $type,
+                    'code' => $code,
+                    'signature' => $signature,
+                    'message' => $message,
+                    'occurred_at' => time(),
+                    'occurrences' => 1,
+                    'source' => $source,
+                    'file' => $file,
+                    'line' => $line,
+                    'severity' => $severity,
+                    'last_seen_at' => time(),
+                ]);
+            } catch (Throwable) {
+                // The active-error ledger is best-effort; the fellogg write already succeeded.
+            }
+            return $signature;
+        }
+
+        /**
+         * Auto-clear remediated errors from the complete troubleshooting fellogg:
+         * every signature in the active-error ledger that is reported resolved
+         * (by passing `$resolvedSignatures`) is removed from the live file and
+         * its rotated archives. When called with no argument (release-install
+         * and startup cleanup), every active error is treated as remediated.
+         * Returns the number of signatures cleared from the fellogg.
+         */
+        public static function clearResolvedTroubleshooting(?array $resolvedSignatures = null): int
+        {
+            $signatures = self::readActiveErrorSignatures($resolvedSignatures);
+            $cleared = 0;
+            foreach ($signatures as $signature) {
+                self::removeTroubleshootingSignature($signature);
+                $cleared++;
+            }
+            if ($resolvedSignatures === null) {
+                // Auto-mode: the whole active ledger is remediated. Remove the
+                // ledger entries too so nothing is re-cleared on the next pass.
+                self::resolveActiveErrors($signatures);
+            }
+            return $cleared;
+        }
+
+        /** Collect the signatures to clear: either the explicit resolved list or every active error. */
+        private static function readActiveErrorSignatures(?array $resolvedSignatures): array
+        {
+            if (is_array($resolvedSignatures) && $resolvedSignatures !== []) {
+                return array_values(array_unique(array_filter($resolvedSignatures, static function (string $signature): bool {
+                    return preg_match('/\\A[a-f0-9]{32}\\z/D', $signature) === 1;
+                })));
+            }
+            $active = self::readActiveErrors();
+            $signatures = [];
+            foreach ($active as $entry) {
+                if (is_array($entry) && is_string($entry['signature'] ?? null)
+                    && preg_match('/\\A[a-f0-9]{32}\\z/D', $entry['signature']) === 1) {
+                    $signatures[] = $entry['signature'];
+                }
+            }
+            return array_values(array_unique($signatures));
+        }
+
         public static function diagnostic(string $type, ?int $severity, string $file, int $line, string $exceptionClass = '', string $page = '', int $column = 0, string $applicationCode = '', array $applicationFields = []): void
         {
             if (
@@ -1177,6 +1327,193 @@ if (!class_exists('TadegaPrivacyLogger', false)) {
                 error_log('Tadega diagnostic logger failed unexpectedly.');
             } finally {
                 self::$diagnosticWriting = false;
+            }
+        }
+
+        /**
+         * Append one diagnostic record to the troubleshooting fellogg
+         * (logs/troubleshooting/errors.jsonl). This is the advanced, complete
+         * fellogg: every error of every type is collected here in one file
+         * that grows by appending. Rotation keeps the live file bounded;
+         * resolved or stale entries are removed by the cleanup methods below.
+         */
+        public static function troubleshootingEntry(array $entry): void
+        {
+            if (!self::$enabled) {
+                return;
+            }
+            $dir = __DIR__ . '/../logs/troubleshooting';
+            $path = $dir . '/errors.jsonl';
+            $lockPath = $path . '.lock';
+            $backupPath = $path . '.1';
+            $guard = $dir . '/.htaccess';
+            $root = realpath(dirname(__DIR__));
+            $realDir = realpath($dir);
+            if (
+                is_link($dir) || is_link($guard) || !is_file($guard) ||
+                is_link($path) || is_link($lockPath) || is_link($backupPath) ||
+                $root === false || $realDir === false ||
+                strpos($realDir, rtrim($root, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR) !== 0
+            ) {
+                return;
+            }
+            $oldUmask = umask(0077);
+            $lock = @fopen($lockPath, 'c');
+            umask($oldUmask);
+            if (!is_resource($lock)) {
+                return;
+            }
+            @chmod($lockPath, 0600);
+            if (!@flock($lock, LOCK_EX)) {
+                fclose($lock);
+                return;
+            }
+            try {
+                self::pruneDiagnosticFiles($path, $backupPath, time() - (30 * 86400));
+                clearstatcache(true, $path);
+                if (is_file($path) && @filesize($path) >= 1048576) {
+                    if (is_file($backupPath) && !@unlink($backupPath)) {
+                        fclose($lock);
+                        return;
+                    }
+                    if (!@rename($path, $backupPath)) {
+                        fclose($lock);
+                        return;
+                    }
+                    @chmod($backupPath, 0600);
+                }
+                $oldUmask = umask(0077);
+                $handle = @fopen($path, 'ab');
+                umask($oldUmask);
+                if (!is_resource($handle)) {
+                    fclose($lock);
+                    return;
+                }
+                @chmod($path, 0600);
+                $json = json_encode($entry, JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE);
+                if (is_string($json)) {
+                    $written = @fwrite($handle, $json . PHP_EOL);
+                    @fflush($handle);
+                    if ($written === false) {
+                        error_log('Tadega troubleshooting logger write failed.');
+                    }
+                }
+                fclose($handle);
+            } finally {
+                @flock($lock, LOCK_UN);
+                fclose($lock);
+            }
+        }
+
+        /**
+         * Clear the complete troubleshooting fellogg: every entry in the live
+         * file and its rotated archives. Used automatically after a successful
+         * release install (previous-version errors are considered remediated)
+         * and by tests/maintenance.
+         */
+        public static function clearTroubleshooting(?string $directory = null): int
+        {
+            $dir = $directory ?? (__DIR__ . '/../logs/troubleshooting');
+            $guard = $dir . '/.htaccess';
+            $root = realpath(dirname(__DIR__));
+            $realDir = realpath($dir);
+            if (
+                is_link($dir) || is_link($guard) || !is_file($guard) ||
+                $root === false || $realDir === false ||
+                strpos($realDir, rtrim($root, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR) !== 0
+            ) {
+                return 0;
+            }
+            $cleared = 0;
+            foreach (['errors.jsonl', 'errors.jsonl.1', 'errors.jsonl.2', 'errors.jsonl.3'] as $name) {
+                $path = $realDir . DIRECTORY_SEPARATOR . $name;
+                if (is_link($path) || !is_file($path)) {
+                    continue;
+                }
+                if (@unlink($path)) {
+                    $cleared++;
+                }
+            }
+            return $cleared;
+        }
+
+        /** Remove one signature's entries from the troubleshooting fellogg (live + archives). */
+        public static function removeTroubleshootingSignature(string $signature, ?string $directory = null): void
+        {
+            if (preg_match('/\\A[a-f0-9]{32}\\z/D', $signature) !== 1) {
+                return;
+            }
+            $dir = $directory ?? (__DIR__ . '/../logs/troubleshooting');
+            $guard = $dir . '/.htaccess';
+            $root = realpath(dirname(__DIR__));
+            $realDir = realpath($dir);
+            if (
+                is_link($dir) || is_link($guard) || !is_file($guard) ||
+                $root === false || $realDir === false ||
+                strpos($realDir, rtrim($root, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR) !== 0
+            ) {
+                return;
+            }
+            foreach (['errors.jsonl', 'errors.jsonl.1', 'errors.jsonl.2', 'errors.jsonl.3'] as $name) {
+                $path = $realDir . DIRECTORY_SEPARATOR . $name;
+                if (is_link($path) || !is_file($path) || !is_readable($path)) {
+                    continue;
+                }
+                $contents = @file_get_contents($path);
+                if (!is_string($contents) || $contents === '') {
+                    continue;
+                }
+                $kept = [];
+                foreach (preg_split('/\\r?\\n/', $contents) ?: [] as $line) {
+                    if ($line === '') {
+                        continue;
+                    }
+                    try {
+                        $entry = json_decode($line, true, 64, JSON_THROW_ON_ERROR);
+                    } catch (JsonException) {
+                        $kept[] = $line;
+                        continue;
+                    }
+                    $entrySignature = is_array($entry) ? self::diagnosticSignature($entry) : '';
+                    if ($entrySignature === '' || $entrySignature !== $signature) {
+                        $kept[] = $line;
+                    }
+                }
+                $newContents = $kept ? implode(PHP_EOL, $kept) . PHP_EOL : '';
+                if ($newContents === $contents) {
+                    continue;
+                }
+                $lockPath = $path . '.lock';
+                $oldUmask = umask(0077);
+                $lock = @fopen($lockPath, 'c');
+                umask($oldUmask);
+                if (!is_resource($lock) || !@flock($lock, LOCK_EX)) {
+                    if (is_resource($lock)) {
+                        fclose($lock);
+                    }
+                    continue;
+                }
+                @chmod($lockPath, 0600);
+                try {
+                    $temp = @tempnam(dirname($path), '.troubleshoot-resolve-');
+                    if (!is_string($temp) || $temp === '') {
+                        continue;
+                    }
+                    $written = @file_put_contents($temp, $newContents, LOCK_EX);
+                    if ($written === false || $written !== strlen($newContents)) {
+                        @unlink($temp);
+                        continue;
+                    }
+                    @chmod($temp, 0600);
+                    if (!@rename($temp, $path)) {
+                        @unlink($temp);
+                        continue;
+                    }
+                    @chmod($path, 0600);
+                } finally {
+                    @flock($lock, LOCK_UN);
+                    fclose($lock);
+                }
             }
         }
 

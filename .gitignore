@@ -5,6 +5,9 @@
 /logs/*
 !/logs/index.php
 !/logs/.htaccess
+!/logs/troubleshooting/
+!/logs/troubleshooting/index.php
+!/logs/troubleshooting/.htaccess
 /pdf/*
 !/pdf/.htaccess
 !/pdf/Bilrutan Skadeblankett.pdf
