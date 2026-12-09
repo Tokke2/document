@@ -350,7 +350,7 @@ $invoiceAuthUser = in_array($activeTab, ['invoice', 'customers', 'search'], true
     ? portal_invoice_auth_current_user()
     : null;
 
-function portal_redirect(string $tab, string $message = '', array $context = []): never
+function portal_redirect(string $tab, string $message = '', array $context = [], string $sub = ''): never
 {
     $allowed = ['protocol', 'search', 'invoice', 'skadeblankett', 'files', 'archive', 'customers', 'settings', 'calendar'];
     if (!in_array($tab, $allowed, true)) {
@@ -381,16 +381,23 @@ function portal_redirect(string $tab, string $message = '', array $context = [])
             }
         }
     }
+    // Settings sub-tab: central admin actions must return to the admin panel
+    // (?tab=settings&sub=admin), otherwise the must-change-PIN gate below would
+    // bounce the request back to ?tab=settings without sub=admin in a loop.
+    $subSuffix = '';
+    if ($tab === 'settings' && is_string($sub) && $sub !== '') {
+        $subSuffix = '&sub=' . rawurlencode($sub);
+    }
     $suffix = $message !== '' ? '&msg=' . rawurlencode($message) : '';
     if (ob_get_level() > 0 && !headers_sent()) {
         ob_clean();
     }
-    header('Location: ?tab=' . rawurlencode($tab) . $viewSuffix . $contextSuffix . $suffix, true, 303);
+    header('Location: ?tab=' . rawurlencode($tab) . $viewSuffix . $contextSuffix . $subSuffix . $suffix, true, 303);
     exit;
 }
 
-if ($centralAdminNeedsPinChange && !$portalIsScopedPwa && $activeTab !== 'admin' && !($activeTab === 'settings' && ($_GET['sub'] ?? '') === 'admin')) {
-    portal_redirect('settings', 'central_admin_pin_expired');
+    if ($centralAdminNeedsPinChange && !$portalIsScopedPwa && $activeTab !== 'admin' && !($activeTab === 'settings' && ($_GET['sub'] ?? '') === 'admin')) {
+    portal_redirect('settings', 'central_admin_pin_expired', [], 'admin');
 }
 
 if ($activeTab === 'customers' && !is_array($invoiceAuthUser)) {
@@ -3786,7 +3793,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
         http_response_code(404);
         $portalPostError = 'Åtgärden finns inte i den här fristående formulärappen.';
     } elseif ($centralAdminNeedsPinChange && !in_array($action, ['central_admin_change_pin', 'central_admin_logout', 'portal_logout_all'], true)) {
-        portal_redirect('settings', 'central_admin_pin_expired');
+        portal_redirect('settings', 'central_admin_pin_expired', [], 'admin');
     } elseif (
         $invoiceSetupState === 'unconfigured' && $action !== 'invoice_first_admin_setup' &&
         !$portalIsScopedPwa &&
@@ -4136,16 +4143,16 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
             portal_redirect('invoice', $setupNotice);
         } elseif ($action === 'central_admin_enroll') {
             if ($activeTab !== 'admin' && !($activeTab === 'settings' && ($_GET['sub'] ?? '') === 'admin') || $portalIsScopedPwa) {
-                portal_redirect('settings');
+                portal_redirect('settings', '', [], 'admin');
             }
             $newPin = isset($_POST['new_pin']) && is_string($_POST['new_pin']) ? $_POST['new_pin'] : '';
             $confirmPin = isset($_POST['pin_confirm']) && is_string($_POST['pin_confirm']) ? $_POST['pin_confirm'] : '';
             if (!hash_equals($newPin, $confirmPin)) {
-                portal_redirect('settings', 'central_admin_pin_mismatch');
+                portal_redirect('settings', 'central_admin_pin_mismatch', [], 'admin');
             }
             $created = portal_central_admin_auth_enroll($newPin);
             if (($created['ok'] ?? false) === true) {
-                portal_redirect('settings', 'central_admin_setup_success');
+                portal_redirect('settings', 'central_admin_setup_success', [], 'admin');
             }
             $enrollMessage = match ($created['code'] ?? '') {
                 'invalid_pin' => 'central_admin_pin_policy_error',
@@ -4154,10 +4161,10 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
                 'session_error' => 'central_admin_session_error',
                 default => 'central_admin_storage_error',
             };
-            portal_redirect('settings', $enrollMessage);
+            portal_redirect('settings', $enrollMessage, [], 'admin');
         } elseif ($action === 'central_admin_login') {
             if ($activeTab !== 'admin' && !($activeTab === 'settings' && ($_GET['sub'] ?? '') === 'admin') || $portalIsScopedPwa) {
-                portal_redirect('settings');
+                portal_redirect('settings', '', [], 'admin');
             }
             $centralPin = isset($_POST['central_pin']) && is_string($_POST['central_pin']) ? $_POST['central_pin'] : '';
             $login = portal_central_admin_auth_login($centralPin);
@@ -4165,7 +4172,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
             if (($login['ok'] ?? false) === true) {
                 portal_redirect('settings', ($login['must_change_pin'] ?? false) === true
                     ? 'central_admin_pin_expired'
-                    : 'central_admin_login_success');
+                    : 'central_admin_login_success', [], 'admin');
             }
             $loginMessage = match ($login['code'] ?? '') {
                 'locked' => 'central_admin_login_locked',
@@ -4174,16 +4181,16 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
                 'forbidden' => 'central_admin_login_forbidden',
                 default => 'central_admin_login_failed',
             };
-            portal_redirect('settings', $loginMessage);
+            portal_redirect('settings', $loginMessage, [], 'admin');
         } elseif ($action === 'central_admin_change_pin') {
             if ($activeTab !== 'admin' && !($activeTab === 'settings' && ($_GET['sub'] ?? '') === 'admin') || $portalIsScopedPwa) {
-                portal_redirect('settings');
+                portal_redirect('settings', '', [], 'admin');
             }
             $currentPin = isset($_POST['current_pin']) && is_string($_POST['current_pin']) ? $_POST['current_pin'] : '';
             $newPin = isset($_POST['new_pin']) && is_string($_POST['new_pin']) ? $_POST['new_pin'] : '';
             $confirmPin = isset($_POST['pin_confirm']) && is_string($_POST['pin_confirm']) ? $_POST['pin_confirm'] : '';
             if (!hash_equals($newPin, $confirmPin)) {
-                portal_redirect('settings', 'central_admin_pin_mismatch');
+                portal_redirect('settings', 'central_admin_pin_mismatch', [], 'admin');
             }
             $changed = portal_central_admin_auth_change_pin($currentPin, $newPin);
             $changeMessage = match ($changed['code'] ?? '') {
@@ -4196,13 +4203,13 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
                 'session_error' => 'central_admin_session_error',
                 default => 'central_admin_storage_error',
             };
-            portal_redirect('settings', $changeMessage);
+            portal_redirect('settings', $changeMessage, [], 'admin');
         } elseif ($action === 'central_admin_logout') {
             if ($activeTab !== 'admin' && !($activeTab === 'settings' && ($_GET['sub'] ?? '') === 'admin') || $portalIsScopedPwa) {
-                portal_redirect('settings');
+                portal_redirect('settings', '', [], 'admin');
             }
             portal_central_admin_auth_logout();
-            portal_redirect('settings', 'central_admin_logout');
+            portal_redirect('settings', 'central_admin_logout', [], 'admin');
         } elseif ($action === 'protocol_pin_login') {
             if ($activeTab !== 'protocol') {
                 portal_redirect('protocol');
@@ -4575,18 +4582,18 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
                 );
                 if (($created['ok'] ?? false) === true) {
                     TadegaPrivacyLogger::event('invoice.pin_user_created');
-                    portal_redirect('settings', 'sub=admin', 'central_admin_user_created');
+                    portal_redirect('settings', 'central_admin_user_created', [], 'admin');
                 }
-                portal_redirect('settings', 'sub=admin', ($created['code'] ?? '') === 'duplicate_username' ? 'central_admin_user_duplicate' : 'central_admin_user_create_error');
+                portal_redirect('settings', ($created['code'] ?? '') === 'duplicate_username' ? 'central_admin_user_duplicate' : 'central_admin_user_create_error', [], 'admin');
             } elseif ($action === 'central_admin_reset_invoice_pin') {
                 $userId = isset($_POST['user_id']) && is_string($_POST['user_id']) ? $_POST['user_id'] : '';
                 $newPin = isset($_POST['new_pin']) && is_string($_POST['new_pin']) ? $_POST['new_pin'] : '';
                 $reset = portal_invoice_auth_reset_pin($userId, $newPin);
                 if (($reset['ok'] ?? false) === true) {
                     TadegaPrivacyLogger::event('invoice.pin_reset');
-                    portal_redirect('settings', 'sub=admin', 'central_admin_invoice_pin_reset');
+                    portal_redirect('settings', 'central_admin_invoice_pin_reset', [], 'admin');
                 }
-                portal_redirect('settings', 'sub=admin', 'central_admin_invoice_pin_reset_error');
+                portal_redirect('settings', 'central_admin_invoice_pin_reset_error', [], 'admin');
             } elseif ($action === 'central_admin_create_protocol_user') {
                 $userForm = is_array($_POST['protocol_user'] ?? null) ? $_POST['protocol_user'] : [];
                 $created = portal_protocol_auth_create_user(
@@ -4597,18 +4604,18 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
                 );
                 if (($created['ok'] ?? false) === true) {
                     TadegaPrivacyLogger::event('protocol.pin_user_created');
-                    portal_redirect('settings', 'sub=admin', 'central_admin_protocol_user_created');
+                    portal_redirect('settings', 'central_admin_protocol_user_created', [], 'admin');
                 }
-                portal_redirect('settings', 'sub=admin', ($created['code'] ?? '') === 'duplicate_username' ? 'central_admin_protocol_user_duplicate' : 'central_admin_protocol_user_create_error');
+                portal_redirect('settings', ($created['code'] ?? '') === 'duplicate_username' ? 'central_admin_protocol_user_duplicate' : 'central_admin_protocol_user_create_error', [], 'admin');
             } elseif ($action === 'central_admin_reset_protocol_pin') {
                 $userId = isset($_POST['protocol_user_id']) && is_string($_POST['protocol_user_id']) ? $_POST['protocol_user_id'] : '';
                 $newPin = isset($_POST['protocol_new_pin']) && is_string($_POST['protocol_new_pin']) ? $_POST['protocol_new_pin'] : '';
                 $reset = portal_protocol_auth_reset_pin($userId, $newPin);
                 if (($reset['ok'] ?? false) === true) {
                     TadegaPrivacyLogger::event('protocol.pin_reset');
-                    portal_redirect('settings', 'sub=admin', 'central_admin_protocol_pin_reset');
+                    portal_redirect('settings', 'central_admin_protocol_pin_reset', [], 'admin');
                 }
-                portal_redirect('settings', 'sub=admin', 'central_admin_protocol_pin_reset_error');
+                portal_redirect('settings', 'central_admin_protocol_pin_reset_error', [], 'admin');
             } else {
                 $roleUserId = isset($_POST['protocol_user_id']) && is_string($_POST['protocol_user_id']) ? $_POST['protocol_user_id'] : '';
                 $role = isset($_POST['protocol_role']) && is_string($_POST['protocol_role']) ? $_POST['protocol_role'] : '';
@@ -4617,13 +4624,13 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
                     if (($roleUpdate['code'] ?? '') === 'role_updated') {
                         TadegaPrivacyLogger::event('protocol.user_role_updated');
                     }
-                    portal_redirect('settings', 'sub=admin', ($roleUpdate['code'] ?? '') === 'unchanged' ? 'central_admin_protocol_role_unchanged' : 'central_admin_protocol_role_updated');
+                    portal_redirect('settings', ($roleUpdate['code'] ?? '') === 'unchanged' ? 'central_admin_protocol_role_unchanged' : 'central_admin_protocol_role_updated', [], 'admin');
                 }
                 $roleMessage = match ($roleUpdate['code'] ?? '') {
                     'last_admin' => 'central_admin_protocol_role_last_admin',
                     default => 'central_admin_protocol_role_error',
                 };
-                portal_redirect('settings', 'sub=admin', $roleMessage);
+                portal_redirect('settings', $roleMessage, [], 'admin');
             }
         } elseif ($action === 'delete_archive_file') {
             if ($activeTab !== 'files' || $portalIsScopedPwa || !$centralAdminCanAccess || $centralAdminNeedsPinChange) {
