@@ -5598,7 +5598,7 @@ $languageLink = static function (string $language): string {
         <?php endif; ?>
     </div>
     <?php if (!$isSkadeCustomerMode): ?>
-        <footer class="app-footer">Dokumentportalen · © Rickard Längkvist</footer>
+        <footer class="app-footer">Dokumentportalen · © Rickard Längkvist <?= (int) date('Y') ?></footer>
     <?php endif; ?>
 </main>
 <script nonce="<?= h($cspNonce ?? '') ?>">

@@ -625,6 +625,26 @@ function save_json(string $filename, mixed $data): bool
     return save_data(__DIR__ . '/storage/' . basename($filename), $data);
 }
 
+/**
+ * Build a Bitwarden "save new item" deep-link for the central admin PIN.
+ *
+ * The PIN itself is never placed in the URI (URLs can be logged by browsers and
+ * servers). The link only pre-fills the item name and the portal URI, so the
+ * administrator types the PIN into the Bitwarden dialog that opens. This keeps
+ * the credential out of any log while still offering one-click saving.
+ */
+function portal_admin_pin_bitwarden_save_url(string $language = 'sv'): string
+{
+    $name = $language === 'en'
+        ? 'Dokumentportalen — central admin PIN'
+        : 'Dokumentportalen — central admin-PIN';
+    $host = $_SERVER['HTTP_HOST'] ?? 'localhost';
+    $script = $_SERVER['SCRIPT_NAME'] ?? '/index.php';
+    $uri = 'https://' . $host . rtrim(dirname($script), '/');
+    return 'bitwarden://save-item?name=' . rawurlencode($name)
+        . '&uri=' . rawurlencode($uri);
+}
+
 function load_customers(): array { return load_data(CUSTOMERS_FILE, []); }
 function load_inventory(): array { return load_data(INVENTORY_FILE, []); }
 function load_protocols(): array { return load_data(PROTOCOLS_FILE, []); }

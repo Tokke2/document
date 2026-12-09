@@ -356,6 +356,8 @@ if (is_array($releaseUpdateResult)) {
     .central-admin-form input:focus { border-color:#78b3bf; outline:0; box-shadow:0 0 0 4px rgba(17,132,150,.14); }
     .central-admin-form .btn { width:100%; min-height:45px; margin-top:3px; }
     .central-admin-form-grid { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+    .central-admin-help a.bitwarden-save-pin { color:#0b6e5a; font-weight:760; text-decoration:underline; text-underline-offset:2px; }
+    .central-admin-help a.bitwarden-save-pin:hover { color:#075044; }
     .central-admin-help { margin:12px 0 0; color:#667d86; font-size:.75rem; line-height:1.5; }
     .central-admin-actions { display:flex; flex-wrap:wrap; gap:9px; margin-top:15px; }
     .central-admin-sftp { border-left:4px solid #0b7a72; }
@@ -619,6 +621,7 @@ if (is_array($releaseUpdateResult)) {
                         <button class="btn btn-main" type="submit" <?= !$csrfReady ? 'disabled' : '' ?>><?= ($portalLanguage ?? 'sv') === 'en' ? 'Change central PIN' : 'Byt central PIN-kod' ?></button>
                     </form>
                     <p class="central-admin-help">PIN-koden ska innehålla 6–10 siffror och får ha högst 2 valfria specialtecken ur <code>!@#$%&amp;*+-_=</code>. Inga bokstäver eller mellanslag. För bäst skydd: använd 10 siffror och 2 symboler. PIN-koden lagras som envägshash och visas aldrig i gränssnittet eller loggen.</p>
+                    <p class="central-admin-help"><a class="bitwarden-save-pin" href="<?= h(portal_admin_pin_bitwarden_save_url($portalLanguage ?? 'sv')) ?>" rel="noopener noreferrer"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Save this PIN in Bitwarden' : 'Spara denna PIN i Bitwarden' ?></a> <?= ($portalLanguage ?? 'sv') === 'en' ? '— opens Bitwarden with the item pre-filled; enter the PIN there.' : '— öppnar Bitwarden med förinställd item; ange PIN:en där.' ?></p>
                     <div class="central-admin-actions">
                         <form method="post" action="?tab=settings&amp;sub=admin">
                             <input type="hidden" name="action" value="central_admin_logout">
@@ -661,6 +664,7 @@ if (is_array($releaseUpdateResult)) {
                 <button class="btn btn-main" type="submit" <?= !$csrfReady ? 'disabled' : '' ?>><?= ($portalLanguage ?? 'sv') === 'en' ? 'Change PIN and continue' : 'Byt PIN-kod och fortsätt' ?></button>
             </form>
             <p class="central-admin-help">6–10 siffror och högst 2 valfria specialtecken ur <code>!@#$%&amp;*+-_=</code>; inga bokstäver eller mellanslag. För bäst skydd: använd 10 siffror och 2 symboler.</p>
+            <p class="central-admin-help"><a class="bitwarden-save-pin" href="<?= h(portal_admin_pin_bitwarden_save_url($portalLanguage ?? 'sv')) ?>" rel="noopener noreferrer"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Save this PIN in Bitwarden' : 'Spara denna PIN i Bitwarden' ?></a> <?= ($portalLanguage ?? 'sv') === 'en' ? '— opens Bitwarden with the item pre-filled; enter the PIN there.' : '— öppnar Bitwarden med förinställd item; ange PIN:en där.' ?></p>
             <div class="central-admin-actions">
                 <form method="post" action="?tab=settings&amp;sub=admin"><input type="hidden" name="action" value="central_admin_logout"><?= csrf_field() ?><button class="btn btn-outline" type="submit"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Sign out' : 'Logga ut' ?></button></form>
             </div>
@@ -695,6 +699,7 @@ if (is_array($releaseUpdateResult)) {
                 <button class="btn btn-main" type="submit" <?= !$csrfReady ? 'disabled' : '' ?>><?= ($portalLanguage ?? 'sv') === 'en' ? 'Create central administrator PIN' : 'Skapa central admin-PIN' ?></button>
             </form>
             <p class="central-admin-help">Krav: 6–10 siffror och högst 2 valfria specialtecken ur <code>!@#$%&amp;*+-_=</code>; inga bokstäver eller mellanslag. För bäst skydd: använd 10 siffror och 2 symboler. Den första PIN-koden väljs av ett befintligt Fakturaunderlag-admin och måste bytas var 20:e dag.</p>
+            <p class="central-admin-help"><a class="bitwarden-save-pin" href="<?= h(portal_admin_pin_bitwarden_save_url($portalLanguage ?? 'sv')) ?>" rel="noopener noreferrer"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Save this PIN in Bitwarden' : 'Spara denna PIN i Bitwarden' ?></a> <?= ($portalLanguage ?? 'sv') === 'en' ? '— opens Bitwarden with the item pre-filled; enter the PIN there.' : '— öppnar Bitwarden med förinställd item; ange PIN:en där.' ?></p>
         </section>
 
     <?php else: ?>
