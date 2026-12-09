@@ -1064,6 +1064,9 @@ $activeDiagnosticErrors = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPr
     .invoice-review-item-calculation { color:var(--inv-muted); font-size:.86rem; line-height:1.4; }
     .invoice-review-item-total { grid-column:2; grid-row:1 / span 2; align-self:center; color:var(--inv-ink); font-size:.95rem; font-weight:800; white-space:nowrap; }
     .invoice-review-note { margin:12px 0 0; color:var(--inv-muted); font-size:.9rem; line-height:1.5; }
+    .invoice-review-validation { margin:12px 0 0; padding:11px 13px; border:1px solid #d9e5e3; border-radius:10px; background:#f0f8f4; color:#28564e; font-size:.85rem; font-weight:650; line-height:1.45; }
+    .invoice-review-validation:empty { display:none; }
+    .invoice-review-validation.is-warning { border-color:#f0d9a8; background:#fdf6e9; color:#7a5310; }
     .invoice-step-navigation { margin-top:16px; padding:14px; border:1px solid var(--inv-line); border-radius:12px; background:#f8fbfc; }
     .invoice-step-progress p { margin:0 0 9px; color:var(--inv-ink); font-size:.94rem; font-weight:760; }
     .invoice-step-progress-track { height:9px; overflow:hidden; border-radius:99px; background:#dce8eb; }
@@ -1662,6 +1665,8 @@ $activeDiagnosticErrors = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPr
                                 <p><?= ($portalLanguage ?? 'sv') === 'en' ? 'The catalog is empty.' : 'Katalogen är tom.' ?> <a data-invoice-nav href="?tab=invoice&amp;invoice_view=articles<?= $invoiceContextHtml ?>"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Add an item' : 'Lägg till en artikel' ?></a> så kan den väljas här.</p>
                             <?php else: ?>
                                 <div class="invoice-article-picker-controls">
+                                    <label for="invoice-catalog-article-search"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Search items' : 'Sök artiklar' ?></label>
+                                    <input id="invoice-catalog-article-search" type="search" autocomplete="off" placeholder="<?= ($portalLanguage ?? 'sv') === 'en' ? 'Filter by name…' : 'Filtrera på namn…' ?>" aria-describedby="invoice-article-add-status">
                                     <label for="invoice-catalog-article"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Item' : 'Artikel' ?></label>
                                     <select id="invoice-catalog-article">
                                         <option value=""><?= ($portalLanguage ?? 'sv') === 'en' ? 'Select item…' : 'Välj artikel…' ?></option>
@@ -1772,6 +1777,7 @@ $activeDiagnosticErrors = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPr
                         <h4><?= ($portalLanguage ?? 'sv') === 'en' ? 'Work and materials' : 'Arbete och material' ?></h4>
                         <ul id="invoice-review-items"></ul>
                     </div>
+                    <p class="invoice-review-validation" id="invoice-review-validation" role="status" aria-live="polite"></p>
                     <p class="invoice-review-note">Det här är fortfarande ett fakturaunderlag, inte en faktura. Det skickas inte till kunden.</p>
                 </section>
 
@@ -3109,6 +3115,47 @@ $activeDiagnosticErrors = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPr
             list.appendChild(empty);
         }
 
+        updateInvoiceValidation();
+    }
+
+    // Save-readiness summary: lists what is missing or inconsistent so the
+    // user can fix it before saving instead of discovering it after.
+    function updateInvoiceValidation() {
+        var status = document.getElementById('invoice-review-validation');
+        if (!status) return;
+        var issues = [];
+        var customer = (document.getElementById('invoice-customer') || {}).value || '';
+        if (customer.trim() === '') {
+            issues.push(invMsg('Kund är inte angiven.', 'Customer is not set.'));
+        }
+        var missingPrice = 0;
+        var missingDesc = 0;
+        var hasContent = false;
+        Array.prototype.forEach.call(body.rows, function (row) {
+            var name = row.querySelector('.invoice-item-name').value.trim();
+            var qtyText = row.querySelector('.invoice-item-qty').value.trim();
+            var priceText = row.querySelector('.invoice-item-price').value.trim();
+            if (name === '' && qtyText === '' && priceText === '') return;
+            hasContent = true;
+            if (qtyText !== '' && priceText === '') missingPrice++;
+            if (name === '' && (qtyText !== '' || priceText !== '')) missingDesc++;
+        });
+        if (hasContent && missingPrice > 0) {
+            issues.push(invMsg(missingPrice + ' rad(er) saknar pris.', missingPrice + ' line(s) are missing a price.'));
+        }
+        if (hasContent && missingDesc > 0) {
+            issues.push(invMsg(missingDesc + ' rad(er) saknar beskrivning.', missingDesc + ' line(s) are missing a description.'));
+        }
+        if (!hasContent) {
+            issues.push(invMsg('Lägg till minst en rad med antal och pris.', 'Add at least one line with quantity and price.'));
+        }
+        if (issues.length === 0) {
+            status.className = 'invoice-review-validation';
+            status.textContent = invMsg('Underlaget är klart att spara: alla nödvändiga uppgifter är ifyllda.', 'The record is ready to save: all required details are filled in.');
+        } else {
+            status.className = 'invoice-review-validation is-warning';
+            status.textContent = issues.join(' ');
+        }
     }
 
     function activateStep(step, moveFocus) {
@@ -4652,6 +4699,22 @@ $activeDiagnosticErrors = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPr
             catalogArticleSelect.value = '';
             targetRow.querySelector('.invoice-item-qty').focus();
             scheduleAutosave();
+        });
+    }
+
+    // Search filter for the article picker: hide options that do not match.
+    var catalogArticleSearch = document.getElementById('invoice-catalog-article-search');
+    if (catalogArticleSearch && catalogArticleSelect) {
+        catalogArticleSearch.addEventListener('input', function () {
+            var needle = catalogArticleSearch.value.trim().toLowerCase();
+            Array.prototype.forEach.call(catalogArticleSelect.options, function (option) {
+                var name = (option.getAttribute('data-name') || option.textContent || '').toLowerCase();
+                option.hidden = needle !== '' && name.indexOf(needle) === -1;
+            });
+            var firstVisible = Array.prototype.find.call(catalogArticleSelect.options, function (option) {
+                return !option.hidden;
+            });
+            if (firstVisible) catalogArticleSelect.value = firstVisible.value;
         });
     }
 

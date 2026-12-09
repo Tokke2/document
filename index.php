@@ -157,6 +157,7 @@ require_once __DIR__ . '/includes/send_protocol_email.php';
 require_once __DIR__ . '/includes/invoice_catalog.php';
 require_once __DIR__ . '/includes/invoice_shared_learning.php';
 require_once __DIR__ . '/includes/protocol_catalog.php';
+require_once __DIR__ . '/includes/protocol_import.php';
 require_once __DIR__ . '/includes/portal_search.php';
 require_once __DIR__ . '/includes/archive_delete.php';
 require_once __DIR__ . '/includes/release_updater.php';
@@ -760,6 +761,17 @@ function portal_save_protocol(): string|false
     $items = portal_process_items($_POST['items'] ?? [], 'protocol');
     if ($items === null) {
         return false;
+    }
+    // Optional: register the protocol's articles in the service-protocol item
+    // register (Artikelfliken). Only admins enable this; articles are
+    // de-duplicated against the existing catalogue.
+    $protocolSaveArticles = isset($_POST['save_articles']) && $_POST['save_articles'] === '1';
+    if ($protocolSaveArticles && function_exists('portal_protocol_import_save_articles')) {
+        $articleResult = portal_protocol_import_save_articles($items);
+        $_SESSION['portal_protocol_articles_saved'] = $articleResult;
+        TadegaPrivacyLogger::event('protocol.save_articles_registered');
+    } else {
+        unset($_SESSION['portal_protocol_articles_saved']);
     }
 
     $photoUpload = portal_protocol_prepare_meter_photo_upload($_FILES['protocol_meter_photo'] ?? null);
@@ -3746,7 +3758,7 @@ $portalReleaseResult = null;
 if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
     $action = isset($_POST['action']) && is_string($_POST['action']) ? $_POST['action'] : '';
     $pwaAllowedActions = match ($portalPwaApp) {
-        'protocol' => ['client_diagnostic', 'autosave_draft', 'delete_autosaved_draft', 'protocol_pin_login', 'protocol_pin_logout', 'save_protocol', 'protocol_catalog_quick_save'],
+        'protocol' => ['client_diagnostic', 'autosave_draft', 'delete_autosaved_draft', 'protocol_pin_login', 'protocol_pin_logout', 'save_protocol', 'protocol_catalog_quick_save', 'protocol_import_upload'],
         'invoice' => [
             'client_diagnostic', 'autosave_draft', 'voice_learning', 'delete_autosaved_draft', 'invoice_first_admin_setup',
             'invoice_pin_login', 'invoice_pin_logout', 'save_invoice', 'save_customer', 'delete_customer', 'invoice_catalog_save_article',
@@ -4675,6 +4687,59 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
                 $notice = $draftCleanupOk ? 'protocol_email_failed' : 'protocol_email_failed_draft_cleanup_error';
             }
             portal_redirect('protocol', $notice, ['view_id' => $savedProtocolId]);
+        } elseif ($action === 'protocol_import_upload') {
+            if ($activeTab !== 'protocol') {
+                portal_json_response(['ok' => false, 'code' => 'invalid_tab'], 404);
+            }
+            $importUser = portal_protocol_auth_current_user();
+            if (!is_array($importUser)) {
+                portal_json_response(['ok' => false, 'code' => 'login_required'], 401);
+            }
+            if (($importUser['role'] ?? '') !== 'admin') {
+                portal_json_response(['ok' => false, 'code' => 'admin_required'], 403);
+            }
+            $upload = $_FILES['protocol_document'] ?? null;
+            if (!is_array($upload) || !isset($upload['tmp_name']) || !is_string($upload['tmp_name']) || $upload['tmp_name'] === '') {
+                portal_json_response(['ok' => false, 'code' => 'no_file'], 422);
+            }
+            $filename = is_string($upload['name'] ?? null) ? basename($upload['name']) : '';
+            $ext = portal_protocol_import_extension($filename);
+            if ($ext === '') {
+                portal_json_response(['ok' => false, 'code' => 'unsupported_type'], 422);
+            }
+            $tmpPath = $upload['tmp_name'];
+            if (!is_file($tmpPath) || is_link($tmpPath)) {
+                portal_json_response(['ok' => false, 'code' => 'file_unreadable'], 422);
+            }
+            if ((int) ($upload['size'] ?? 0) > portal_protocol_import_max_bytes()) {
+                portal_json_response(['ok' => false, 'code' => 'file_too_large'], 422);
+            }
+            $bytes = @file_get_contents($tmpPath);
+            if (!is_string($bytes) || !portal_protocol_import_looks_like($bytes, $ext)) {
+                portal_json_response(['ok' => false, 'code' => 'invalid_file'], 422);
+            }
+            $extracted = portal_protocol_import_extract($tmpPath, $filename);
+            if ($extracted === false) {
+                portal_json_response(['ok' => false, 'code' => 'parse_failed'], 422);
+            }
+            $fields = portal_protocol_import_fields($extracted);
+            // Optionally register the imported articles in the service-protocol
+            // article register. Only admins reach here; articles are de-duplicated.
+            $saveArticles = isset($_POST['save_articles']) && $_POST['save_articles'] === '1';
+            $articleResult = ['saved' => 0, 'existing' => 0, 'articles' => []];
+            if ($saveArticles) {
+                $articleResult = portal_protocol_import_save_articles($fields['items']);
+                TadegaPrivacyLogger::event('protocol.import_articles_saved');
+            }
+            portal_json_response([
+                'ok' => true,
+                'code' => $extracted['quality'] === 'empty' ? 'empty_document' : 'imported',
+                'format' => $extracted['format'],
+                'quality' => $extracted['quality'],
+                'fields' => $fields,
+                'items' => $fields['items'],
+                'articles' => $articleResult,
+            ]);
         } elseif ($action === 'save_invoice') {
             if ($activeTab !== 'invoice') {
                 portal_redirect('invoice');
