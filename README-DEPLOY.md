@@ -6,6 +6,12 @@
 
 Det här är en uppdaterad **arbetskopia** av portalen. Den har inte publicerats och ändrar inte den befintliga webbplatsen. Inga aktiva kundregister, fakturor, protokoll eller lagerdata ingår. Den tillhandahållna Bilrutan-originalblanketten finns däremot med som projektmall.
 
+## Admin-PIN i Bitwarden och dynamiskt footer-år (0.0.56)
+
+- **Bitwarden-sparande för admin-PIN:** Alla tre centrala admin-PIN-formulär (byta PIN, förfallen PIN, nyinställning) erbjuder nu en **"Spara i Bitwarden"**-knapp. Knappen öppnar Bitwardens save-item-dialog med item-namn och portal-URI förinställda via en `bitwarden://save-item` deep-link. **PIN:en itself skickas aldrig i URL** (URL kan loggas av webbläsare och server), utan admin fyller in den i Bitwarden-dialogen som öppnas. Implementeras av `portal_admin_pin_bitwarden_save_url()` i `functions.php`.
+- **Dynamiskt footer-år:** Footern visar nu `Dokumentportalen · © Rickard Längkvist <år>` med året hämtat från `date('Y')`, så copyright följer kalenderåret utan manuell uppdatering.
+- **Ingen WordPress-loga:** Ingen WordPress-inloggning eller WP-referens finns någonstans på sidan — verifierat med sökning över hela codebasen (ingen `wp-login`, `wp-admin`, `wp-content` eller annan WP-referens). Portalen använder sin egen PHP-baserade centrala admin-autentisering.
+
 ## TH-overlåtelseavtal: ingen påskrivet-datum-rad (0.0.55)
 
 - **Påskrivet datum tas bort för Trygg Hansa:** TH-mallen (`Overlatelseavtal_Trygg-Hansa_Bilglas_Stenskott_Rutbyte.pdf`) har ingen rad för påskrivet datum, så `signature_date` har tagits bort från TH field-map (`overlatelseavtal_field_map_for()` i `includes/overlatelseavtal_pdf.php`) och knappen döljer motsvarande datum-fält för TH. Länsförsäkringar-mallen behåller sin datum-rad oförändrat.
