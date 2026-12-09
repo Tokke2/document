@@ -112,18 +112,25 @@
         return null;
     }
 
-    // Förbättra rad-relaterade fält från en tolkad protokollrad.
+    // Förbättra rad-relaterade fält från en tolkad protokollrad. Returnerar en
+    // undo-funktion för att ångra denna röstinföring.
     function applyRowParse(parsed) {
         var target = destinationRow() || firstEmptyOrNewRow();
-        if (!target) return false;
+        if (!target) return null;
         var nameField = target.querySelector('.p-name');
         var qtyField = target.querySelector('.p-qty');
         var specField = target.cells[2] ? target.cells[2].querySelector('input') : null;
+        var fields = [];
+        if (nameField) fields.push(nameField);
+        if (qtyField) fields.push(qtyField);
+        if (specField) fields.push(specField);
+        var before = fields.map(function (field) { return field.value; });
         if (nameField) {
             if (parsed.art) nameField.value = parsed.art.slice(0, 200);
         }
         if (qtyField && parsed.qty !== '') qtyField.value = parsed.qty;
         if (specField && parsed.spec) specField.value = parsed.spec.slice(0, 300);
+        var after = fields.map(function (field) { return field.value; });
         // Markera att innehållet ändrats så autosparning/signatur patienter.
         if (root.markProtocolContentChanged && typeof root.markProtocolContentChanged === 'function') {
             root.markProtocolContentChanged();
@@ -131,36 +138,65 @@
         if (root.updateReview && typeof root.updateReview === 'function') root.updateReview();
         var rowStatus = el('p-row-status');
         if (rowStatus) rowStatus.textContent = '';
-        return true;
+        var row = target;
+        return function () {
+            // Återger bara om innehållet inte ändrats efter appliceringen.
+            for (var i = 0; i < fields.length; i++) { if (fields[i].value !== after[i]) return false; }
+            fields.forEach(function (field, index) { field.value = before[index]; });
+            if (root.updateReview && typeof root.updateReview === 'function') root.updateReview();
+            if (root.markProtocolContentChanged && typeof root.markProtocolContentChanged === 'function') root.markProtocolContentChanged();
+            return true;
+        };
     }
 
-    // Förbättra header-fält baserat på target.
+    // Förbättra header-fält baserat på target. Returnerar en undo-funktion.
     function applyHeaderParse(target, text, parsed) {
         var value = String(text || '').trim();
+        var field = null;
+        var previous = '';
+        var appended = false;
         if (target === 'reg') {
-            var reg = el('p-reg'); if (reg) reg.value = value.slice(0, 20);
+            field = el('p-reg'); if (field) { previous = field.value; field.value = value.slice(0, 20); }
         } else if (target === 'date') {
             // Normalisera svenskt datum "14 mars 2025" / "2025-03-14" till YYYY-MM-DD.
-            var dateInput = el('p-date');
-            if (dateInput) dateInput.value = toIsoDate(value);
+            field = el('p-date');
+            if (field) { previous = field.value; field.value = toIsoDate(value); }
         } else if (target === 'km') {
-            var km = el('p-km');
-            if (km) {
+            field = el('p-km');
+            if (field) {
                 var digits = value.replace(/[^\d]/g, '');
-                if (digits) km.value = digits.slice(0, 20);
+                if (digits) { previous = field.value; field.value = digits.slice(0, 20); }
             }
         } else if (target === 'customer') {
-            var customer = el('p-customer');
-            if (customer) customer.value = (parsed && parsed.customer ? parsed.customer : value).slice(0, 180);
+            field = el('p-customer');
+            if (field) { previous = field.value; field.value = (parsed && parsed.customer ? parsed.customer : value).slice(0, 180); }
         } else if (target === 'tech') {
-            var tech = el('p-tech'); if (tech) tech.value = value.slice(0, 120);
+            field = el('p-tech'); if (field) { previous = field.value; field.value = value.slice(0, 120); }
         } else if (target === 'description') {
-            var desc = el('p-description');
-            if (desc) desc.value = ((desc.value || '') + (desc.value ? '\n' : '') + value.slice(0, 5000)).slice(0, 5000);
+            field = el('p-description');
+            if (field) {
+                previous = field.value;
+                var combined = (previous ? previous + '\n' : '') + value.slice(0, 5000);
+                field.value = Array.from(combined).slice(0, 5000).join('');
+                appended = true;
+            }
         }
-        if (root.markProtocolContentChanged && typeof root.markProtocolContentChanged === 'function') {
-            root.markProtocolContentChanged();
+        if (field) {
+            if (root.markProtocolContentChanged && typeof root.markProtocolContentChanged === 'function') {
+                root.markProtocolContentChanged();
+            }
+            var fieldEl = field;
+            var applied = field.value;
+            return function () {
+                // Återger bara om innehållet inte ändrats efter appliceringen.
+                if (fieldEl.value !== applied) return false;
+                fieldEl.value = previous;
+                fieldEl.dispatchEvent(new Event('input', { bubbles: true }));
+                if (root.updateReview && typeof root.updateReview === 'function') root.updateReview();
+                return true;
+            };
         }
+        return null;
     }
 
     // Normalisera svenskt datum till ISO YYYY-MM-DD (återger tydliga format).
@@ -192,6 +228,10 @@
         destinationSelect = dest;
         var interpret = el('voice-interpret');
         var apply = el('protocol-voice-apply');
+        var undoButton = el('voice-undo');
+        var readProposal = el('voice-read-proposal');
+        var readRecord = el('voice-read');
+        var readStop = el('voice-read-stop');
         var recoveryPanel = el('voice-recovery');
         var recoveryText = el('voice-recovery-text');
         var recoveryUse = el('voice-recovery-use');
@@ -297,18 +337,109 @@
             return target ? target.value : 'row';
         }
 
-        // Aktiva förslaget: tolka texten och tillämpa den.
+        var lastApplied = null;
+
+        function undoApplied() {
+            if (!lastApplied) return false;
+            if (typeof lastApplied === 'function' && !lastApplied()) {
+                status.textContent = msg('Ändringen kan inte ångras eftersom innehållet har ändrats efteråt.', 'The change cannot be undone because the content has since changed.');
+                return true;
+            }
+            lastApplied = null;
+            status.textContent = msg('Senaste användningen ångrades.', 'The last application was undone.');
+            return true;
+        }
+
+        // Nästa rad för röstnavigering (ny rad / nästa). Gör inget om ett
+        // oanvänt förslag finns — användaren måste först applicera eller rensa.
+        function nextVoiceRow() {
+            var pending = transcript.value.trim();
+            if (pending) {
+                status.textContent = msg('Ett förslag är oanvänt. Applicera eller rensa det innan du byter rad.', 'A proposal is unused. Apply or clear it before switching rows.');
+                return false;
+            }
+            var table = el('p-table');
+            if (!table || !table.tBodies.length) return false;
+            var body = table.tBodies[0];
+            var current = activeVoiceRow && body.contains(activeVoiceRow) ? Array.prototype.indexOf.call(body.rows, activeVoiceRow) : 0;
+            var next = body.rows[current + 1];
+            if (!next && root.addRow && typeof root.addRow === 'function') next = root.addRow();
+            if (!next) { status.textContent = msg('Högst 50 rader kan läggas till.', 'At most 50 rows can be added.'); return false; }
+            activeVoiceRow = next;
+            if (destinationSelect) { destinationSelect.value = String(Array.prototype.indexOf.call(body.rows, next)); refreshVoiceDestination(); }
+            var nameField = next.querySelector('.p-name');
+            if (nameField) nameField.focus();
+            status.textContent = msg('Klar på rad ', 'Ready on row ') + (Array.prototype.indexOf.call(body.rows, next) + 1) + '.';
+            return true;
+        }
+
+        // Aktiva förslaget: tolka texten och tillämpa den. Gör först en röstkommando
+        // (samma set som fakturarösten), annars tillämpar den dikterad text.
         function acceptSpeech(text) {
-            var spoken = String(text || '').trim();
-            if (!spoken) return false;
-            if (Array.from(spoken).length > 1000) {
+            var raw = String(text || '').trim();
+            var normalized = raw.toLocaleLowerCase('sv-SE').replace(/[.!?,;:]+$/, '').trim();
+            if (!raw) return false;
+            if (Array.from(raw).length > 1000) {
                 status.textContent = msg('Dikteringen blev för lång. Dela upp den i kortare förslag; inget har använts.', 'The dictation was too long. Split it into shorter suggestions; nothing was used.');
                 return false;
             }
+            // ---- Spoken commands (samma set som fakturarösten) ----
+            if (normalized === 'läs förslaget' || normalized === 'läs upp förslaget') { if (readProposal) readProposal.click(); return true; }
+            if (normalized === 'läs upp protokollet' || normalized === 'läs upp underlaget') { if (readRecord) readRecord.click(); return true; }
+            if (normalized === 'ångra senaste') { undoApplied(); return true; }
+            if (normalized === 'ny rad' || normalized === 'lägg till rad' || normalized === 'nästa') {
+                if (currentTarget() !== 'row') { status.textContent = msg('Välj protokollrad först.', 'Select protocol row first.'); return true; }
+                nextVoiceRow(); return true;
+            }
+            if (normalized === 'rensa' || normalized === 'rensa text' || normalized === 'rensa förslag' || normalized === 'avbryt') {
+                transcript.value = '';
+                transcript.dispatchEvent(new Event('input', { bubbles: true }));
+                status.textContent = normalized === 'avbryt' ? msg('Förslaget avbröts och rensades.', 'The proposal was cancelled and cleared.') : msg('Förslaget rensades.', 'The proposal was cleared.');
+                return true;
+            }
+            var fieldFocus = { 'till beskrivning': 'description', 'till artikel': 'row' };
+            if (Object.prototype.hasOwnProperty.call(fieldFocus, normalized)) {
+                target.value = fieldFocus[normalized];
+                target.dispatchEvent(new Event('change', { bubbles: true }));
+                status.textContent = msg('Fokus på ', 'Focus on ') + normalized.slice(5) + '.';
+                return true;
+            }
+            if (normalized === 'nästa fält') {
+                var order = ['row', 'reg', 'date', 'km', 'customer', 'tech', 'description'];
+                var idx = order.indexOf(currentTarget());
+                target.value = order[(idx + 1) % order.length];
+                target.dispatchEvent(new Event('change', { bubbles: true }));
+                status.textContent = msg('Växlat till ', 'Switched to ') + target.options[target.selectedIndex].textContent + '.';
+                return true;
+            }
+            if (normalized === 'till kund' || normalized === 'till referens') {
+                target.value = normalized === 'till kund' ? 'customer' : 'reference';
+                target.dispatchEvent(new Event('change', { bubbles: true }));
+                status.textContent = msg('Valt fält: ', 'Selected field: ') + target.options[target.selectedIndex].textContent + '.';
+                return true;
+            }
+            var rowFocus = normalized.match(/^rad\s+(\d+|en|ett|två|tre|fyra|fem|six|sju|åtta|nio|tio)$/);
+            if (rowFocus && currentTarget() === 'row') {
+                var rowNum = number(rowFocus[1]);
+                var tableEl = el('p-table');
+                if (tableEl && tableEl.tBodies.length && rowNum && tableEl.tBodies[0].rows[rowNum - 1]) {
+                    var row = tableEl.tBodies[0].rows[rowNum - 1];
+                    activeVoiceRow = row;
+                    if (destinationSelect) { destinationSelect.value = String(rowNum - 1); refreshVoiceDestination(); }
+                    var nf = row.querySelector('.p-name');
+                    if (nf) nf.focus();
+                    status.textContent = msg('Fokus på rad ', 'Focus on row ') + rowNum + '.';
+                } else status.textContent = msg('Raden finns inte.', 'The row does not exist.');
+                return true;
+            }
+
+            var spoken = raw;
             var t = currentTarget();
             if (t === 'row') {
                 var parsed = parseProtocolRow(spoken);
-                if (applyRowParse(parsed)) {
+                var undo = applyRowParse(parsed);
+                if (undo) {
+                    lastApplied = undo;
                     status.textContent = msg('Raden är införd. Granska antal och spec innan du sparar.', 'The row has been entered. Review quantity and spec before saving.');
                     return true;
                 }
@@ -316,7 +447,8 @@
                 return false;
             }
             var dict = parseDictation(spoken);
-            applyHeaderParse(t, spoken, dict);
+            var headerUndo = applyHeaderParse(t, spoken, dict);
+            if (headerUndo) lastApplied = headerUndo;
             status.textContent = msg('Förslaget är infört. Granska texten innan du sparar.', 'The suggestion has been entered. Review the text before saving.');
             return true;
         }
@@ -345,6 +477,86 @@
                 if (recognition) return;
                 if (transcript.value.trim()) { acceptSpeech(transcript.value); transcript.value = ''; }
             }
+        });
+
+        // ---- Undo knapp ----
+        if (undoButton) undoButton.addEventListener('click', function () {
+            if (recognition) { status.textContent = msg('Avsluta eller avbryt inspelningen först.', 'Stop or cancel the recording first.'); return; }
+            if (!undoApplied()) status.textContent = msg('Det finns ingen användning att ångra.', 'There is nothing to undo.');
+        });
+
+        // ---- Läs-upp (read-aloud), samma arkitektur som fakturarösten ----
+        var speechGeneration = 0;
+        function stopReading(showMessage) {
+            speechGeneration++;
+            if (root.speechSynthesis) { try { root.speechSynthesis.cancel(); } catch (ignored) {} }
+            if (readStop) readStop.hidden = true;
+            if (showMessage) status.textContent = msg('Uppläsningen stoppades.', 'The read-out was stopped.');
+        }
+        if (readStop) readStop.addEventListener('click', function () { stopReading(true); });
+        root.addEventListener('pagehide', function () { stopReading(false); });
+        function speakPieces(pieces, message, language) {
+            stopReading(false);
+            var generation = speechGeneration, chunks = [];
+            pieces.forEach(function (piece) { var chars = Array.from(piece); while (chars.length) chunks.push(chars.splice(0, 220).join('')); });
+            if (readStop) readStop.hidden = false;
+            status.textContent = message;
+            var index = 0;
+            function speakNext() {
+                if (generation !== speechGeneration) return;
+                if (index >= chunks.length) { if (readStop) readStop.hidden = true; status.textContent = msg('Uppläsningen är klar.', 'Reading complete.'); return; }
+                var utterance;
+                try {
+                    utterance = new root.SpeechSynthesisUtterance(chunks[index++]); utterance.lang = language;
+                    utterance.onend = speakNext;
+                    utterance.onerror = function () { if (generation === speechGeneration) { stopReading(false); status.textContent = msg('Uppläsningen avbröts. Kontrollera uppgifterna på skärmen.', 'Reading was interrupted. Check the entries on screen.'); } };
+                    root.speechSynthesis.speak(utterance);
+                } catch (error) { if (generation === speechGeneration) { stopReading(false); status.textContent = msg('Uppläsningen kunde inte startas. Kontrollera uppgifterna på skärmen.', 'Reading could not start. Check the entries on screen.'); } }
+            }
+            speakNext();
+        }
+        function fieldValue(id) { var field = el(id); return field ? (typeof field.value === 'string' ? field.value.trim() : String(field.textContent || '').trim()) : ''; }
+
+        if (readProposal) readProposal.addEventListener('click', function () {
+            if (recognition) { status.textContent = msg('Avsluta eller avbryt mikrofonen innan uppläsning.', 'Stop or cancel the microphone before reading.'); return; }
+            voiceSessionGeneration++;
+            if (!root.speechSynthesis || !root.SpeechSynthesisUtterance) { status.textContent = msg('Uppläsning stöds inte i den här webbläsaren.', 'Reading aloud is not supported in this browser.'); return; }
+            if (!transcript.value.trim()) { status.textContent = msg('Diktera eller skriv text först.', 'Dictate or type text first.'); return; }
+            var parsed = parseProtocolRow(transcript.value);
+            var qty = parsed.qty ? parsed.qty.replace('.', msg(',', '.')) : msg('saknas', 'missing');
+            var pieces = [
+                msg('Röstförslag, inte infört på protokollrad.', 'Voice proposal, not applied to a protocol row.'),
+                msg('Artikel: ', 'Article: ') + (parsed.art || msg('saknas', 'missing')) + '.',
+                msg('Antal: ', 'Quantity: ') + qty + '.',
+                msg('Specifikation: ', 'Specification: ') + (parsed.spec || msg('saknas', 'missing')) + '.',
+                msg('Granska även uppgifterna på skärmen innan du använder förslaget.', 'Also review the entries on screen before applying the proposal.')
+            ];
+            speakPieces(pieces, msg('Läser bara förslaget, inte hela protokollet.', 'Reading only the proposal, not the whole report.'), 'sv-SE');
+        });
+
+        if (readRecord) readRecord.addEventListener('click', function () {
+            if (recognition) { status.textContent = msg('Avsluta eller avbryt mikrofonen innan uppläsning.', 'Stop or cancel the microphone before reading.'); return; }
+            voiceSessionGeneration++;
+            if (!root.speechSynthesis || !root.SpeechSynthesisUtterance) { status.textContent = msg('Uppläsning stöds inte i den här webbläsaren.', 'Reading aloud is not supported in this browser.'); return; }
+            var pieces = [
+                msg('Serviceprotokoll. Registreringsnummer: ', 'Service report. Registration number: ') + (fieldValue('p-reg') || msg('saknas', 'missing')) + '.',
+                msg('Datum: ', 'Date: ') + (fieldValue('p-date') || msg('saknas', 'missing')) + '.',
+                msg('Mätarställning: ', 'Odometer: ') + (fieldValue('p-km') || msg('saknas', 'missing')) + '.',
+                msg('Kund: ', 'Customer: ') + (fieldValue('p-customer') || msg('saknas', 'missing')) + '.',
+                msg('Tekniker: ', 'Technician: ') + (fieldValue('p-tech') || msg('saknas', 'missing')) + '.',
+                msg('Beskrivning: ', 'Description: ') + (fieldValue('p-description') || msg('saknas', 'missing')) + '.'
+            ];
+            var table = el('p-table');
+            if (table && table.tBodies.length) {
+                Array.prototype.forEach.call(table.tBodies[0].rows, function (row, index) {
+                    var nameField = row.querySelector('.p-name');
+                    var qtyField = row.querySelector('.p-qty');
+                    var specField = row.cells[2] ? row.cells[2].querySelector('input') : null;
+                    if (!nameField || (!nameField.value && !(qtyField && qtyField.value) && !(specField && specField.value))) return;
+                    pieces.push(msg('Rad ', 'Row ') + (index + 1) + ': ' + (nameField.value || msg('artikel saknas', 'article missing')) + msg(', antal ', ', quantity ') + (qtyField ? qtyField.value : msg('saknas', 'missing')) + msg(', spec ', ', spec ') + (specField ? specField.value : msg('saknas', 'missing')) + '.');
+                });
+            }
+            speakPieces(pieces, msg('Läser upp protokollet.', 'Reading the report aloud.'), 'sv-SE');
         });
 
         if (!root.SpeechRecognition && !root.webkitSpeechRecognition) {

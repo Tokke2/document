@@ -62,6 +62,8 @@ const html = `<!DOCTYPE html><html><body>
 <option value="description">description</option></select>
 <select id="voice-destination"><option value="auto">auto</option></select>
 <button id="voice-interpret"></button><button id="protocol-voice-apply"></button>
+<button id="voice-undo"></button>
+<button id="voice-read-proposal"></button><button id="voice-read"></button><button id="voice-read-stop" hidden></button>
 <button id="voice-sound-toggle"></button>
 <section id="voice-recovery" hidden><textarea id="voice-recovery-text"></textarea><button id="voice-recovery-use"></button><button id="voice-recovery-discard"></button></section>
 <button id="protocol-open-voice"></button>
@@ -73,6 +75,10 @@ const w = dom.getInternalVMContext();
 w.__protocolVoiceLang = 'sv';
 w.markProtocolContentChanged = function () {};
 w.updateReview = function () {};
+// Mocka läs-upp (speechSynthesis)
+var spokenPieces = [];
+w.SpeechSynthesisUtterance = function (text) { this.text = text; };
+w.speechSynthesis = { cancel() {}, speak(u) { spokenPieces.push(u.text); } };
 w.addRow = function () {
     var table = w.document.getElementById('p-table');
     var row = table.tBodies[0].insertRow();
@@ -144,6 +150,68 @@ w.document.getElementById('voice-target').value = 'row';
 w.document.getElementById('voice-transcript').value = 'Testartikel tre';
 w.document.getElementById('voice-interpret').click();
 check('explicit destination rad 0', w.document.querySelector('#p-table .p-name').value === 'Testartikel');
+
+// ---- Undo ----
+// Ändra rad 0 manually sedan röst-undo inte kan ångra (innehåll ändrades).
+w.document.querySelector('#p-table .p-name').value = 'Manuell ändring';
+w.document.getElementById('voice-undo').click();
+check('undo avbryter när innehåll ändrats', w.document.querySelector('#p-table .p-name').value === 'Manuell ändring');
+
+// Rad-införande + immediate undo
+w.document.getElementById('voice-target').value = 'row';
+w.document.getElementById('voice-transcript').value = 'Glasbyte två';
+w.document.getElementById('voice-interpret').click();
+check('rad införd för undo', w.document.querySelector('#p-table .p-name').value === 'Glasbyte');
+w.document.getElementById('voice-undo').click();
+check('undo återgår rad', w.document.querySelector('#p-table .p-name').value === 'Manuell ändring');
+
+// Header undo
+w.document.getElementById('voice-target').value = 'reg';
+w.document.getElementById('voice-transcript').value = 'NEWREG';
+w.document.getElementById('voice-interpret').click();
+check('reg införd för undo', w.document.getElementById('p-reg').value === 'NEWREG');
+w.document.getElementById('voice-undo').click();
+check('undo återgår reg', w.document.getElementById('p-reg').value === 'XYZ 999');
+
+// ---- Läs-upp (read-aloud) ----
+w.document.getElementById('voice-read').click();
+check('read-stop visible', w.document.getElementById('voice-read-stop').hidden === false);
+check('read-aloud pratar', spokenPieces.length > 0);
+check('read-aloud innehåller protokolltext', spokenPieces.join('').indexOf('Serviceprotokoll') !== -1);
+w.document.getElementById('voice-read-stop').click();
+check('read-stop hidden', w.document.getElementById('voice-read-stop').hidden === true);
+
+// ---- Spoken commands ----
+// rensa
+w.document.getElementById('voice-transcript').value = 'garbage';
+acceptSpeechCmd('rensa');
+check('rensa rensar transcript', w.document.getElementById('voice-transcript').value === '');
+
+// till kund
+acceptSpeechCmd('till kund');
+check('till kund växlar target', w.document.getElementById('voice-target').value === 'customer');
+
+// nästa fält
+acceptSpeechCmd('nästa fält');
+check('nästa fält växlar', w.document.getElementById('voice-target').value !== 'customer');
+
+// ångra senaste via röstkommando
+w.document.getElementById('voice-target').value = 'reg';
+w.document.getElementById('voice-transcript').value = 'CMDREG';
+apply('reg', 'CMDREG');
+check('cmd reg införd', w.document.getElementById('p-reg').value === 'CMDREG');
+acceptSpeechCmd('ångra senaste');
+check('cmd ångra senaste', w.document.getElementById('p-reg').value === 'XYZ 999');
+
+// rad N fokus
+w.document.getElementById('voice-target').value = 'row';
+acceptSpeechCmd('rad 1');
+check('cmd rad 1 fokus', w.document.querySelector('#p-table .p-name') && w.document.activeElement === w.document.querySelector('#p-table .p-name'));
+
+function acceptSpeechCmd(text) {
+    w.document.getElementById('voice-transcript').value = text;
+    w.document.getElementById('voice-interpret').click();
+}
 
 console.log('\n' + pass + ' passed, ' + fail + ' failed');
 process.exit(fail ? 1 : 0);

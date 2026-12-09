@@ -295,6 +295,12 @@ $rowCount = max(8, count($items));
                         <div style="display:flex;gap:8px;flex-wrap:wrap">
                             <button type="button" class="btn btn-outline" id="voice-interpret"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Interpret text' : 'Tolka text' ?></button>
                             <button type="button" class="btn btn-main" id="protocol-voice-apply"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Apply suggestion' : 'Använd förslaget' ?></button>
+                            <button type="button" class="btn btn-outline" id="voice-undo"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Undo last application' : 'Ångra senaste användning' ?></button>
+                        </div>
+                        <div style="display:flex;gap:8px;flex-wrap:wrap">
+                            <button type="button" class="btn btn-outline" id="voice-read-proposal"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Read proposal' : 'Läs förslaget' ?></button>
+                            <button type="button" class="btn btn-outline" id="voice-read"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Read report aloud' : 'Läs upp protokollet' ?></button>
+                            <button type="button" class="btn btn-outline" id="voice-read-stop" hidden><?= ($portalLanguage ?? 'sv') === 'en' ? 'Stop reading' : 'Stoppa uppläsning' ?></button>
                         </div>
                         <section id="voice-recovery" class="protocol-voice-recovery" aria-labelledby="voice-recovery-title" hidden>
                             <strong id="voice-recovery-title"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Unfinished voice draft' : 'Ofärdigt röstutkast' ?></strong>
