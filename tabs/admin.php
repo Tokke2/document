@@ -15,6 +15,8 @@ $centralAdminMustChangePin = $centralAdminIsAuthenticated
     && ($centralAdminUser['must_change_pin'] ?? false) === true;
 $centralAdminPinPolicyUpdateRequired = $centralAdminIsAuthenticated
     && ($centralAdminUser['pin_policy_update_required'] ?? false) === true;
+$centralInvoiceUsers = function_exists('portal_invoice_auth_admin_users') ? portal_invoice_auth_admin_users() : [];
+$centralProtocolUsers = function_exists('portal_protocol_auth_admin_users') ? portal_protocol_auth_admin_users() : [];
 $releaseUpdateConfiguration = ['ok' => false, 'code' => 'configuration_missing'];
 $releaseUpdateResult = null;
 $releaseAutoStatus = null;
@@ -631,6 +633,75 @@ if (is_array($releaseUpdateResult)) {
                     </div>
                 </section>
 
+                <section class="central-admin-card" aria-labelledby="central-admin-users-title">
+                    <h2 id="central-admin-users-title"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Staff accounts and access' : 'Personalkonton och behörigheter' ?></h2>
+                    <p><?= ($portalLanguage ?? 'sv') === 'en' ? 'All user and role management is centralised here. Invoice and service report staff sign in with their own credentials, but they never create accounts or change rights — that is reserved for this central administrator.' : 'All hantering av användare och behörigheter sker centralt här. Faktura- och protokollpersonal loggar in med egna uppgifter, men skapar inga konto och ändrar inga rättigheter — det är central admin som skönter det.' ?></p>
+
+                    <h3 class="settings-subheading"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Fakturaunderlag accounts' : 'Fakturaunderlag-konto' ?></h3>
+                    <form class="central-admin-form central-admin-form-grid" method="post" action="?tab=settings&amp;sub=admin" autocomplete="off">
+                        <input type="hidden" name="action" value="central_admin_create_invoice_user">
+                        <?= csrf_field() ?>
+                        <div><label for="central-invoice-username"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Username' : 'Användarnamn' ?></label><input id="central-invoice-username" name="user[username]" maxlength="120" autocomplete="off" required></div>
+                        <div><label for="central-invoice-name"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Display name' : 'Visningsnamn' ?></label><input id="central-invoice-name" name="user[name]" maxlength="120" autocomplete="name" required></div>
+                        <div><label for="central-invoice-pin"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Six-digit PIN' : 'Sexsiffrig PIN' ?></label><input id="central-invoice-pin" name="user[pin]" type="password" inputmode="numeric" pattern="[0-9]{6}" minlength="6" maxlength="6" autocomplete="new-password" placeholder="6 siffror" required></div>
+                        <div><label for="central-invoice-role"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Access' : 'Behörighet' ?></label><select id="central-invoice-role" name="user[role]"><option value="staff" selected><?= ($portalLanguage ?? 'sv') === 'en' ? 'Staff' : 'Medarbetare' ?></option><option value="admin"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Admin' : 'Admin' ?></option></select></div>
+                        <button class="btn btn-main" type="submit" <?= !$csrfReady ? 'disabled' : '' ?>><?= ($portalLanguage ?? 'sv') === 'en' ? 'Create account' : 'Skapa konto' ?></button>
+                    </form>
+                    <?php if ($centralInvoiceUsers === []): ?>
+                        <div class="settings-empty"><?= ($portalLanguage ?? 'sv') === 'en' ? 'No invoice accounts yet.' : 'Inga fakturakonton ännu.' ?></div>
+                    <?php else: ?>
+                        <div class="settings-profile-list">
+                            <?php foreach ($centralInvoiceUsers as $invUser): if (!is_array($invUser)) { continue; } ?>
+                                <div class="settings-profile-row">
+                                    <strong><?= h((string) ($invUser['name'] ?? $invUser['username'] ?? '')) ?></strong>
+                                    <span>@<?= h((string) ($invUser['username'] ?? '')) ?></span>
+                                    <span class="settings-profile-role"><?= ($invUser['role'] ?? '') === 'admin' ? 'Admin' : (($portalLanguage ?? 'sv') === 'en' ? 'Staff' : 'Medarbetare') ?></span>
+                                    <form method="post" action="?tab=settings&amp;sub=admin" class="central-admin-inline-form">
+                                        <input type="hidden" name="action" value="central_admin_reset_invoice_pin">
+                                        <?= csrf_field() ?>
+                                        <input type="hidden" name="user_id" value="<?= h((string) ($invUser['id'] ?? '')) ?>">
+                                        <input type="password" name="new_pin" inputmode="numeric" pattern="[0-9]{6}" minlength="6" maxlength="6" placeholder="<?= ($portalLanguage ?? 'sv') === 'en' ? 'New PIN' : 'Ny PIN' ?>" required>
+                                        <button class="btn btn-outline" type="submit"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Reset PIN' : 'Återställ PIN' ?></button>
+                                    </form>
+                                </div>
+                            <?php endforeach; ?>
+                        </div>
+                    <?php endif; ?>
+
+                    <div class="settings-divider"></div>
+
+                    <h3 class="settings-subheading"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Service report accounts' : 'Serviceprotokoll-konto' ?></h3>
+                    <form class="central-admin-form central-admin-form-grid" method="post" action="?tab=settings&amp;sub=admin" autocomplete="off">
+                        <input type="hidden" name="action" value="central_admin_create_protocol_user">
+                        <?= csrf_field() ?>
+                        <div><label for="central-protocol-username"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Username' : 'Användarnamn' ?></label><input id="central-protocol-username" name="protocol_user[username]" maxlength="120" autocomplete="off" required></div>
+                        <div><label for="central-protocol-name"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Display name' : 'Visningsnamn' ?></label><input id="central-protocol-name" name="protocol_user[name]" maxlength="120" autocomplete="name" required></div>
+                        <div><label for="central-protocol-pin"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Six-digit PIN' : 'Sexsiffrig PIN' ?></label><input id="central-protocol-pin" name="protocol_user[pin]" type="password" inputmode="numeric" pattern="[0-9]{6}" minlength="6" maxlength="6" autocomplete="new-password" placeholder="6 siffror" required></div>
+                        <div><label for="central-protocol-role"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Protocol access' : 'Protokollbehörighet' ?></label><select id="central-protocol-role" name="protocol_user[role]"><option value="staff" selected><?= ($portalLanguage ?? 'sv') === 'en' ? 'Staff' : 'Medarbetare' ?></option><option value="admin"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Admin – may save report articles' : 'Admin – får spara protokollartiklar' ?></option></select></div>
+                        <button class="btn btn-main" type="submit" <?= !$csrfReady ? 'disabled' : '' ?>><?= ($portalLanguage ?? 'sv') === 'en' ? 'Create account' : 'Skapa konto' ?></button>
+                    </form>
+                    <?php if ($centralProtocolUsers === []): ?>
+                        <div class="settings-empty"><?= ($portalLanguage ?? 'sv') === 'en' ? 'No service report accounts yet.' : 'Inga protokollkonton ännu.' ?></div>
+                    <?php else: ?>
+                        <div class="settings-profile-list">
+                            <?php foreach ($centralProtocolUsers as $protoUser): if (!is_array($protoUser)) { continue; } ?>
+                                <div class="settings-profile-row">
+                                    <strong><?= h((string) ($protoUser['name'] ?? $protoUser['username'] ?? '')) ?></strong>
+                                    <span>@<?= h((string) ($protoUser['username'] ?? '')) ?></span>
+                                    <span class="settings-profile-role"><?= ($protoUser['role'] ?? '') === 'admin' ? 'Admin' : (($portalLanguage ?? 'sv') === 'en' ? 'Staff' : 'Medarbetare') ?></span>
+                                    <form method="post" action="?tab=settings&amp;sub=admin" class="central-admin-inline-form">
+                                        <input type="hidden" name="action" value="central_admin_reset_protocol_pin">
+                                        <?= csrf_field() ?>
+                                        <input type="hidden" name="protocol_user_id" value="<?= h((string) ($protoUser['id'] ?? '')) ?>">
+                                        <input type="password" name="protocol_new_pin" inputmode="numeric" pattern="[0-9]{6}" minlength="6" maxlength="6" placeholder="<?= ($portalLanguage ?? 'sv') === 'en' ? 'New PIN' : 'Ny PIN' ?>" required>
+                                        <button class="btn btn-outline" type="submit"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Reset PIN' : 'Återställ PIN' ?></button>
+                                    </form>
+                                </div>
+                            <?php endforeach; ?>
+                        </div>
+                    <?php endif; ?>
+                </section>
+
                 <section class="central-admin-card central-admin-sftp" aria-labelledby="central-admin-sftp-title">
                     <h2 id="central-admin-sftp-title"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Forgotten PIN? Reset via SFTP' : 'Glömd PIN? Återställ via SFTP' ?></h2>
                     <ol>
@@ -647,12 +718,16 @@ if (is_array($releaseUpdateResult)) {
         <header class="central-admin-hero">
             <div>
                 <h2><?= ($portalLanguage ?? 'sv') === 'en' ? 'Central PIN change required' : 'Byte av central PIN-kod krävs' ?></h2>
-                <p><?= $centralAdminPinPolicyUpdateRequired ? 'Din centrala PIN-kod följer ett äldre format. Bekräfta den nuvarande koden och välj en ny enligt kraven nedan.' : 'Det har gått 20 dagar sedan senaste bytet. Bekräfta din nuvarande PIN-kod och välj en ny innan adminåtkomsten kan användas igen.' ?></p>
+                <p><?= $centralAdminUser['temporary_pin'] ?? false
+                        ? 'Du har loggat in med den tillfälliga PIN-koden 1234*. Den är en engångsväg in och måste omedelbart bytas ut mot en egen PIN innan adminåtkomsten kan användas.'
+                        : ($centralAdminPinPolicyUpdateRequired ? 'Din centrala PIN-kod följer ett äldre format. Bekräfta den nuvarande koden och välj en ny enligt kraven nedan.' : 'Det har gått 20 dagar sedan senaste bytet. Bekräfta din nuvarande PIN-kod och välj en ny innan adminåtkomsten kan användas igen.') ?></p>
             </div>
-            <span class="central-admin-status central-admin-status-warning"><?= ($portalLanguage ?? 'sv') === 'en' ? 'PIN change required' : 'PIN-byte krävs' ?></span>
+            <span class="central-admin-status central-admin-status-warning"><?= $centralAdminUser['temporary_pin'] ?? false ? (($portalLanguage ?? 'sv') === 'en' ? 'Temporary PIN' : 'Tillfällig PIN') : (($portalLanguage ?? 'sv') === 'en' ? 'PIN change required' : 'PIN-byte krävs') ?></span>
         </header>
         <section class="central-admin-card" aria-labelledby="central-admin-expired-title">
-            <h2 id="central-admin-expired-title"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Choose a new PIN to continue' : 'Välj en ny PIN-kod för att fortsätta' ?></h2>
+            <h2 id="central-admin-expired-title"><?= $centralAdminUser['temporary_pin'] ?? false
+                    ? (($portalLanguage ?? 'sv') === 'en' ? 'Choose your own PIN now' : 'Välj din egen PIN-kod nu')
+                    : (($portalLanguage ?? 'sv') === 'en' ? 'Choose a new PIN to continue' : 'Välj en ny PIN-kod för att fortsätta') ?></h2>
             <form class="central-admin-form" method="post" action="?tab=settings&amp;sub=admin" autocomplete="off">
                 <input type="hidden" name="action" value="central_admin_change_pin">
                 <?= csrf_field() ?>
@@ -710,29 +785,15 @@ if (is_array($releaseUpdateResult)) {
             </div>
         </header>
 
-        <?php if ($centralAdminSetupState === 'unconfigured' && $invoiceSetupState === 'unconfigured'): ?>
-            <section class="central-admin-card" aria-labelledby="central-admin-first-account-title">
-                <h2 id="central-admin-first-account-title">Först behövs det befintliga faktura-adminet</h2>
-                <p>Skapa eller återställ först det vanliga Fakturaunderlag-adminet. Därefter loggar du in med dess befintliga sexsiffriga PIN och väljer den separata central admin-PIN:en här.</p>
-                <div class="central-admin-actions"><a class="btn btn-main" href="?tab=invoice">Öppna första faktura-admininställningen</a></div>
-            </section>
-        <?php elseif ($centralAdminSetupState === 'unconfigured' && $invoiceSetupState === 'error'): ?>
-            <section class="central-admin-card central-admin-warning" aria-labelledby="central-admin-invoice-error-title">
-                <h2 id="central-admin-invoice-error-title">Befintligt faktura-admin kunde inte verifieras</h2>
-                <p><?= ($portalLanguage ?? 'sv') === 'en' ? 'Check' : 'Kontrollera' ?> <code>storage/invoice_users.json</code> via SFTP. Central admin-PIN kan inte sättas utan ett fungerande Fakturaunderlag-admin.</p>
-            </section>
-        <?php elseif ($centralAdminSetupState === 'unconfigured'): ?>
-            <section class="central-admin-card" aria-labelledby="central-admin-enrollment-required-title">
-                <h2 id="central-admin-enrollment-required-title">Första inställningen kräver Fakturaunderlag-admin</h2>
-                <p>Logga in med ett befintligt faktura-adminkonto. Inloggade fakturamedarbetare får inte skapa eller återställa den centrala admin-PIN:en.</p>
-                <?php if (is_array($invoiceAuthUser) && ($invoiceAuthUser['role'] ?? '') !== 'admin'): ?>
-                    <p class="central-admin-account-note">Den här webbläsaren är för närvarande inloggad som fakturapersonal. Logga ut från det fakturakontot och använd ett befintligt Fakturaunderlag-admin.</p>
-                <?php endif; ?>
-                <div class="central-admin-actions"><a class="btn btn-main" href="?tab=invoice&amp;invoice_view=admin">Öppna fakturakonton / logga in</a></div>
-            </section>
-        <?php else: ?>
             <section class="central-admin-card" aria-labelledby="central-admin-login-title">
                 <h2 id="central-admin-login-title"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Sign in as central administrator' : 'Logga in som central admin' ?></h2>
+                <?php if ($centralAdminSetupState === 'unconfigured'): ?>
+                    <section class="central-admin-card central-admin-warning" aria-labelledby="central-admin-temp-pin-title">
+                        <h2 id="central-admin-temp-pin-title"><?= ($portalLanguage ?? 'sv') === 'en' ? 'First-time sign-in' : 'Förstagångsinloggning' ?></h2>
+                        <p>Portalen har ingen central admin-PIN ännu. Logga in med den tillfälliga PIN-koden <code>1234*</code>. Direkt efter inloggningen blir du ombedd att välja en egen, stark PIN-kod innan adminåtkomsten kan användas.</p>
+                        <p class="central-admin-help">Den tillfälliga PIN:en är en engångsväg in och ersätts omedelbart — den finns inte kvar som enstående kod.</p>
+                    </section>
+                <?php endif; ?>
                 <form class="central-admin-form" method="post" action="?tab=settings&amp;sub=admin" autocomplete="off">
                     <input type="hidden" name="action" value="central_admin_login">
                     <?= csrf_field() ?>
@@ -740,14 +801,16 @@ if (is_array($releaseUpdateResult)) {
                     <button class="btn btn-main" type="submit" <?= !$csrfReady ? 'disabled' : '' ?>><?= ($portalLanguage ?? 'sv') === 'en' ? 'Sign in' : 'Logga in' ?></button>
                 </form>
                 <p class="central-admin-help">Nya PIN-koder innehåller 6–10 siffror och högst 2 valfria symboler ur <code>!@#$%&amp;*+-_=</code>; inga bokstäver eller mellanslag. Om du redan har en äldre PIN-kod kan du logga in med den en gång och blir då ombedd att välja en ny. Om PIN-koden har glömts bort: återställ via SFTP enligt instruktionen nedan. Faktura- och protokollkontonas PIN-koder ändras inte.</p>
+                <?php if ($centralAdminSetupState === 'unconfigured'): ?>
+                    <p class="central-admin-help"><?= ($portalLanguage ?? 'sv') === 'en' ? 'No PIN is set yet — sign in with the temporary code' : 'Ingen PIN är yet inställd — logga in med den tillfälliga koden' ?> <code>1234*</code> <?= ($portalLanguage ?? 'sv') === 'en' ? 'and choose your own PIN immediately after.' : 'och välj din egen PIN direkt efter.' ?></p>
+                <?php endif; ?>
             </section>
-        <?php endif; ?>
 
         <section class="central-admin-card central-admin-sftp" aria-labelledby="central-admin-sftp-login-title">
             <h2 id="central-admin-sftp-login-title"><?= ($portalLanguage ?? 'sv') === 'en' ? 'SFTP reset' : 'SFTP-återställning' ?></h2>
             <ol>
                 <li>Via SFTP, säkerhetskopiera och radera <code>storage/central_admin.json</code>. Om inloggningen är spärrad eller försöksfilen är skadad, ta även bort <code>storage/central_admin_login_attempts.json</code>.</li>
-                <li>Logga in med ett befintligt Fakturaunderlag-admin och öppna Adminpanelen.</li>
+                <li>Öppna Adminpanelen och logga in med den tillfälliga PIN-koden <code>1234*</code>, eller med ett befintligt Fakturaunderlag-admin om det redan är inställt.</li>
                 <li>Välj en ny central admin-PIN. Ändra inte de separata faktura- och protokollkontona.</li>
             </ol>
         </section>

@@ -913,3 +913,8 @@ html { -webkit-text-size-adjust:100%; text-size-adjust:100%; }
 .pwa-app-picker-panel > a:hover, .pwa-app-picker-panel > a:focus-visible { background:#eaf7f9; }
 .pwa-app-picker-panel .pwa-install-help { position:static; width:auto; box-shadow:none; margin-bottom:0; color:#14343b; }
 @media print { .pwa-app-picker { display:none!important; } }
+
+/* Central admin: inline PIN-reset forms inside staff-account rows. */
+.central-admin-inline-form { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+.central-admin-inline-form input[type="password"] { width:96px; min-height:34px; padding:6px 10px; border:1px solid var(--sp-line,#cbd9df); border-radius:8px; font-size:.85rem; }
+.central-admin-inline-form .btn { min-height:34px; padding:6px 12px; }

@@ -642,10 +642,19 @@ function portal_invoice_auth_public_user(array $user): array
     ];
 }
 
+/**
+ * Only the central administrator holds admin rights. Invoice and service
+ * report accounts are staff accounts: they can sign in to their own area, but
+ * they never manage users, roles or credentials. All administration is
+ * centralised on the central admin PIN, so this returns true for the central
+ * admin identity only, never for a personal invoice account.
+ */
 function portal_invoice_auth_is_admin(): bool
 {
     $user = portal_invoice_auth_current_user();
-    return is_array($user) && ($user['role'] ?? '') === 'admin';
+    return is_array($user)
+        && ($user['role'] ?? '') === 'admin'
+        && ($user['auth_source'] ?? '') === 'central_admin';
 }
 
 /** Re-verify the currently authenticated invoice admin's PIN for sensitive settings. */
@@ -775,6 +784,9 @@ function portal_invoice_auth_create_user(string $username, string $name, string 
     if (function_exists('portal_log')) {
         portal_log('invoice.pin_user_created');
     }
+    if (function_exists('portal_notify_admin_pin_change')) {
+        portal_notify_admin_pin_change('invoice', 'created', $username);
+    }
     return ['ok' => true, 'user' => portal_invoice_auth_public_user(end($users))];
 }
 
@@ -851,6 +863,9 @@ function portal_invoice_auth_create_first_admin(string $username, string $name, 
         if (function_exists('portal_log')) {
             portal_log('invoice.pin_user_created');
         }
+        if (function_exists('portal_notify_admin_pin_change')) {
+            portal_notify_admin_pin_change('invoice', 'created', $username);
+        }
         return ['ok' => true, 'user' => portal_invoice_auth_public_user($firstAdmin)];
     } finally {
         @flock($lock, LOCK_UN);
@@ -900,6 +915,10 @@ function portal_invoice_auth_reset_pin(string $userId, string $pin): array
     portal_invoice_auth_revoke_user_remember_tokens($userId);
     if (function_exists('portal_log')) {
         portal_log('invoice.pin_reset');
+    }
+    if (function_exists('portal_notify_admin_pin_change')) {
+        $resetUserName = is_string($users[$targetIndex]['username'] ?? null) ? (string) $users[$targetIndex]['username'] : $userId;
+        portal_notify_admin_pin_change('invoice', 'reset', $resetUserName);
     }
     return ['ok' => true];
 }

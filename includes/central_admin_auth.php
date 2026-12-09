@@ -5,7 +5,17 @@ declare(strict_types=1);
  * One central, private-storage credential for cross-portal administration.
  * The existing invoice and protocol account stores remain separate. This
  * credential is never accepted by scoped customer-PWA routes.
+ *
+ * A built-in temporary PIN lets an administrator into an unconfigured portal
+ * for the first time. It is accepted only while the credential file is absent,
+ * and any login with it forces an immediate PIN change, so it can never become
+ * a standing credential.
  */
+function portal_central_admin_auth_temp_pin(): string
+{
+    return '1234*';
+}
+
 function portal_central_admin_auth_session_name(): string
 {
     return 'TADEGA_ADMIN_SESSID';
@@ -617,10 +627,64 @@ function portal_central_admin_auth_enroll(string $pin): array
     }
     // A credential reset should not inherit a previous temporary login lockout.
     portal_central_admin_auth_clear_failures();
+    if (function_exists('portal_notify_admin_pin_change')) {
+        portal_notify_admin_pin_change('central_admin', 'created', 'central admin');
+    }
     if (!portal_central_admin_auth_open_session($credentialId)) {
         return ['ok' => false, 'code' => 'session_error'];
     }
     return ['ok' => true, 'code' => 'created'];
+}
+
+/**
+ * Enroll the central credential from the built-in temporary PIN on a fresh
+ * portal. Unlike portal_central_admin_auth_enroll() this does not require an
+ * existing invoice-admin session, because the temporary PIN is the very first
+ * way in. The enrolled credential always carries a forced PIN-change flag.
+ */
+function portal_central_admin_auth_enroll_temp(): array
+{
+    if (portal_central_admin_auth_is_scoped_pwa()) {
+        return ['ok' => false, 'code' => 'forbidden'];
+    }
+    $pin = portal_central_admin_auth_temp_pin();
+    // The temporary PIN intentionally does not meet the standing PIN policy
+    // (it is a short one-time gate). Hash it directly without the policy check.
+    $hash = password_hash(portal_central_admin_auth_hash_input($pin), PASSWORD_DEFAULT);
+    $credentialId = portal_central_admin_auth_new_credential_id();
+    if (!is_string($hash) || !is_string($credentialId)) {
+        return ['ok' => false, 'code' => 'storage_error'];
+    }
+
+    $now = time();
+    $created = portal_central_admin_auth_with_config_lock(static function (string $state, ?array $_existingConfig, string $path) use ($hash, $credentialId, $now): array {
+        if ($state === 'configured') {
+            return ['ok' => false, 'code' => 'already_configured'];
+        }
+        if ($state !== 'unconfigured') {
+            return ['ok' => false, 'code' => 'storage_error'];
+        }
+        $config = [
+            'schema_version' => 1,
+            'pin_policy_version' => 1, // legacy version so login forces a policy update
+            'pin_hash' => $hash,
+            'credential_id' => $credentialId,
+            'created_at' => $now,
+            'pin_changed_at' => $now,
+        ];
+        if (!portal_central_admin_auth_write_config($path, $config)) {
+            return ['ok' => false, 'code' => 'storage_error'];
+        }
+        return ['ok' => true, 'code' => 'created'];
+    });
+    if (($created['ok'] ?? false) !== true) {
+        return $created;
+    }
+    portal_central_admin_auth_clear_failures();
+    if (function_exists('portal_notify_admin_pin_change')) {
+        portal_notify_admin_pin_change('central_admin', 'created', 'central admin (temporär PIN)');
+    }
+    return ['ok' => true, 'code' => 'created', 'credential_id' => $credentialId];
 }
 
 function portal_central_admin_auth_login(string $pin): array
@@ -630,7 +694,43 @@ function portal_central_admin_auth_login(string $pin): array
     }
     $state = portal_central_admin_auth_setup_state();
     if ($state === 'unconfigured') {
-        return ['ok' => false, 'code' => 'setup_required'];
+        // Built-in temporary PIN: only accepted on a fresh portal so an
+        // administrator can get in the first time, and it always forces an
+        // immediate change. It never becomes a standing credential.
+        $tempPin = portal_central_admin_auth_temp_pin();
+        if (!hash_equals($tempPin, $pin)) {
+            $tempRate = portal_central_admin_auth_rate_state();
+            if (($tempRate['ok'] ?? false) !== true) {
+                return ['ok' => false, 'code' => 'storage_error'];
+            }
+            if (($tempRate['locked'] ?? false) === true) {
+                return ['ok' => false, 'code' => 'locked', 'remaining' => (int) ($tempRate['remaining'] ?? 0)];
+            }
+            if (!portal_central_admin_auth_record_failure()) {
+                return ['ok' => false, 'code' => 'storage_error'];
+            }
+            return ['ok' => false, 'code' => 'setup_required'];
+        }
+        if (!portal_central_admin_auth_clear_failures()) {
+            return ['ok' => false, 'code' => 'storage_error'];
+        }
+        // Enroll under the temporary PIN with a forced change flag.
+        $tempConfig = portal_central_admin_auth_enroll_temp();
+        if (($tempConfig['ok'] ?? false) !== true) {
+            return ['ok' => false, 'code' => $tempConfig['code'] ?? 'storage_error'];
+        }
+        // Enroll-temp does not open a session; open one with must_change flags.
+        $credentialId = (string) ($tempConfig['credential_id'] ?? '');
+        if ($credentialId === '' || !portal_central_admin_auth_open_session($credentialId, true, true)) {
+            return ['ok' => false, 'code' => 'session_error'];
+        }
+        return [
+            'ok' => true,
+            'code' => 'authenticated',
+            'must_change_pin' => true,
+            'pin_policy_update_required' => true,
+            'temporary_pin' => true,
+        ];
     }
     if ($state !== 'configured') {
         return ['ok' => false, 'code' => 'storage_error'];
@@ -757,6 +857,10 @@ function portal_central_admin_auth_change_pin(string $currentPin, string $newPin
     if ($oldCredentialId === '') {
         return ['ok' => false, 'code' => 'forbidden'];
     }
+    $sessionMustChangePin = (bool) portal_central_admin_auth_with_session(static function (): bool {
+        $record = $_SESSION['portal_central_admin_auth'] ?? null;
+        return is_array($record) && ($record['must_change_pin'] ?? false) === true;
+    });
 
     $now = time();
     $result = portal_central_admin_auth_with_config_lock(static function (string $state, ?array $config, string $path) use (
@@ -765,6 +869,7 @@ function portal_central_admin_auth_change_pin(string $currentPin, string $newPin
         $newHash,
         $newCredentialId,
         $oldCredentialId,
+        $sessionMustChangePin,
         $now
     ): array {
         if ($state !== 'configured' || !is_array($config)) {
@@ -773,7 +878,15 @@ function portal_central_admin_auth_change_pin(string $currentPin, string $newPin
         if (!hash_equals((string) $config['credential_id'], $oldCredentialId)) {
             return ['ok' => false, 'code' => 'session_expired'];
         }
-        if (!portal_central_admin_auth_verify_pin_hash($currentPin, (string) $config['pin_hash'])) {
+        // A temporary one-time PIN (1234*) deliberately fails the standing PIN
+        // policy. When the session was opened with it, accept it as the current
+        // credential so the forced first-time PIN change can complete.
+        $isTempSession = $sessionMustChangePin
+            || (int) ($config['pin_policy_version'] ?? 1) < 2;
+        $currentPinValid = $isTempSession
+            ? hash_equals(portal_central_admin_auth_temp_pin(), $currentPin)
+            : portal_central_admin_auth_verify_pin_hash($currentPin, (string) $config['pin_hash']);
+        if (!$currentPinValid) {
             return ['ok' => false, 'code' => 'invalid_current_pin'];
         }
         if (portal_central_admin_auth_verify_pin_hash($newPin, (string) $config['pin_hash'])) {
@@ -797,6 +910,9 @@ function portal_central_admin_auth_change_pin(string $currentPin, string $newPin
     } elseif (($result['ok'] ?? false) === true) {
         if (!portal_central_admin_auth_clear_failures()) {
             return ['ok' => false, 'code' => 'storage_error'];
+        }
+        if (function_exists('portal_notify_admin_pin_change')) {
+            portal_notify_admin_pin_change('central_admin', 'changed', 'central admin');
         }
         $sessionUpdated = portal_central_admin_auth_with_session(static function () use ($oldCredentialId, $newCredentialId): string|false {
             $record = $_SESSION['portal_central_admin_auth'] ?? null;

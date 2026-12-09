@@ -4557,6 +4557,74 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
                 default => 'protocol_user_role_error',
             };
             portal_redirect('invoice', $roleMessage);
+        } elseif (in_array($action, ['central_admin_create_invoice_user', 'central_admin_reset_invoice_pin', 'central_admin_create_protocol_user', 'central_admin_reset_protocol_pin', 'central_admin_set_protocol_role'], true)) {
+            // All user and credential management is centralised: only the central
+            // admin creates, resets and re-roles staff accounts. Invoice and
+            // service report tabs keep their own staff sign-in but never manage
+            // accounts or rights.
+            if (!$centralAdminCanAccess || $centralAdminNeedsPinChange || $portalIsScopedPwa) {
+                http_response_code(403);
+                $portalPostError = 'Endast en aktiv central admin kan hantera användare och behörigheter.';
+            } elseif ($action === 'central_admin_create_invoice_user') {
+                $userForm = is_array($_POST['user'] ?? null) ? $_POST['user'] : [];
+                $created = portal_invoice_auth_create_user(
+                    isset($userForm['username']) && is_string($userForm['username']) ? $userForm['username'] : '',
+                    isset($userForm['name']) && is_string($userForm['name']) ? $userForm['name'] : '',
+                    isset($userForm['pin']) && is_string($userForm['pin']) ? $userForm['pin'] : '',
+                    isset($userForm['role']) && is_string($userForm['role']) ? $userForm['role'] : 'staff'
+                );
+                if (($created['ok'] ?? false) === true) {
+                    TadegaPrivacyLogger::event('invoice.pin_user_created');
+                    portal_redirect('settings', 'sub=admin', 'central_admin_user_created');
+                }
+                portal_redirect('settings', 'sub=admin', ($created['code'] ?? '') === 'duplicate_username' ? 'central_admin_user_duplicate' : 'central_admin_user_create_error');
+            } elseif ($action === 'central_admin_reset_invoice_pin') {
+                $userId = isset($_POST['user_id']) && is_string($_POST['user_id']) ? $_POST['user_id'] : '';
+                $newPin = isset($_POST['new_pin']) && is_string($_POST['new_pin']) ? $_POST['new_pin'] : '';
+                $reset = portal_invoice_auth_reset_pin($userId, $newPin);
+                if (($reset['ok'] ?? false) === true) {
+                    TadegaPrivacyLogger::event('invoice.pin_reset');
+                    portal_redirect('settings', 'sub=admin', 'central_admin_invoice_pin_reset');
+                }
+                portal_redirect('settings', 'sub=admin', 'central_admin_invoice_pin_reset_error');
+            } elseif ($action === 'central_admin_create_protocol_user') {
+                $userForm = is_array($_POST['protocol_user'] ?? null) ? $_POST['protocol_user'] : [];
+                $created = portal_protocol_auth_create_user(
+                    isset($userForm['username']) && is_string($userForm['username']) ? $userForm['username'] : '',
+                    isset($userForm['name']) && is_string($userForm['name']) ? $userForm['name'] : '',
+                    isset($userForm['pin']) && is_string($userForm['pin']) ? $userForm['pin'] : '',
+                    isset($userForm['role']) && is_string($userForm['role']) ? $userForm['role'] : 'staff'
+                );
+                if (($created['ok'] ?? false) === true) {
+                    TadegaPrivacyLogger::event('protocol.pin_user_created');
+                    portal_redirect('settings', 'sub=admin', 'central_admin_protocol_user_created');
+                }
+                portal_redirect('settings', 'sub=admin', ($created['code'] ?? '') === 'duplicate_username' ? 'central_admin_protocol_user_duplicate' : 'central_admin_protocol_user_create_error');
+            } elseif ($action === 'central_admin_reset_protocol_pin') {
+                $userId = isset($_POST['protocol_user_id']) && is_string($_POST['protocol_user_id']) ? $_POST['protocol_user_id'] : '';
+                $newPin = isset($_POST['protocol_new_pin']) && is_string($_POST['protocol_new_pin']) ? $_POST['protocol_new_pin'] : '';
+                $reset = portal_protocol_auth_reset_pin($userId, $newPin);
+                if (($reset['ok'] ?? false) === true) {
+                    TadegaPrivacyLogger::event('protocol.pin_reset');
+                    portal_redirect('settings', 'sub=admin', 'central_admin_protocol_pin_reset');
+                }
+                portal_redirect('settings', 'sub=admin', 'central_admin_protocol_pin_reset_error');
+            } else {
+                $roleUserId = isset($_POST['protocol_user_id']) && is_string($_POST['protocol_user_id']) ? $_POST['protocol_user_id'] : '';
+                $role = isset($_POST['protocol_role']) && is_string($_POST['protocol_role']) ? $_POST['protocol_role'] : '';
+                $roleUpdate = portal_protocol_auth_set_role($roleUserId, $role);
+                if (($roleUpdate['ok'] ?? false) === true) {
+                    if (($roleUpdate['code'] ?? '') === 'role_updated') {
+                        TadegaPrivacyLogger::event('protocol.user_role_updated');
+                    }
+                    portal_redirect('settings', 'sub=admin', ($roleUpdate['code'] ?? '') === 'unchanged' ? 'central_admin_protocol_role_unchanged' : 'central_admin_protocol_role_updated');
+                }
+                $roleMessage = match ($roleUpdate['code'] ?? '') {
+                    'last_admin' => 'central_admin_protocol_role_last_admin',
+                    default => 'central_admin_protocol_role_error',
+                };
+                portal_redirect('settings', 'sub=admin', $roleMessage);
+            }
         } elseif ($action === 'delete_archive_file') {
             if ($activeTab !== 'files' || $portalIsScopedPwa || !$centralAdminCanAccess || $centralAdminNeedsPinChange) {
                 http_response_code(403);

@@ -292,6 +292,61 @@ function send_notification(string $type, mixed $data, ?array $settings = null): 
     return $sent;
 }
 
+/**
+ * Notify the admin inbox that a PIN was changed, created or reset. The PIN
+ * value itself is never included in the message — only the fact, the affected
+ * account scope and the timestamp, so the mail never becomes a credential.
+ */
+function portal_notify_admin_pin_change(string $scope, string $action, string $account): bool
+{
+    $settings = load_settings();
+    $recipient = is_string($settings['admin_email'] ?? null) ? trim($settings['admin_email']) : '';
+    if (!filter_var($recipient, FILTER_VALIDATE_EMAIL) || preg_match('/[\r\n\x00]/', $recipient)) {
+        $recipient = is_string($settings['notification_email'] ?? null) ? trim($settings['notification_email']) : '';
+    }
+    if (!filter_var($recipient, FILTER_VALIDATE_EMAIL) || preg_match('/[\r\n\x00]/', $recipient)) {
+        TadegaPrivacyLogger::event('portal.pin_notify_skipped');
+        return false;
+    }
+
+    $companyName = is_string($settings['company_name'] ?? null) ? trim($settings['company_name']) : 'Dokumentportalen';
+    $companyName = str_replace(["\r", "\n"], ' ', $companyName);
+    $actionLabel = match ($action) {
+        'created' => 'skapad',
+        'reset' => 'återställd',
+        default => 'ändrad',
+    };
+    $scopeLabel = match ($scope) {
+        'central_admin' => 'Central admin-PIN',
+        'invoice' => 'Fakturaunderlag-konto',
+        'protocol' => 'Serviceprotokoll-konto',
+        default => $scope,
+    };
+    $safeAccount = str_replace(["\r", "\n"], ' ', trim($account));
+    $stamp = gmdate('Y-m-d H:i') . ' UTC';
+
+    $subject = 'Dokumentportalen: PIN-' . $actionLabel . ' för ' . $scopeLabel;
+    $bodyText = "Hej,\n\nEn PIN-kod har " . $actionLabel . " för " . $scopeLabel . ".\n\n"
+        . "Konto: " . $safeAccount . "\n"
+        . "Ändring: " . $actionLabel . "\n"
+        . "Tidpunkt: " . $stamp . "\n\n"
+        . "Den nya PIN:en lagras säkert och skickas inte med detta mejl.\n\n"
+        . "Med vänlig hälsning\n" . $companyName . "\n";
+    $htmlBody = '<!doctype html><html lang="sv"><meta charset="utf-8"><body style="font-family:system-ui,sans-serif;color:#172033">';
+    $htmlBody .= '<h2>PIN-' . h($actionLabel) . ' för ' . h($scopeLabel) . '</h2>';
+    $htmlBody .= '<table style="border-collapse:collapse">';
+    $htmlBody .= '<tr><th style="text-align:left;padding:4px 12px 4px 0">Konto</th><td style="padding:4px">' . h($safeAccount) . '</td></tr>';
+    $htmlBody .= '<tr><th style="text-align:left;padding:4px 12px 4px 0">Ändring</th><td style="padding:4px">' . h($actionLabel) . '</td></tr>';
+    $htmlBody .= '<tr><th style="text-align:left;padding:4px 12px 4px 0">Tidpunkt</th><td style="padding:4px">' . h($stamp) . '</td></tr>';
+    $htmlBody .= '</table><p style="color:#667085;font-size:12px">Den nya PIN:en lagras säkert och skickas inte med detta mejl.</p></body></html>';
+    $headers = "MIME-Version: 1.0\r\nContent-Type: text/html; charset=UTF-8\r\n";
+
+    $delivery = portal_email_transport_send($recipient, $subject, $htmlBody, $headers);
+    $notified = ($delivery['accepted'] ?? false) === true;
+    TadegaPrivacyLogger::event('portal.pin_notify_' . ($notified ? 'sent' : 'failed'));
+    return $notified;
+}
+
 function update_stock(array $items, int|float $direction = -1): bool
 {
     if ($items === []) {

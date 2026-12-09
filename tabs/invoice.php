@@ -2518,6 +2518,7 @@ $activeDiagnosticErrors = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPr
         </section>
     <?php else: ?>
         <section class="invoice-admin-panel" aria-labelledby="invoice-admin-heading">
+            <?php if ($isCentralAdminUser): ?>
             <header class="invoice-admin-header">
                 <div>
                     <p class="invoice-admin-eyebrow">ADMINPORTAL</p>
@@ -2696,8 +2697,10 @@ $activeDiagnosticErrors = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPr
             </div>
 
             <?php endif; ?>
-            <p class="invoice-admin-footnote">Första fakturaadminkontot skapas i portalens engångssetup när kontolistan är tom. <?= empty($portalIsScopedPwa) ? 'Här hanteras även separata protokollkonton.' : '' ?> Den här administrationsfliken visas bara för admins.</p>
+            <?php else: ?>
+            <p class="invoice-admin-footnote">Alla användar- och behörighetshantering sker centralt i Adminpanelen. Faktura- och protokollpersonal loggar in med egna uppgifter, men skapar inga konto eller ändrar inga rättigheter här. <a href="?tab=settings&amp;sub=admin">Öppna Adminpanelen</a> för att skapa konto, återställa PIN eller ändra behörighet.</p>
         </section>
+        <?php endif; ?>
     <?php endif; ?>
 </section>
 

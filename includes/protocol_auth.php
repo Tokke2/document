@@ -368,6 +368,9 @@ function portal_protocol_auth_create_user(string $username, string $name, string
         $result = ['ok' => true, 'user' => portal_protocol_auth_public_user($newUser)];
         return true;
     });
+    if ($saved && ($result['ok'] ?? false) === true && function_exists('portal_notify_admin_pin_change')) {
+        portal_notify_admin_pin_change('protocol', 'created', $newUser['username']);
+    }
     return $saved ? $result : ($result['code'] === 'duplicate_username' ? $result : ['ok' => false, 'code' => 'storage_error']);
 }
 
@@ -456,7 +459,7 @@ function portal_protocol_auth_reset_pin(string $userId, string $pin): array
             $user['pin_hash'] = $hash;
             $user['auth_version'] = max(1, (int) ($user['auth_version'] ?? 1)) + 1;
             $user['updated_at'] = gmdate('Y-m-d\\TH:i:s\\Z');
-            $result = ['ok' => true];
+            $result = ['ok' => true, 'username' => (string) ($user['username'] ?? $userId)];
             unset($user);
             return true;
         }
@@ -464,6 +467,9 @@ function portal_protocol_auth_reset_pin(string $userId, string $pin): array
         return false;
     });
     if ($saved) {
+        if (($result['ok'] ?? false) === true && function_exists('portal_notify_admin_pin_change')) {
+            portal_notify_admin_pin_change('protocol', 'reset', (string) ($result['username'] ?? $userId));
+        }
         return $result;
     }
     return $result['code'] === 'user_not_found' ? $result : ['ok' => false, 'code' => 'storage_error'];
