@@ -3441,17 +3441,44 @@ $activeDiagnosticErrors = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPr
         function clearParty() { partyPanel.hidden = true; partyCustomer.value = ''; partyCustomerChoice.value = ''; partyReference.value = ''; partyMatch.textContent = ''; document.getElementById('voice-party-references').textContent = ''; }
         function partySignature() { return JSON.stringify([partyPanel.hidden, partyCustomer.value, partyCustomerChoice.value, partyReference.value]); }
         function partyKey(value) { return String(value || '').normalize('NFC').toLocaleLowerCase('sv-SE').replace(/[.,;:!?]+$/g, '').trim().replace(/\s+/g, ' '); }
+        // Light, accent-tolerant name matching: a slightly unclear dictated
+        // name (misheard å/ä/ö, a missing word, a prefix) is still linked to the
+        // customer registered in the tab. Only one strong candidate is linked;
+        // several equally strong candidates stay ambiguous and need exact choice.
+        function stripAccents(text) { return String(text || '').normalize('NFC').toLocaleLowerCase('sv-SE').replace(/å/g, 'a').replace(/ä/g, 'a').replace(/ö/g, 'o'); }
+        function partyMatchScore(query, name) {
+            var q = stripAccents(query).replace(/[^a-z0-9]+/g, ' ').trim();
+            var n = stripAccents(name).replace(/[^a-z0-9]+/g, ' ').trim();
+            if (!q || !n) return 0;
+            if (q === n) return 1;
+            var qt = q.split(' ').filter(Boolean), nt = n.split(' ').filter(Boolean);
+            var overlap = qt.filter(function (token) { return nt.indexOf(token) !== -1; }).length;
+            if (overlap && overlap / Math.max(qt.length, 1) >= 0.5) return 0.6 + 0.2 * overlap / Math.max(qt.length, 1);
+            if (n.indexOf(q) !== -1) return 0.85;
+            if (q.indexOf(n) !== -1) return 0.75;
+            return 0;
+        }
         function resolveParty(customer, reference) {
             var register = document.getElementById('invoice-customer-select');
-            var matches = register ? Array.prototype.filter.call(register.options, function (option) { return option.value && (!partyCustomerChoice.value || option.value === partyCustomerChoice.value) && partyKey(option.getAttribute('data-name')) === partyKey(customer); }) : [];
-            var option = matches.length === 1 ? matches[0] : null, refs = [];
+            var options = register ? Array.prototype.filter.call(register.options, function (option) { return option.value && (!partyCustomerChoice.value || option.value === partyCustomerChoice.value); }) : [];
+            var exact = options.filter(function (option) { return partyKey(option.getAttribute('data-name')) === partyKey(customer); });
+            var option = exact.length === 1 ? exact[0] : null, matched = exact.length ? (exact.length > 1 ? 'ambiguous' : 'exact') : 'none';
+            if (!option) {
+                var scored = options.map(function (item) { return { option: item, score: partyMatchScore(partyKey(customer), partyKey(item.getAttribute('data-name'))) }; }).filter(function (item) { return item.score >= 0.6; });
+                if (scored.length) {
+                    var best = scored.reduce(function (a, b) { return b.score > a.score ? b : a; });
+                    if (scored.filter(function (item) { return item.score === best.score; }).length === 1) { option = best.option; matched = 'fuzzy'; }
+                    else matched = 'ambiguous';
+                }
+            }
+            var refs = [];
             if (option) { try { refs = JSON.parse(option.getAttribute('data-references') || '[]'); } catch (ignored) {} }
             if (!Array.isArray(refs)) refs = [];
             refs = refs.filter(function (ref) { return typeof ref === 'string'; });
             var key = partyKey(reference);
-            var exact = key ? refs.filter(function (ref) { return partyKey(ref) === key; }) : [];
-            var similar = exact.length ? exact : (key ? refs.filter(function (ref) { return (' ' + partyKey(ref).replace(/[^a-zåäö0-9]+/g, ' ') + ' ').indexOf(' ' + key.replace(/[^a-zåäö0-9]+/g, ' ') + ' ') !== -1; }) : []);
-            return { customer: option ? option.getAttribute('data-name') : customer, id: option ? option.value : '', reference: similar.length === 1 ? similar[0] : reference, references: refs, ambiguous: matches.length > 1 || similar.length > 1 };
+            var exactRef = key ? refs.filter(function (ref) { return partyKey(ref) === key; }) : [];
+            var similar = exactRef.length ? exactRef : (key ? refs.filter(function (ref) { return (' ' + partyKey(ref).replace(/[^a-zåäö0-9]+/g, ' ') + ' ').indexOf(' ' + key.replace(/[^a-zåäö0-9]+/g, ' ') + ' ') !== -1; }) : []);
+            return { customer: option ? option.getAttribute('data-name') : customer, id: option ? option.value : '', reference: similar.length === 1 ? similar[0] : reference, references: refs, matched: matched, ambiguous: matched === 'ambiguous' || similar.length > 1 };
         }
         function refreshPartyMatch() {
             var resolved = resolveParty(partyCustomer.value.trim(), partyReference.value.trim());
@@ -3459,7 +3486,7 @@ $activeDiagnosticErrors = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPr
             resolved.references.forEach(function (reference) { var option = document.createElement('option'); option.value = reference; options.appendChild(option); });
             partyMatch.textContent = resolved.ambiguous
                 ? voiceMessage('Flera träffar. Välj eller skriv exakt kund och referens innan förslaget används.', 'Multiple matches. Choose or enter an exact customer and reference before applying.')
-                : (resolved.id ? voiceMessage('Kundregister: ', 'Customer register: ') + resolved.customer : voiceMessage('Ingen exakt kundträff. Rätta namnet eller behåll som ny kund i fritext.', 'No exact customer match. Correct the name or keep it as a new free-text customer.'));
+                : (resolved.id ? voiceMessage('Kundregister: ', 'Customer register: ') + resolved.customer + (resolved.matched === 'fuzzy' ? voiceMessage(' (namnet tolkades otydligt – kopplat från kundregister)', ' (the name was interpreted unclearly – linked from the customer register)') : '') : voiceMessage('Ingen kundträff. Rätta namnet eller behåll som ny kund i fritext.', 'No customer match. Correct the name or keep it as a new free-text customer.'));
             if (resolved.reference !== partyReference.value.trim()) partyMatch.textContent += voiceMessage(' Referens som kommer att användas: ', ' Reference to apply: ') + resolved.reference;
         }
         [partyCustomer,partyReference].forEach(function (field) { field.addEventListener('input', function () { if (field === partyCustomer) partyCustomerChoice.value = ''; voiceSessionGeneration++; voiceObservation = null; stopReading(false); refreshPartyMatch(); }); });
@@ -3513,8 +3540,18 @@ $activeDiagnosticErrors = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPr
                 return false;
             }
             if (parsed.hasCustomer || parsed.hasReference) {
-                writeParty({ customer: parsed.customer, reference: parsed.reference, id: '' });
-                customerContextChanged = false;
+                var resolved = resolveParty(parsed.customer, parsed.reference);
+                if (resolved.ambiguous) {
+                    status.textContent = voiceMessage('Kundnamnet matchade flera i register. Lägg till raderna och välj kund exakt, eller skriv namnet exakt i kundfältet.', 'The customer name matched several register entries. The lines were added; choose the customer exactly, or enter the exact name in the customer field.');
+                    writeParty({ customer: parsed.customer, reference: parsed.reference, id: '' });
+                    customerContextChanged = false;
+                } else {
+                    writeParty({ customer: resolved.customer, reference: resolved.reference, id: resolved.id });
+                    customerContextChanged = false;
+                    if (resolved.matched === 'fuzzy') {
+                        status.textContent = voiceMessage('Kopplade till ', 'Linked to ') + resolved.customer + voiceMessage(' från kundregister (namnet tolkades otydligt). ', ' from the customer register (the name was interpreted unclearly). ') + String(count) + voiceMessage(' rader lades till. Granska dem innan du sparar underlaget.', ' lines were added. Review them before saving the record.');
+                    }
+                }
             }
             lastApplied = { undo: function () {
                 var ok = true;
