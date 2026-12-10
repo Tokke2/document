@@ -1518,7 +1518,7 @@ $activeDiagnosticErrors = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPr
                             <p id="voice-party-match" class="invoice-help" role="status" aria-live="polite"></p>
                         </section>
                         <div class="invoice-form-grid" id="voice-row-preview">
-                            <label><?= ($portalLanguage ?? 'sv') === 'en' ? 'Description' : 'Beskrivning' ?> <input id="voice-name" maxlength="200" aria-describedby="voice-uncertainty"></label>
+                            <label><?= ($portalLanguage ?? 'sv') === 'en' ? 'Description' : 'Beskrivning' ?> <input id="voice-name" maxlength="200" aria-describedby="voice-uncertainty" list="invoice-article-options"></label>
                             <label><?= ($portalLanguage ?? 'sv') === 'en' ? 'Quantity' : 'Antal' ?> <input id="voice-qty" aria-describedby="voice-uncertainty" type="text" inputmode="decimal"></label>
                             <label><?= ($portalLanguage ?? 'sv') === 'en' ? 'Unit' : 'Enhet' ?> <select id="voice-unit" aria-describedby="voice-uncertainty"><option value=""><?= ($portalLanguage ?? 'sv') === 'en' ? 'Select unit…' : 'Välj enhet…' ?></option><?php foreach ($invoiceArticleUnits as $unitKey => $unitLabel): ?><option value="<?= h($unitKey) ?>"><?= h($unitLabel) ?></option><?php endforeach; ?></select></label>
                             <label><?= ($portalLanguage ?? 'sv') === 'en' ? 'Price per unit' : 'Pris per enhet' ?> <input id="voice-price" aria-describedby="voice-uncertainty" type="text" inputmode="decimal"></label>
@@ -1574,6 +1574,7 @@ $activeDiagnosticErrors = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPr
                             <label for="invoice-customer"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Customer / company' : 'Kund / företag' ?></label>
                             <input id="invoice-customer" name="i[customer]" maxlength="180" autocomplete="organization" placeholder="<?= ($portalLanguage ?? 'sv') === 'en' ? 'Company or customer name — suggestions from the register' : 'Företags- eller kundnamn – förslag från Kundregistret' ?>" aria-describedby="invoice-customer-help" value="<?= h($editInvoice['customer'] ?? '') ?>"<?= $invoiceCustomerOptions ? ' list="invoice-customer-options"' : '' ?>>
                             <?php if ($invoiceCustomerOptions): ?><datalist id="invoice-customer-options"><?php foreach ($invoiceCustomerOptions as $invoiceCustomerOption): ?><option value="<?= h($invoiceCustomerOption['name']) ?>"></option><?php endforeach; ?></datalist><?php endif; ?>
+                            <?php if ($invoiceArticles): ?><datalist id="invoice-article-options"><?php foreach ($invoiceArticles as $invoiceArticle): ?><option value="<?= h($invoiceArticle['name']) ?>"></option><?php endforeach; ?></datalist><?php endif; ?>
                             <p class="invoice-help" id="invoice-customer-help">Identifierar kunden som underlaget avser och som den manuella fakturan ska gälla.</p>
                         </div>
                         <div class="invoice-field invoice-field--wide">
@@ -1710,7 +1711,7 @@ $activeDiagnosticErrors = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPr
                                         <td data-label="Beskrivning">
                                             <input type="hidden" class="invoice-fixed-lock" name="items[<?= $index ?>][fixed_lock]" value="<?= h(is_string($item['fixed_lock'] ?? null) && preg_match('/\A[a-f0-9]{32}\z/D', $item['fixed_lock']) === 1 ? $item['fixed_lock'] : '') ?>">
                                             <input type="hidden" class="invoice-voice-token" name="items[<?= $index ?>][voice_token]" value="<?= h(is_string($item['voice_token'] ?? null) && strlen($item['voice_token']) <= 4096 && preg_match('/\A[a-f0-9]{32}\.[A-Za-z0-9_-]+\z/D', $item['voice_token']) === 1 ? $item['voice_token'] : '') ?>">
-                                            <input class="invoice-item-name" name="items[<?= $index ?>][art]" maxlength="200" aria-label="Beskrivning, rad <?= $index + 1 ?>" aria-describedby="invoice-line-field-help" placeholder="Ex. arbete, reservdel eller resa" value="<?= h($item['art'] ?? '') ?>">
+                                            <input class="invoice-item-name" name="items[<?= $index ?>][art]" maxlength="200" aria-label="Beskrivning, rad <?= $index + 1 ?>" aria-describedby="invoice-line-field-help" placeholder="Ex. arbete, reservdel eller resa" list="invoice-article-options" value="<?= h($item['art'] ?? '') ?>">
                                         </td>
                                         <td data-label="Antal">
                                             <input class="invoice-item-qty" type="number" min="0" max="100000" step="0.01" inputmode="decimal" name="items[<?= $index ?>][qty]" aria-label="Antal, rad <?= $index + 1 ?>" aria-describedby="invoice-line-field-help" value="<?= h($item['qty'] ?? '') ?>">
@@ -3279,6 +3280,7 @@ $activeDiagnosticErrors = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPr
         input.setAttribute('aria-label', ariaLabel);
         input.setAttribute('aria-describedby', 'invoice-line-field-help');
         if (placeholder) input.placeholder = placeholder;
+        if (className === 'invoice-item-name' && document.getElementById('invoice-article-options')) input.list = 'invoice-article-options';
         if (type === 'number') {
             input.min = '0';
             input.step = '0.01';
