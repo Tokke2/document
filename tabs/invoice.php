@@ -3441,19 +3441,49 @@ $activeDiagnosticErrors = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPr
         function clearParty() { partyPanel.hidden = true; partyCustomer.value = ''; partyCustomerChoice.value = ''; partyReference.value = ''; partyMatch.textContent = ''; document.getElementById('voice-party-references').textContent = ''; }
         function partySignature() { return JSON.stringify([partyPanel.hidden, partyCustomer.value, partyCustomerChoice.value, partyReference.value]); }
         function partyKey(value) { return String(value || '').normalize('NFC').toLocaleLowerCase('sv-SE').replace(/[.,;:!?]+$/g, '').trim().replace(/\s+/g, ' '); }
-        // Light, accent-tolerant name matching: a slightly unclear dictated
-        // name (misheard å/ä/ö, a missing word, a prefix) is still linked to the
-        // customer registered in the tab. Only one strong candidate is linked;
-        // several equally strong candidates stay ambiguous and need exact choice.
+        // Light, tolerant name matching: a slightly unclear dictated name
+        // (misheard å/ä/ö, digits read as letters, a missing letter, a prefix)
+        // is still linked to the customer registered in the tab. Only one
+        // strong candidate is linked; several equally strong candidates stay
+        // ambiguous and need exact choice.
         function stripAccents(text) { return String(text || '').normalize('NFC').toLocaleLowerCase('sv-SE').replace(/å/g, 'a').replace(/ä/g, 'a').replace(/ö/g, 'o'); }
+        // Digits the speech service may have heard as letters.
+        function partyNormalize(text) { return stripAccents(text).replace(/0/g, 'o').replace(/1/g, 'i').replace(/5/g, 's').replace(/8/g, 'b'); }
+        // Character-level similarity for name tokens: edit distance plus a
+        // shared-prefix ratio, so a misheard token like "laxa" for "laxsjö"
+        // (lost letters in the middle) still counts as a match.
+        function partyTokenSimilarity(a, b) {
+            if (a === b) return 1;
+            if (!a || !b) return 0;
+            var m = a.length, k = b.length, dp = [];
+            for (var i = 0; i <= m; i++) dp[i] = new Array(k + 1);
+            for (i = 0; i <= m; i++) dp[i][0] = i;
+            for (var j = 0; j <= k; j++) dp[0][j] = j;
+            for (i = 1; i <= m; i++) {
+                for (j = 1; j <= k; j++) {
+                    dp[i][j] = Math.min(dp[i - 1][j] + 1, dp[i][j - 1] + 1, dp[i - 1][j - 1] + (a.charAt(i - 1) === b.charAt(j - 1) ? 0 : 1));
+                }
+            }
+            var prefix = 0;
+            while (prefix < m && prefix < k && a.charAt(prefix) === b.charAt(prefix)) prefix++;
+            return Math.max(1 - dp[m][k] / Math.max(m, k), prefix / Math.min(m, k));
+        }
         function partyMatchScore(query, name) {
-            var q = stripAccents(query).replace(/[^a-z0-9]+/g, ' ').trim();
-            var n = stripAccents(name).replace(/[^a-z0-9]+/g, ' ').trim();
+            var q = partyNormalize(query).replace(/[^a-z0-9]+/g, ' ').trim();
+            var n = partyNormalize(name).replace(/[^a-z0-9]+/g, ' ').trim();
             if (!q || !n) return 0;
             if (q === n) return 1;
             var qt = q.split(' ').filter(Boolean), nt = n.split(' ').filter(Boolean);
-            var overlap = qt.filter(function (token) { return nt.indexOf(token) !== -1; }).length;
-            if (overlap && overlap / Math.max(qt.length, 1) >= 0.5) return 0.6 + 0.2 * overlap / Math.max(qt.length, 1);
+            var matched = 0;
+            for (var i = 0; i < qt.length; i++) {
+                if (nt.indexOf(qt[i]) !== -1) { matched += 1; continue; }
+                var best = 0;
+                for (var j = 0; j < nt.length; j++) best = Math.max(best, partyTokenSimilarity(qt[i], nt[j]));
+                // Longer tokens tolerate a larger deviation; short ones need more.
+                if (best >= (qt[i].length < 3 ? 0.75 : 0.6)) matched += best;
+            }
+            if (matched / Math.max(qt.length, 1) >= 0.5) return 0.6 + 0.2 * Math.min(matched / Math.max(qt.length, 1), 1);
+            if (partyTokenSimilarity(q, n) >= 0.8) return 0.85;
             if (n.indexOf(q) !== -1) return 0.85;
             if (q.indexOf(n) !== -1) return 0.75;
             return 0;
