@@ -58,17 +58,17 @@ function overlatelseavtal_field_map_for(string $bolag): array
     $maps = [
         'trygg-hansa' => [
             'kund' => [
-                'namn' => ['label' => 'Namn', 'field' => 'namn_adress', 'kind' => 'line', 'x_mm' => 26.2, 'top_mm' => 44.2, 'width_mm' => 110.0, 'height_mm' => 8.0, 'font_pt' => 8.5, 'page' => 1],
-                'personnr' => ['label' => 'Personnummer', 'field' => 'person_orgnr', 'kind' => 'line', 'x_mm' => 40.9, 'top_mm' => 48.4, 'width_mm' => 80.0, 'height_mm' => 8.0, 'font_pt' => 8.5, 'page' => 1],
+                'namn' => ['label' => 'Namn', 'field' => 'namn_adress', 'kind' => 'line', 'x_mm' => 26.2, 'top_mm' => 39.2, 'width_mm' => 110.0, 'height_mm' => 8.0, 'font_pt' => 8.5, 'page' => 1],
+                'personnr' => ['label' => 'Personnummer', 'field' => 'person_orgnr', 'kind' => 'line', 'x_mm' => 40.9, 'top_mm' => 43.4, 'width_mm' => 80.0, 'height_mm' => 8.0, 'font_pt' => 8.5, 'page' => 1],
             ],
             'fordon' => [
-                'forsakringsnummer' => ['label' => 'F\xf6rs\xe4kringsnummer', 'field' => 'forsakringsnummer', 'kind' => 'line', 'x_mm' => 45.2, 'top_mm' => 82.2, 'width_mm' => 60.0, 'height_mm' => 8.0, 'font_pt' => 8.5, 'page' => 1],
-                'skadenummer' => ['label' => 'Skadenummer', 'field' => 'skadenummer', 'kind' => 'line', 'x_mm' => 39.7, 'top_mm' => 86.4, 'width_mm' => 60.0, 'height_mm' => 8.0, 'font_pt' => 8.5, 'page' => 1],
-                'regnr' => ['label' => 'Registreringsnummer', 'field' => 'regnr', 'kind' => 'line', 'x_mm' => 50.5, 'top_mm' => 90.7, 'width_mm' => 60.0, 'height_mm' => 8.0, 'font_pt' => 8.5, 'page' => 1],
+                'forsakringsnummer' => ['label' => 'F\xf6rs\xe4kringsnummer', 'field' => 'forsakringsnummer', 'kind' => 'line', 'x_mm' => 45.2, 'top_mm' => 77.2, 'width_mm' => 60.0, 'height_mm' => 8.0, 'font_pt' => 8.5, 'page' => 1],
+                'skadenummer' => ['label' => 'Skadenummer', 'field' => 'skadenummer', 'kind' => 'line', 'x_mm' => 39.7, 'top_mm' => 81.4, 'width_mm' => 60.0, 'height_mm' => 8.0, 'font_pt' => 8.5, 'page' => 1],
+                'regnr' => ['label' => 'Registreringsnummer', 'field' => 'regnr', 'kind' => 'line', 'x_mm' => 50.5, 'top_mm' => 85.7, 'width_mm' => 60.0, 'height_mm' => 8.0, 'font_pt' => 8.5, 'page' => 1],
             ],
             'signatur' => [
-                'signature_png' => ['label' => 'Signatur', 'field' => 'signature_png', 'kind' => 'image', 'x_mm' => 63.4, 'top_mm' => 237.0, 'width_mm' => 45.0, 'height_mm' => 6.0, 'page' => 1],
-                'namnfortydligande' => ['label' => 'Namnf\xf6rtydligande', 'field' => 'namnfortydligande', 'kind' => 'line', 'x_mm' => 45.2, 'top_mm' => 247.5, 'width_mm' => 80.0, 'height_mm' => 8.0, 'font_pt' => 8.5, 'page' => 1],
+                'signature_png' => ['label' => 'Signatur', 'field' => 'signature_png', 'kind' => 'image', 'x_mm' => 63.4, 'top_mm' => 232.0, 'width_mm' => 45.0, 'height_mm' => 6.0, 'page' => 1],
+                'namnfortydligande' => ['label' => 'Namnf\xf6rtydligande', 'field' => 'namnfortydligande', 'kind' => 'line', 'x_mm' => 45.2, 'top_mm' => 242.5, 'width_mm' => 80.0, 'height_mm' => 8.0, 'font_pt' => 8.5, 'page' => 1],
             ],
         ],
         'lansforsakringar' => [
