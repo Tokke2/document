@@ -398,11 +398,33 @@ $activeDiagnosticErrors = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPr
     .invoice-voice [hidden] { display:none !important; }
     .invoice-voice label { display:block; }
     .invoice-voice textarea, .invoice-voice input, .invoice-voice select { display:block; width:100%; min-width:0; }
-    .invoice-voice textarea { min-height:120px; }
+    .invoice-voice textarea { min-height:110px; }
     .invoice-voice-party { margin:12px 0; padding:12px; border:1px solid var(--inv-line); border-radius:10px; }
     .invoice-voice-recovery { margin:12px 0; padding:12px; border:1px solid #b98c30; border-radius:10px; }
     .invoice-mobile-voice-shortcut { display:inline-flex; min-height:48px; margin:8px 0; }
-    @media (max-width: 720px) { .invoice-mobile-voice-shortcut { display:inline-flex; min-height:48px; width:100%; justify-content:center; margin:8px 0; } .invoice-voice button { min-height:44px; } }
+    .invoice-voice-commands { display:flex; flex-wrap:wrap; gap:8px; margin:12px 0; }
+    .invoice-voice-chip {
+        min-height:44px;
+        padding:9px 15px;
+        border:1px solid var(--inv-line);
+        border-radius:999px;
+        background:var(--inv-soft);
+        color:var(--inv-brand-dark);
+        font:inherit;
+        font-size:.92rem;
+        font-weight:760;
+        cursor:pointer;
+        touch-action:manipulation;
+    }
+    .invoice-voice-chip:hover { border-color:#78b3bf; background:#e4f4f0; }
+    @media (max-width: 720px) {
+        .invoice-mobile-voice-shortcut { display:inline-flex; min-height:48px; width:100%; justify-content:center; margin:8px 0; }
+        .invoice-voice button { min-height:44px; }
+        .invoice-voice-chip { flex:1 1 calc(50% - 8px); text-align:center; }
+        .invoice-voice textarea { min-height:96px; }
+        .invoice-voice .invoice-help { font-size:.85rem; line-height:1.45; }
+        .invoice-voice details summary { font-size:.95rem; }
+    }
     .invoice-article-picker { margin:0 0 14px; padding:12px 14px; border:1px solid var(--inv-line); border-radius:12px; background:#f8fbfc; }
     .invoice-article-picker > summary { color:var(--inv-brand-dark); font-weight:780; cursor:pointer; }
     .invoice-article-picker-body { margin-top:12px; color:var(--inv-muted); font-size:.9rem; line-height:1.5; }
@@ -1099,7 +1121,14 @@ $activeDiagnosticErrors = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPr
         .invoice-subtab { flex: 1 1 150px; justify-content: center; white-space: normal; text-align: center; }
         .invoice-header { align-items: flex-start; }
         .invoice-meta { white-space: normal; }
-        .invoice-form-grid, .invoice-register-body { grid-template-columns: 1fr; }
+        .invoice-form-grid, .invoice-register-body { grid-template-columns: 1fr; gap: 18px; }
+        .invoice-form-grid > .invoice-field { min-width: 0; }
+        .invoice-section { margin-top: 24px; }
+        .invoice-section-heading { margin-bottom: 16px; }
+        .invoice-section-heading h3 { font-size: 1.18rem; }
+        .invoice-field input, .invoice-field textarea, .invoice-field select,
+        .invoice-register select, .invoice-smtp-settings .invoice-field select { min-height: 56px; padding: 14px 15px; }
+        .invoice-help { font-size: .88rem; }
         .invoice-admin-create-grid { grid-template-columns: 1fr; }
         .invoice-admin-create-submit { grid-column: auto; }
         .invoice-user-row { grid-template-columns: 1fr; }
@@ -1489,9 +1518,16 @@ $activeDiagnosticErrors = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPr
                         <small class="invoice-help"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Select a row or focus one in the invoice table. Replacing existing values requires confirmation.' : 'Välj en rad här eller markera en rad i fakturatabellen. Befintliga uppgifter ersätts bara efter bekräftelse.' ?></small>
                         <label for="voice-target"><?= ($portalLanguage ?? 'sv') === 'en' ? 'What would you like to enter?' : 'Vad vill du ange?' ?></label>
                         <select id="voice-target"><option value="row"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Invoice line' : 'Fakturarad' ?></option><option value="customer"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Customer' : 'Kund' ?></option><option value="reference"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Reference' : 'Referens' ?></option><option value="date"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Date' : 'Datum' ?></option><option value="description"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Description' : 'Beskrivning' ?></option><option value="catalog"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Search item' : 'Sök artikel' ?></option></select>
-                        <p class="invoice-help" id="voice-finish-help"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Tap Start voice input once. Dictate in Swedish and finish by saying “slut” or “färdigt”. The final command is removed from the text. You can also use Stop and review. Microphone permission may be requested the first time.' : 'Tryck en gång på Starta röstinmatning. Diktera och avsluta med att säga ”slut” eller ”färdigt”. Avslutsordet tas bort från texten. Du kan också trycka Stoppa och granska. Första gången kan du behöva tillåta mikrofonen.' ?></p>
+                        <p class="invoice-help" id="voice-finish-help"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Tap Start voice input once. Dictate in Swedish and finish by saying “slut” or “färdigt”. The final command is removed from the text. Say “kund”, “text” or “artikel” to switch section, “nästa” for the next row and “repetera” to hear everything read aloud. You can also use Stop and review. Microphone permission may be requested the first time.' : 'Tryck en gång på Starta röstinmatning. Diktera och avsluta med att säga ”slut” eller ”färdigt”. Avslutsordet tas bort från texten. Säg ”kund”, ”text” eller ”artikel” för att byta sektion, ”nästa” för nästa rad och ”repetera” för att höra allt uppläst. Du kan också trycka Stoppa och granska. Första gången kan du behöva tillåta mikrofonen.' ?></p>
                         <p class="invoice-help" id="voice-next-help"><?= ($portalLanguage ?? 'sv') === 'en' ? 'In Invoice line mode, say “nästa” to end dictation and move to the next row. Review and apply any pending proposal first. A row ending with “nästa” moves on after approval. In Customer mode “nästa” is ordinary text, never a row command.' : 'När Fakturarad är valt kan du säga ”nästa” för att avsluta dikteringen och gå till nästa rad. Ett oanvänt förslag måste först granskas och användas. En dikterad rad som avslutas med ”nästa” går vidare efter godkännande. I Kund är ”nästa” vanlig text, aldrig ett radkommando.' ?></p>
                         <p id="voice-heard" class="invoice-help" aria-live="off" hidden></p>
+                        <div class="invoice-voice-commands" role="group" aria-label="<?= ($portalLanguage ?? 'sv') === 'en' ? 'Quick section commands' : 'Snabbkommandon för sektioner' ?>">
+                            <button type="button" class="invoice-voice-chip" data-voice-command="kund"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Kund' : 'Kund' ?></button>
+                            <button type="button" class="invoice-voice-chip" data-voice-command="text"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Text' : 'Text' ?></button>
+                            <button type="button" class="invoice-voice-chip" data-voice-command="artikel"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Artikel' : 'Artikel' ?></button>
+                            <button type="button" class="invoice-voice-chip" data-voice-command="nästa"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Nästa rad' : 'Nästa rad' ?></button>
+                            <button type="button" class="invoice-voice-chip" data-voice-command="repetera"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Repetera' : 'Repetera' ?></button>
+                        </div>
                         <button class="btn btn-outline" type="button" id="voice-start"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Start voice input' : 'Starta röstinmatning' ?></button>
                         <button class="btn btn-outline" type="button" id="voice-stop" hidden><?= ($portalLanguage ?? 'sv') === 'en' ? 'Stop and review' : 'Stoppa och granska' ?></button>
                         <button class="btn btn-outline" type="button" id="voice-cancel" hidden><?= ($portalLanguage ?? 'sv') === 'en' ? 'Cancel recording' : 'Avbryt inspelning' ?></button>
@@ -1536,7 +1572,7 @@ $activeDiagnosticErrors = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPr
                             <button type="button" class="btn btn-outline" id="voice-numeric-price" hidden></button>
                         </div>
                         <p class="invoice-help"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Speak in Swedish, for example: windscreen replacement, one and a half hours, 850 kronor per hour. The price must be per unit, not a total. Review and complete every field before applying. Dictation and commands are in Swedish.' : 'Säg till exempel: byte av vindruta, en och en halv timme, 850 kronor per timme. Ange pris per enhet, inte totalsumma. Granska och komplettera alla fält innan du använder förslaget.' ?></p>
-                        <details><summary><?= ($portalLanguage ?? 'sv') === 'en' ? 'Swedish voice commands' : 'Svenska röstkommandon' ?></summary><p class="invoice-help"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Say “nästa”, “punkt” or “nästa rad” to move to the next row. Apply or clear the current proposal first. Ending a dictated row with “punkt” moves to the next row after you approve the proposal. Say “till kund”, “till referens”, “till beskrivning”, “till antal”, “till enhet”, “till pris” or “rad 2” to navigate. Say “ny rad”, “läs upp underlaget”, “rensa” or “avbryt” to empty the current proposal. Commands never save or send the record. Say “ersätt med …” or “lägg till …” to edit the dictated proposal. “Ångra senaste” immediately undoes the last applied suggestion when it has not been edited since.' : 'Säg ”nästa”, ”punkt” eller ”nästa rad” för att gå till nästa rad. Använd eller rensa först det aktuella förslaget. Om du avslutar en dikterad rad med ordet ”punkt” går appen vidare när du har godkänt förslaget. Säg ”till kund”, ”till referens”, ”till beskrivning”, ”till antal”, ”till enhet”, ”till pris” eller ”rad 2” för att navigera. Säg ”ny rad”, ”läs upp underlaget”, ”rensa” eller ”avbryt” för att tömma det aktuella förslaget. Kommandon sparar eller skickar aldrig underlaget. Säg ”ersätt med …” eller ”lägg till …” för att ändra den dikterade texten. ”Ångra senaste” ångrar direkt senast använda förslaget om det inte har ändrats efteråt.' ?></p></details>
+                        <details><summary><?= ($portalLanguage ?? 'sv') === 'en' ? 'Swedish voice commands' : 'Svenska röstkommandon' ?></summary><p class="invoice-help"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Simple commands: say “kund” for customer details, “text” for the invoice text and “artikel” for items and quantity. Say “nästa” to finish and move to the next row; in customer mode “nästa” is ordinary text. Say “repetera” to read everything entered so far aloud, then finish with “slut” or “färdigt”. Also supported: “nästa rad”, “punkt”, “till kund”, “till referens”, “till beskrivning”, “till antal”, “till enhet”, “till pris”, “rad 2”, “ny rad”, “läs upp underlaget”, “läs förslaget”, “ångra senaste”, “rensa” and “avbryt”. Commands never save or send the record. Say “ersätt med …” or “lägg till …” to edit the dictated proposal. “Ångra senaste” immediately undoes the last applied suggestion when it has not been edited since.' : 'Enkla kommandon: säg ”kund” för kundupgifter, ”text” för fakturatexten och ”artikel” för artiklar och antal. Säg ”nästa” för att avsluta och gå till nästa rad; i kundläge är ”nästa” vanlig text. Säg ”repetera” för att få allt som knappat in hittills uppläst, och avsluta sedan med ”slut” eller ”färdigt”. Stöds även: ”nästa rad”, ”punkt”, ”till kund”, ”till referens”, ”till beskrivning”, ”till antal”, ”till enhet”, ”till pris”, ”rad 2”, ”ny rad”, ”läs upp underlaget”, ”läs förslaget”, ”ångra senaste”, ”rensa” och ”avbryt”. Kommandon sparar eller skickar aldrig underlaget. Säg ”ersätt med …” eller ”lägg till …” för att ändra den dikterade texten. ”Ångra senaste” ångrar direkt senast använda förslaget om det inte har ändrats efteråt.' ?></p></details>
                         <p id="voice-labeled-help" class="invoice-help"><?= ($portalLanguage ?? 'sv') === 'en' ? 'You can dictate several fields in Swedish: “Kund Laxå kommun, referens Centralskolan, artikel glasreparation, antal två stycken, kostnad 750 kr styck”. Customer and reference stay separate from the description and require review. Correct misheard names; the app cannot recover names the speech service misheard. You can also dictate several lines in one go: “glasreparation 750,01 kr, miljöavgift 750,01 kr, körbilavgift 750 kr” creates one line per item.' : 'Du kan säga flera fält: ”Kund Laxå kommun, referens Centralskolan, artikel glasreparation, antal två stycken, kostnad 750 kr styck”. Kund och referens hålls skilda från beskrivningen och ska granskas. Rätta felhörda namn; appen kan inte återskapa namn som rösttjänsten hör fel. Du kan också diktera flera rader i ett slag: ”glasreparation 750,01 kr, miljöavgift 750,01 kr, körbilavgift 750 kr” skapar en rad per post.' ?></p>
                         <button type="button" class="btn btn-outline" id="voice-parse"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Interpret text' : 'Tolka text' ?></button>
                         <button type="button" class="btn btn-main" id="voice-apply"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Apply suggestion' : 'Använd förslaget' ?></button>
@@ -1549,7 +1585,7 @@ $activeDiagnosticErrors = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPr
                         <p class="invoice-help" id="voice-proposal-help"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Say “ändra antal till tre”, “ändra pris till 750” or “läs förslaget”, then finish with “slut” or “färdigt”. Corrections only change the unapplied proposal and require review. Fixed prices cannot be changed. Reading the proposal uses the device speech service; people nearby may hear it. Sound cues are quiet, can be switched off here and may be blocked by the device.' : 'Säg ”ändra antal till tre”, ”ändra pris till 750” eller ”läs förslaget” och avsluta med ”slut” eller ”färdigt”. Rättningar ändrar bara det oanvända förslaget och ska granskas. Fasta priser kan inte ändras. Uppläsning av förslaget använder enhetens taltjänst och kan höras av personer i närheten. Ljudsignalerna är svaga, kan stängas av här och kan blockeras av enheten.' ?></p>
                         <p class="invoice-help"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Read record aloud includes the customer, reference, assignment and entered lines, not an unapplied voice proposal. Anyone nearby may hear it. The device speech service may process the text.' : 'Läs upp underlaget omfattar kund, referens, uppdrag och inmatade rader, inte ett oanvänt röstförslag. Personer i närheten kan höra. Enhetens taltjänst kan behandla texten.' ?></p>
                         <p id="voice-status" role="status" aria-live="polite"></p>
-                        <p id="voice-live-commands" class="invoice-help" hidden><?= ($portalLanguage ?? 'sv') === 'en' ? 'Finish recording by saying “slut” or “färdigt”. Other commands: ”ändra antal till tre” · ”ändra pris till 750” · ”läs förslaget” · ”ny rad” · ”nästa rad” · ”till kund” · ”till antal” · ”till pris” · ”rad 2” · ”läs upp underlaget” · ”ångra senaste” · ”rensa” · ”avbryt”.' : 'Avsluta inspelningen med ”slut” eller ”färdigt”. Andra kommandon: ”ändra antal till tre” · ”ändra pris till 750” · ”läs förslaget” · ”ny rad” · ”nästa rad” · ”till kund” · ”till antal” · ”till pris” · ”rad 2” · ”läs upp underlaget” · ”ångra senaste” · ”rensa” · ”avbryt”.' ?></p>
+                        <p id="voice-live-commands" class="invoice-help" hidden><?= ($portalLanguage ?? 'sv') === 'en' ? 'Finish recording by saying “slut” or “färdigt”. Other commands: ”kund” · ”text” · ”artikel” · ”nästa” · ”repetera” · ”ändra antal till tre” · ”ändra pris till 750” · ”läs förslaget” · ”ny rad” · ”rad 2” · ”läs upp underlaget” · ”ångra senaste” · ”rensa” · ”avbryt”.' : 'Avsluta inspelningen med ”slut” eller ”färdigt”. Andra kommandon: ”kund” · ”text” · ”artikel” · ”nästa” · ”repetera” · ”ändra antal till tre” · ”ändra pris till 750” · ”läs förslaget” · ”ny rad” · ”rad 2” · ”läs upp underlaget” · ”ångra senaste” · ”rensa” · ”avbryt”.' ?></p>
                     </div>
                 </details>
                 <section class="invoice-section" aria-labelledby="invoice-customer-heading" data-invoice-step="1">
@@ -4094,6 +4130,32 @@ $activeDiagnosticErrors = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPr
             next.querySelector('.invoice-item-name').focus();
             status.textContent = voiceMessage('Klar på rad ', 'Ready on row ') + (Array.prototype.indexOf.call(body.rows, next) + 1) + '.';
         }
+        // Simple section commands: say "kund", "text" or "artikel" to jump to
+        // the customer fields, the invoice text or the article/quantity fields.
+        // "repetera" reads everything entered so far aloud; "nästa" moves on.
+        function runSectionCommand(command) {
+            if (command === 'repetera') { document.getElementById('voice-read').click(); return; }
+            if (command === 'nästa') { nextVoiceRow(); return; }
+            var nextTarget = command === 'kund' ? 'customer' : command === 'text' ? 'description' : 'row';
+            target.value = nextTarget;
+            target.dispatchEvent(new Event('change'));
+            if (mobileStepQuery && mobileStepQuery.matches) activateStep(command === 'artikel' ? 2 : 1, false);
+            var focusTarget = command === 'kund' ? document.getElementById('invoice-customer') : command === 'text' ? document.getElementById('invoice-description') : null;
+            if (focusTarget) {
+                focusTarget.focus();
+            } else {
+                var row = activeVoiceRow && body.contains(activeVoiceRow) ? activeVoiceRow : (body.rows[0] || addRow('', '', '', 'st'));
+                if (row) row.querySelector('.invoice-item-name').focus();
+            }
+            status.textContent = command === 'kund'
+                ? voiceMessage('Kopplar till kundupgifter. Diktera kunderna.', 'Switched to customer details. Dictate the customer.')
+                : command === 'text'
+                    ? voiceMessage('Kopplar till fakturatext. Diktera texten.', 'Switched to invoice text. Dictate the text.')
+                    : voiceMessage('Kopplar till artiklar och antal. Diktera artikel och antal.', 'Switched to items and quantity. Dictate item and quantity.');
+        }
+        Array.prototype.forEach.call(document.querySelectorAll('[data-voice-command]'), function (chip) {
+            chip.addEventListener('click', function () { runSectionCommand(chip.getAttribute('data-voice-command')); });
+        });
         function undoApplied() {
             if (!lastApplied) return false;
             if (!lastApplied.undo()) { status.textContent = <?= json_encode(($portalLanguage ?? 'sv') === 'en' ? "The change cannot be undone because the content has since changed." : "Ändringen kan inte ångras eftersom innehållet har ändrats efteråt.", JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>; return true; }
@@ -4163,6 +4225,8 @@ $activeDiagnosticErrors = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPr
         function acceptSpeech(text) {
             var normalized = text.trim().toLocaleLowerCase('sv-SE').replace(/[.!?,;:]+$/, '').trim();
             if (normalized === 'läs förslaget') { document.getElementById('voice-read-proposal').click(); return true; }
+            if (normalized === 'repetera') { runSectionCommand('repetera'); return true; }
+            if (normalized === 'kund' || normalized === 'text' || normalized === 'artikel') { runSectionCommand(normalized); return true; }
             if (/^ändra\b/.test(normalized)) {
                 var correction = normalized.match(/^ändra\s+(antal(?:et)?|pris(?:et)?)\s+till\s+(.+)$/);
                 if (!correction) { status.textContent = voiceMessage('Säg ändra antal till ett tal, eller ändra pris till ett pris per enhet. Inget ändrades.', 'Say ändra antal till a number, or ändra pris till a unit price. Nothing changed.'); return true; }

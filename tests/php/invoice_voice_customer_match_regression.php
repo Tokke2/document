@@ -24,10 +24,14 @@ $assert($applyBlock !== '', 'applyMultiRows must exist');
 $assert(str_contains($applyBlock, 'resolveParty(parsed.customer'), 'applyMultiRows must resolve the dictated customer');
 
 // Extract the matching functions from the real file and run them in Node to
-// verify the scoring behaviour on typical unclear dictation.
+// verify the scoring behaviour on typical unclear dictation. Single-line and
+// multi-line function definitions are both supported.
 $source = '';
-foreach (['function stripAccents', 'function partyMatchScore'] as $fn) {
-    if (preg_match('/' . preg_quote($fn, '/') . '\(text\) \{[\s\S]*?\n        \}/', $invoice, $m)) $source .= $m[0] . "\n";
+foreach (['function stripAccents' => 'text', 'function partyNormalize' => 'text', 'function partyTokenSimilarity' => 'a, b', 'function partyMatchScore' => 'query, name'] as $fn => $args) {
+    $quoted = preg_quote($fn, '/');
+    $single = preg_match('/' . $quoted . '\(' . preg_quote($args, '/') . '\) \{[^\n]*\}/', $invoice, $m1);
+    $multi = !$single && preg_match('/' . $quoted . '\(' . preg_quote($args, '/') . '\) \{[\s\S]*?\n        \}/', $invoice, $m2);
+    $source .= ($single ? $m1[0] : ($multi ? $m2[0] : '')) . "\n";
 }
 $assert($source !== '', 'matching functions must be extractable');
 $script = '
@@ -40,7 +44,7 @@ function pick(query) {
   const tied = scored.filter(x => x.s === best.s);
   return tied.length === 1 ? "LINK " + best.n : "AMBIGUOUS";
 }
-const out = [pick("Laxsjö kommun"), pick("Laxsjö"), pick("Laxsjo"), pick("Stockholm"), pick("Götebo"), pick("Malmö"), pick("Oslo")];
+const out = [pick("Laxsjö kommun"), pick("Laxsjö"), pick("Laxsjo"), pick("laxå ko0mmun"), pick("Stockholm"), pick("Götebo"), pick("Malmö"), pick("Oslo")];
 console.log(JSON.stringify(out));
 ';
 file_put_contents(__DIR__ . '/.party-match.js', $script);
@@ -48,8 +52,8 @@ $json = shell_exec('node ' . escapeshellarg(__DIR__ . '/.party-match.js'));
 @unlink(__DIR__ . '/.party-match.js');
 $assert($json !== null && $json !== '', 'Node must evaluate the extracted matching functions');
 $result = json_decode((string) $json, true);
-$assert(is_array($result) && count($result) === 7, 'All seven match cases must be returned');
-$expected = ['LINK Laxsjö kommun', 'AMBIGUOUS', 'AMBIGUOUS', 'LINK Stockholms stad', 'LINK Göteborg kommun', 'NONE', 'NONE'];
+$assert(is_array($result) && count($result) === 8, 'All eight match cases must be returned');
+$expected = ['LINK Laxsjö kommun', 'AMBIGUOUS', 'AMBIGUOUS', 'LINK Laxsjö kommun', 'LINK Stockholms stad', 'LINK Göteborg kommun', 'NONE', 'NONE'];
 foreach ($expected as $i => $exp) {
     $assert(($result[$i] ?? '') === $exp, "Case $i: expected '$exp', got '" . ($result[$i] ?? '') . "'");
 }
