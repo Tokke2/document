@@ -918,3 +918,19 @@ html { -webkit-text-size-adjust:100%; text-size-adjust:100%; }
 .central-admin-inline-form { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
 .central-admin-inline-form input[type="password"] { width:96px; min-height:34px; padding:6px 10px; border:1px solid var(--sp-line,#cbd9df); border-radius:8px; font-size:.85rem; }
 .central-admin-inline-form .btn { min-height:34px; padding:6px 12px; }
+
+/* Voice quick-select: portal tab menu and customer register. */
+.pvn-host { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+.pvn-host .pvn-icon { width:18px; height:18px; flex:none; }
+.pvn-panel { margin:10px 0 0; padding:14px 16px; border:1px solid var(--sp-line,#cbd9df); border-radius:13px; background:#f8fbfc; max-width:520px; }
+.pvn-summary { cursor:pointer; list-style:none; font-weight:700; display:flex; align-items:center; gap:8px; }
+.pvn-summary::-webkit-details-marker { display:none; }
+.pvn-help { margin:8px 0; color:var(--sp-muted,#5b6b72); font-size:.85rem; line-height:1.5; }
+.pvn-status { margin:8px 0; color:var(--sp-ink,#14343b); font-size:.9rem; font-weight:600; min-height:1.2em; }
+.pvn-heard { margin:4px 0 10px; color:var(--sp-muted,#5b6b72); font-style:italic; font-size:.85rem; }
+.pvn-panel .btn { margin-right:8px; }
+.pvn-highlight { outline:3px solid rgba(11,122,114,.55); outline-offset:2px; border-radius:12px; }
+@media (max-width:520px) {
+    .pvn-panel { max-width:100%; }
+    .pvn-panel .btn { flex:1; margin-right:0; }
+}

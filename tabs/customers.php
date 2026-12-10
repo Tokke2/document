@@ -834,6 +834,7 @@ $tc_actions_ready = $tc_data_ready && $tc_csrf_ready;
                 <svg class="tc-search-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8" stroke="currentColor" stroke-width="1.8"/><path d="m16 16 4.2 4.2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
                 <input class="tc-search" id="tc-customer-search" type="search" placeholder="Sök kunder…" autocomplete="off" aria-controls="tc-customer-list">
             </label>
+            <div class="pvn-host" data-voice-nav="customers"></div>
         </div>
 
         <p class="tc-results-meta" aria-live="polite"><span id="tc-visible-count"><?= count($tc_customers) ?></span> av <?= count($tc_customers) ?> kunder visas</p>

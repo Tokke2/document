@@ -3641,7 +3641,7 @@ function portal_serve_asset_route(): void
     if (
         $baseName === 'assets' &&
         (($extension === 'css' && basename($real) !== 'portal.css') ||
-            ($extension === 'js' && !in_array(basename($real), ['signature_pad.js', 'invoice_voice.js', 'table_sort.js'], true)) ||
+            ($extension === 'js' && !in_array(basename($real), ['signature_pad.js', 'invoice_voice.js', 'table_sort.js', 'portal_voice_nav.js'], true)) ||
             ($extension === 'svg' && !in_array(basename($real), ['tadega-icon.svg', 'tadega-logo.svg', 'tadega-logo-tryck.svg'], true)))
     ) {
         http_response_code(404);
@@ -5517,6 +5517,7 @@ $languageLink = static function (string $language): string {
             </a>
         <?php endforeach; ?>
     </div>
+    <div class="pvn-host" data-voice-nav="tabs"></div>
 </nav>
 <?php endif; ?>
 <div class="portal-network-status is-checking" id="portal-network-status" role="status" aria-live="polite" aria-atomic="true">
@@ -5528,6 +5529,7 @@ $languageLink = static function (string $language): string {
     <?php if (in_array($activeTab, ['protocol', 'skadeblankett', 'overlatelseavtal'], true)): ?>
         <script src="<?= h($portalAssetEntry . '?view_file=assets/signature_pad.js&v=' . (string) (@filemtime(__DIR__ . '/assets/signature_pad.js') ?: '1')) ?>"></script>
     <?php endif; ?>
+    <script src="<?= h($portalAssetEntry . '?view_file=assets/portal_voice_nav.js&v=' . (string) (@filemtime(__DIR__ . '/assets/portal_voice_nav.js') ?: '1')) ?>"></script>
     <?php if (!$isSkadeCustomerMode): ?>
         <?php if (!$portalIsScopedPwa): ?><?= portal_ui_breadcrumbs($breadcrumbItems) ?><?php endif; ?>
         <div class="page-heading">
