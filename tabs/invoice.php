@@ -1537,7 +1537,7 @@ $activeDiagnosticErrors = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPr
                         </div>
                         <p class="invoice-help"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Speak in Swedish, for example: windscreen replacement, one and a half hours, 850 kronor per hour. The price must be per unit, not a total. Review and complete every field before applying. Dictation and commands are in Swedish.' : 'Säg till exempel: byte av vindruta, en och en halv timme, 850 kronor per timme. Ange pris per enhet, inte totalsumma. Granska och komplettera alla fält innan du använder förslaget.' ?></p>
                         <details><summary><?= ($portalLanguage ?? 'sv') === 'en' ? 'Swedish voice commands' : 'Svenska röstkommandon' ?></summary><p class="invoice-help"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Say “nästa”, “punkt” or “nästa rad” to move to the next row. Apply or clear the current proposal first. Ending a dictated row with “punkt” moves to the next row after you approve the proposal. Say “till kund”, “till referens”, “till beskrivning”, “till antal”, “till enhet”, “till pris” or “rad 2” to navigate. Say “ny rad”, “läs upp underlaget”, “rensa” or “avbryt” to empty the current proposal. Commands never save or send the record. Say “ersätt med …” or “lägg till …” to edit the dictated proposal. “Ångra senaste” immediately undoes the last applied suggestion when it has not been edited since.' : 'Säg ”nästa”, ”punkt” eller ”nästa rad” för att gå till nästa rad. Använd eller rensa först det aktuella förslaget. Om du avslutar en dikterad rad med ordet ”punkt” går appen vidare när du har godkänt förslaget. Säg ”till kund”, ”till referens”, ”till beskrivning”, ”till antal”, ”till enhet”, ”till pris” eller ”rad 2” för att navigera. Säg ”ny rad”, ”läs upp underlaget”, ”rensa” eller ”avbryt” för att tömma det aktuella förslaget. Kommandon sparar eller skickar aldrig underlaget. Säg ”ersätt med …” eller ”lägg till …” för att ändra den dikterade texten. ”Ångra senaste” ångrar direkt senast använda förslaget om det inte har ändrats efteråt.' ?></p></details>
-                        <p id="voice-labeled-help" class="invoice-help"><?= ($portalLanguage ?? 'sv') === 'en' ? 'You can dictate several fields in Swedish: “Kund Laxå kommun, referens Centralskolan, artikel glasreparation, antal två stycken, kostnad 750 kr styck”. Customer and reference stay separate from the description and require review. Correct misheard names; the app cannot recover names the speech service misheard.' : 'Du kan säga flera fält: ”Kund Laxå kommun, referens Centralskolan, artikel glasreparation, antal två stycken, kostnad 750 kr styck”. Kund och referens hålls skilda från beskrivningen och ska granskas. Rätta felhörda namn; appen kan inte återskapa namn som rösttjänsten hört fel.' ?></p>
+                        <p id="voice-labeled-help" class="invoice-help"><?= ($portalLanguage ?? 'sv') === 'en' ? 'You can dictate several fields in Swedish: “Kund Laxå kommun, referens Centralskolan, artikel glasreparation, antal två stycken, kostnad 750 kr styck”. Customer and reference stay separate from the description and require review. Correct misheard names; the app cannot recover names the speech service misheard. You can also dictate several lines in one go: “glasreparation 750,01 kr, miljöavgift 750,01 kr, körbilavgift 750 kr” creates one line per item.' : 'Du kan säga flera fält: ”Kund Laxå kommun, referens Centralskolan, artikel glasreparation, antal två stycken, kostnad 750 kr styck”. Kund och referens hålls skilda från beskrivningen och ska granskas. Rätta felhörda namn; appen kan inte återskapa namn som rösttjänsten hör fel. Du kan också diktera flera rader i ett slag: ”glasreparation 750,01 kr, miljöavgift 750,01 kr, körbilavgift 750 kr” skapar en rad per post.' ?></p>
                         <button type="button" class="btn btn-outline" id="voice-parse"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Interpret text' : 'Tolka text' ?></button>
                         <button type="button" class="btn btn-main" id="voice-apply"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Apply suggestion' : 'Använd förslaget' ?></button>
                         <button type="button" class="btn btn-outline" id="voice-clear"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Clear proposal' : 'Rensa förslag' ?></button>
@@ -3489,6 +3489,49 @@ $activeDiagnosticErrors = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPr
             customerSnapshot = customerContext();
         }
 
+        // Apply a multi-row dictation: several comma-separated priced items
+        // become separate invoice rows, and an optional customer/reference
+        // header is written to the record fields.
+        function applyMultiRows(parsed, isAuto) {
+            var rows = (parsed && parsed.rows) || [];
+            if (rows.length < 2) return false;
+            var valid = rows.filter(function (row) {
+                return row.name && /^\d+(?:[.,]\d{1,2})?$/.test(row.qty || '') && Object.prototype.hasOwnProperty.call(invoiceUnitOptions || {}, row.unit) && /^\d+(?:[.,]\d{1,2})?$/.test(row.price || '');
+            });
+            if (valid.length < 2) {
+                status.textContent = voiceMessage(invMsg('Flera rader uppfattades, men inte alla kunde tolkas säkert. Granska texten och tolka igen.', 'Several lines were understood, but not all could be interpreted safely. Review the text and interpret again.'), 'Several lines were understood, but not all could be interpreted safely. Review the text and interpret again.');
+                return false;
+            }
+            var previousParty = { customer: customerInput.value, reference: document.getElementById('invoice-reference').value, id: customerRegister ? customerRegister.value : '' };
+            var added = [];
+            for (var i = 0; i < valid.length; i++) {
+                var row = addRow(valid[i].name, valid[i].qty, valid[i].price, valid[i].unit);
+                if (row) added.push(row);
+            }
+            if (added.length < 2) {
+                status.textContent = voiceMessage(invMsg('Högst tillåtet antal rader har nåtts. Lägg till raderna manuellt.', 'The maximum number of lines has been reached. Add the lines manually.'), 'The maximum number of lines has been reached. Add the lines manually.');
+                return false;
+            }
+            if (parsed.hasCustomer || parsed.hasReference) {
+                writeParty({ customer: parsed.customer, reference: parsed.reference, id: '' });
+                customerContextChanged = false;
+            }
+            lastApplied = { undo: function () {
+                var ok = true;
+                added.forEach(function (r) { if (r.isConnected) r.remove(); else ok = false; });
+                if (parsed.hasCustomer || parsed.hasReference) writeParty(previousParty);
+                if (ok) { updateRowControls(); recalculate(); refreshPriceHistory(); form.dispatchEvent(new Event('input', { bubbles: true })); }
+                return ok;
+            } };
+            closeArticleChoices();
+            if (numericSuggestions) numericSuggestions.hidden = true;
+            var count = added.length;
+            status.textContent = count + (count === 1 ? voiceMessage(' rad lades till. Granska den innan du sparar underlaget.', ' line was added. Review it before saving the record.') : voiceMessage(' rader lades till. Granska dem innan du sparar underlaget.', ' lines were added. Review them before saving the record.'));
+            if (isAuto) status.textContent = voiceMessage(invMsg('Raden lades till automatiskt. Kontrollera antal, enhet och pris före sparning.', 'The line was added automatically. Check quantity, unit and price before saving.'), 'The line was added automatically. Check quantity, unit and price before saving.').replace('Raden', String(count) + ' rader');
+            if (advanceAfterApproval) { advanceAfterApproval = false; nextVoiceRow(); }
+            return true;
+        }
+
         if (!transcript || !target || !status || !start || !window.InvoiceVoice) return;
         var voiceProfile = null;
         var voiceObservation = null;
@@ -3990,11 +4033,24 @@ $activeDiagnosticErrors = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPr
             lastApplied = null; lastRowFingerprint = null; status.textContent = <?= json_encode(($portalLanguage ?? 'sv') === 'en' ? "The last application was undone." : "Senaste användningen ångrades.", JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>; return true;
         }
         document.getElementById('voice-undo').addEventListener('click', function () { if (!undoApplied()) status.textContent = <?= json_encode(($portalLanguage ?? 'sv') === 'en' ? "There is nothing to undo." : "Det finns ingen användning att ångra.", JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>; });
+        var multiRowParseHandled = false;
         function parse() {
+            multiRowParseHandled = false;
             recoveryAwaitingReview = false;
             customerContextChanged = false; // Explicit interpretation or a fresh completed dictation.
             if (target.value !== 'row') return;
             prepareParty(transcript.value);
+            // Multiple comma-separated priced items become separate rows.
+            if (applyMultiRows(window.InvoiceVoice.parseRows(transcript.value), false)) {
+                multiRowParseHandled = true;
+                transcript.value = '';
+                name.value = ''; qty.value = ''; unit.value = ''; price.value = '';
+                transcriptNeedsParsing = false;
+                advanceAfterApproval = false;
+                previewPending = false;
+                refreshUncertainty();
+                return;
+            }
             var row = window.InvoiceVoice.parseRow(transcript.value);
             closeArticleChoices();
             var exact = fixedNameMatches(row.name);
@@ -4098,8 +4154,13 @@ $activeDiagnosticErrors = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPr
             var ending = target.value === 'row' ? text.trim().replace(/[.!?,;:]+$/, '').trim().match(/^(.+?)[\s,;:.!?]+(?:punkt|nästa(?:\s+rad)?)$/i) : null;
             if (ending) {
                 var rowText = ending[1].replace(/[\s,;:.!?]+$/, '');
-                var possible = window.InvoiceVoice.parseRow(rowText);
                 var wantsNext = /nästa(?:\s+rad)?$/i.test(normalized);
+                var multi = window.InvoiceVoice.parseRows(rowText);
+                if (multi.rows.length >= 2) {
+                    priorText = transcript.value; transcript.value = rowText; multiRowParseHandled = true; parse();
+                    if (multiRowParseHandled) { advanceAfterApproval = wantsNext; return wantsNext ? 'dictated-next' : 'dictated'; }
+                }
+                var possible = window.InvoiceVoice.parseRow(rowText);
                 if (wantsNext || (possible.name && possible.qty && possible.unit && (possible.price || quantityOnlyStrict(rowText, possible)))) {
                     priorText = transcript.value; transcript.value = rowText; parse(); advanceAfterApproval = true;
                     status.textContent = voiceMessage('Granska och använd förslaget först. Därefter flyttas fokus till nästa rad.', 'Review and apply the proposal first. Focus will then move to the next row.');
@@ -4286,6 +4347,7 @@ $activeDiagnosticErrors = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPr
                     var outcome = acceptSpeech(spoken);
                     if (initialTarget !== 'row' && outcome !== true) status.textContent = voiceMessage('Granska texten innan du använder den.', 'Review the text before applying it.');
                     if (initialTarget === 'row' && (outcome === 'dictated' || outcome === 'dictated-next')) {
+                        if (multiRowParseHandled) { voiceObservation = null; return; }
                         var original = window.InvoiceVoice.parseRow(transcript.value);
                         var id = observationId();
                         voiceObservation = id ? { id: id, heard: original.name && original.qty && original.unit ? original.name : '', qty: original.qty, price: original.price, unit: original.unit } : null;

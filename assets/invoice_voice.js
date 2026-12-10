@@ -282,7 +282,103 @@
         if (result.art === '' && result.qty === '' && result.spec === '') result.art = raw.slice(0, 200);
         return result;
     }
-    var api = { parseRow: parseRow, parseDictation: parseDictation, parseProtocolRow: parseProtocolRow, number: number, setParseErrorReporter: function (fn) { reportParseError = typeof fn === 'function' ? fn : null; } };
+    /*
+     * Multi-row dictation: split a comma/semicolon separated list of priced
+     * items into separate rows, for example
+     *   "glasreparation 750,01 kr, miljöavgift 750,01 kr, körbilavgift 750 kr"
+     * A decimal comma (750,01) never splits. An optional leading
+     * "kund <name> referens <ref>" header is extracted as the customer party.
+     */
+    function splitRows(raw) {
+        var out = [], current = '';
+        for (var i = 0; i < raw.length; i++) {
+            var ch = raw[i];
+            if ((ch === ',' || ch === ';') && !/\d/.test(raw[i - 1] || '') && !/\d/.test(raw[i + 1] || '')) {
+                out.push(current);
+                current = '';
+            } else {
+                current += ch;
+            }
+        }
+        out.push(current);
+        return out.map(function (part) { return part.trim(); }).filter(function (part) { return part !== ''; });
+    }
+
+    // Parse one multi-row segment: "name price kr", "name kostnad X kr",
+    // "name X kronor", optionally with an explicit "antal N" or a trailing
+    // "per <unit>" qualifier. Missing quantity defaults to 1, unit to st.
+    function parseMultiRow(segment) {
+        var result = { name: '', qty: '', unit: '', price: '' };
+        var raw = String(segment || '').trim().replace(/^(?:artikel|beskrivning)\s*:?\s*/i, '');
+        var money = raw.match(/(?:^|[\s,;])(kronor|krona|kr)(?=[\s,;]|$)/i);
+        if (!money) return result;
+        var tail = raw.slice(money.index + money[0].length).trim();
+        var perUnit = tail.match(/^(?:per|i)\s+(timmar|timme|tim|stycken|styck|st|kilometer|km|dagar|dag|meter|m|kilogram|kilo|kg)(?:n)?$/i);
+        var priceText = raw.slice(0, money.index).replace(/[\s,;:.]+$/, '').trim();
+        var label = priceText.match(/^(?:kostnad|pris(?:et)?|styckpris|kostnad\s+per\s+enhet)\s+(.+)$/i);
+        var before = label ? label[1].trim() : priceText;
+        var num = before.match(/([\d.,]+)\s*$/);
+        if (!num) return result;
+        var price = number(num[1]);
+        if (price === null) return result;
+        result.price = String(price);
+        result.name = before.slice(0, num.index).replace(/[\s,;:.]+$/, '').trim();
+        var qtyLabel = raw.match(/(?:^|[\s,;])antal(?:et)?\s*:?\s+([a-zåäö\d.,]+)/i);
+        if (qtyLabel) {
+            var q = number(qtyLabel[1]);
+            if (q !== null) result.qty = String(q);
+        } else {
+            // Quantity words or a digit + unit directly after the name:
+            // "glasreparation två stycken", "glasreparation 2 st".
+            var qtyTail = result.name.match(/\s+((?:en|ett|två|tre|fyra|fem|sex|sju|åtta|nio|tio|tjugo|trettio|fyrtio|femtio|sextio|sjuttio|åttio|nittio|\d+(?:[.,]\d+)?)(?:\s+och\s+(?:en|ett))?)\s+(timmar|timme|tim|stycken|styck|st|kilometer|km|dagar|dag|meter|m|kilogram|kilo|kg)$/i);
+            if (qtyTail) {
+                var qn = number(qtyTail[1]);
+                if (qn !== null) { result.qty = String(qn); result.unit = units[qtyTail[2].toLocaleLowerCase('sv-SE')]; result.name = result.name.slice(0, qtyTail.index).trim(); }
+            }
+        }
+        result.qty = result.qty || '1';
+        result.unit = perUnit ? units[perUnit[1].toLocaleLowerCase('sv-SE').replace(/^timmen$/, 'timme')] : 'st';
+        return result;
+    }
+
+    function parseRows(text) {
+        var party = { customer: '', reference: '', hasCustomer: false, hasReference: false, rows: [] };
+        var raw = String(text || '').trim().replace(/[.!?]+$/, '');
+        if (!raw) return party;
+        var article = /(?:^|[\s,;])(?:artikel|beskrivning)\s*:?\s+/i.exec(raw);
+        var segments = splitRows(article ? parseDictation(text).rowText : raw);
+        var rows = segments.map(parseMultiRow).filter(function (row) {
+            return row.name && row.price !== '' && row.price !== null;
+        });
+        if (rows.length >= 2) {
+            party.rows = rows;
+            if (article) {
+                var parsed = parseDictation(text);
+                party.customer = parsed.customer;
+                party.reference = parsed.reference;
+                party.hasCustomer = parsed.hasCustomer;
+                party.hasReference = parsed.hasReference;
+            } else {
+                var firstPriced = -1;
+                for (var s = 0; s < segments.length; s++) {
+                    if (parseMultiRow(segments[s]).price !== '') { firstPriced = s; break; }
+                }
+                if (firstPriced > 0) {
+                    var header = segments.slice(0, firstPriced).join(', ').replace(/^kund(?:en)?\s*:?\s+/i, '');
+                    var reference = /(?:^|[\s,;])referens(?:nummer)?\s*:?\s*/i.exec(header);
+                    party.hasCustomer = true;
+                    party.customer = (reference ? header.slice(0, reference.index) : header).replace(/[\s,;:.\u2013\u2014-]+$/, '').trim();
+                    if (reference) {
+                        party.hasReference = true;
+                        party.reference = header.slice(reference.index + reference[0].length).replace(/[\s,;:.\u2013\u2014-]+$/, '').trim();
+                    }
+                }
+            }
+        }
+        return party;
+    }
+
+    var api = { parseRow: parseRow, parseDictation: parseDictation, parseProtocolRow: parseProtocolRow, parseRows: parseRows, number: number, setParseErrorReporter: function (fn) { reportParseError = typeof fn === 'function' ? fn : null; } };
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
     if (root) root.InvoiceVoice = api;
     // Register a reporter for parse failures when the host page provides one,
