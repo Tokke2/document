@@ -1675,31 +1675,17 @@ $activeDiagnosticErrors = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPr
                     </details>
 
                     <?php if ($invoiceCustomerOptions): ?>
-                        <details class="invoice-register" open>
-                            <summary>Välj kund och referens från Kundregistret (valfritt)</summary>
-                            <div class="invoice-register-body">
-                                <div class="invoice-register-field">
-                                    <label for="invoice-customer-select"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Select customer' : 'Välj kund' ?></label>
-                                    <select id="invoice-customer-select">
-                                        <option value=""><?= ($portalLanguage ?? 'sv') === 'en' ? 'Select customer…' : 'Välj kund…' ?></option>
-                                        <?php foreach ($invoiceCustomerOptions as $invoiceCustomerOption): ?>
-                                            <?php $invoiceReferenceJson = json_encode($invoiceCustomerOption['references'], JSON_UNESCAPED_UNICODE | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP | JSON_HEX_TAG); ?>
-                                            <option value="<?= h($invoiceCustomerOption['id']) ?>" data-name="<?= h($invoiceCustomerOption['name']) ?>" data-references="<?= h(is_string($invoiceReferenceJson) ? $invoiceReferenceJson : '[]') ?>" <?= $invoiceCustomerOption['id'] === $invoiceCustomerSelectionId ? 'selected' : '' ?>><?= h($invoiceCustomerOption['name']) ?></option>
-                                        <?php endforeach; ?>
-                                    </select>
-                                </div>
-                                <div class="invoice-register-field">
-                                    <label for="invoice-customer-reference-select"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Select reference' : 'Välj referens' ?></label>
-                                    <select id="invoice-customer-reference-select" data-current-reference="<?= h($invoiceCurrentReference) ?>" <?= $invoiceCustomerSelectionId === '' ? 'disabled' : '' ?>>
-                                        <option value=""><?= $invoiceCustomerSelectionId === '' ? ($portalLanguage ?? 'sv') === 'en' ? 'Choose a customer first' : 'Välj kund först' : 'Utan referens' ?></option>
-                                    </select>
-                                </div>
-                            </div>
-                            <p class="invoice-help invoice-register-help">Välj först kunden; därefter visas kundens referenser. Valen fyller i kund- och referensfälten ovan. Du kan också skriva i fälten manuellt.</p>
-                        </details>
-                    <?php else: ?>
-                        <div class="invoice-register invoice-register-empty">
-                            <p>Inga kunder finns i Kundregistret ännu. <?= empty($portalIsScopedPwa) ? '<a href="?tab=invoice&amp;invoice_view=customers">Öppna Kundregistret</a> för att lägga till en kund.' : 'Lägg till kunden i Kundregistret via portalens vanliga kundvy.' ?></p>
+                        <div class="invoice-register-hidden" aria-hidden="true">
+                            <select id="invoice-customer-select" tabindex="-1" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0;">
+                                <option value=""><?= ($portalLanguage ?? 'sv') === 'en' ? 'Select customer…' : 'Välj kund…' ?></option>
+                                <?php foreach ($invoiceCustomerOptions as $invoiceCustomerOption): ?>
+                                    <?php $invoiceReferenceJson = json_encode($invoiceCustomerOption['references'], JSON_UNESCAPED_UNICODE | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP | JSON_HEX_TAG); ?>
+                                    <option value="<?= h($invoiceCustomerOption['id']) ?>" data-name="<?= h($invoiceCustomerOption['name']) ?>" data-references="<?= h(is_string($invoiceReferenceJson) ? $invoiceReferenceJson : '[]') ?>" <?= $invoiceCustomerOption['id'] === $invoiceCustomerSelectionId ? 'selected' : '' ?>><?= h($invoiceCustomerOption['name']) ?></option>
+                                <?php endforeach; ?>
+                            </select>
+                            <select id="invoice-customer-reference-select" data-current-reference="<?= h($invoiceCurrentReference) ?>" <?= $invoiceCustomerSelectionId === '' ? 'disabled' : '' ?> tabindex="-1" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0;">
+                                <option value=""><?= $invoiceCustomerSelectionId === '' ? ($portalLanguage ?? 'sv') === 'en' ? 'Choose a customer first' : 'Välj kund först' : 'Utan referens' ?></option>
+                            </select>
                         </div>
                     <?php endif; ?>
                 </section>

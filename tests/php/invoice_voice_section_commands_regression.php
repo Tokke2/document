@@ -48,7 +48,7 @@ $assert(str_contains($invoice, '.invoice-section { margin-top: 24px; }'), 'mobil
 
 // Step 1 must be simple: one row for the customer, one row for the reference.
 $step1 = '';
-if (preg_match('/<section class="invoice-section" aria-labelledby="invoice-customer-heading" data-invoice-step="1">[\s\S]*?<details class="invoice-register"/', $invoice, $m)) $step1 = $m[0];
+if (preg_match('/<section class="invoice-section" aria-labelledby="invoice-customer-heading" data-invoice-step="1">[\s\S]*?<\/section>/', $invoice, $m)) $step1 = $m[0];
 $assert($step1 !== '', 'step 1 section must exist');
 $assert(substr_count($step1, 'name="i[customer]"') === 1, 'step 1 must have exactly one customer row');
 $assert(substr_count($step1, 'name="i[ref]"') === 1, 'step 1 must have exactly one reference row');
@@ -56,6 +56,8 @@ $assert(substr_count($step1, 'name="i[description]"') === 1, 'step 1 must keep e
 $assert(preg_match('/<details class="invoice-more-fields">/', $step1) === 1, 'step 1 must keep other details in a collapsed details panel');
 $assert(str_contains($step1, 'id="invoice-description"'), 'the description field must stay reachable for the “text” command');
 $assert(str_contains($step1, 'följer med från kundfliken'), 'the customer help must say the other customer details follow from the customer tab');
+$assert(str_contains($step1, 'invoice-register-hidden'), 'step 1 must have hidden register selects for voice matching without a visible duplicate section');
+$assert(!str_contains($step1, 'Välj kund och referens från Kundregistret'), 'step 1 must not show a visible duplicate customer dropdown section');
 
 // Autoscroll fix: step changes focus without scrolling the page.
 $assert(str_contains($invoice, 'heading.focus({ preventScroll: true })'), 'step heading focus must not autoscroll');

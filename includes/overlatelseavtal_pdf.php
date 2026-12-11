@@ -61,10 +61,6 @@ function overlatelseavtal_field_map_for(string $bolag): array
                 'namn' => ['label' => 'Namn', 'field' => 'namn_adress', 'kind' => 'line', 'x_mm' => 26.2, 'top_mm' => 48.0, 'width_mm' => 100.0, 'height_mm' => 8.0, 'font_pt' => 8.5, 'page' => 1],
                 'personnr' => ['label' => 'Personnummer', 'field' => 'person_orgnr', 'kind' => 'line', 'x_mm' => 40.9, 'top_mm' => 52.2, 'width_mm' => 80.0, 'height_mm' => 8.0, 'font_pt' => 8.5, 'page' => 1],
             ],
-            'verkstad' => [
-                'foretagsnamn' => ['label' => 'F\xf6retagsnamn', 'field' => 'company_name', 'kind' => 'line', 'x_mm' => 39.5, 'top_mm' => 64.9, 'width_mm' => 80.0, 'height_mm' => 8.0, 'font_pt' => 8.5, 'page' => 1],
-                'organisationsnummer' => ['label' => 'Organisationsnummer', 'field' => 'company_orgnr', 'kind' => 'line', 'x_mm' => 51.5, 'top_mm' => 69.1, 'width_mm' => 60.0, 'height_mm' => 8.0, 'font_pt' => 8.5, 'page' => 1],
-            ],
             'fordon' => [
                 'forsakringsnummer' => ['label' => 'F\xf6rs\xe4kringsnummer', 'field' => 'forsakringsnummer', 'kind' => 'line', 'x_mm' => 48.1, 'top_mm' => 86.1, 'width_mm' => 60.0, 'height_mm' => 8.0, 'font_pt' => 8.5, 'page' => 1],
                 'skadenummer' => ['label' => 'Skadenummer', 'field' => 'skadenummer', 'kind' => 'line', 'x_mm' => 39.7, 'top_mm' => 90.3, 'width_mm' => 60.0, 'height_mm' => 8.0, 'font_pt' => 8.5, 'page' => 1],
