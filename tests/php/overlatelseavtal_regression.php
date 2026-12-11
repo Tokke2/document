@@ -120,13 +120,13 @@ $thMap = overlatelseavtal_field_map_for('trygg-hansa');
 $lfMap = overlatelseavtal_field_map_for('lansforsakringar');
 $check(isset($thMap['kund']['namn']['field']) && $thMap['kund']['namn']['field'] === 'namn_adress', 'TH map fills namn_adress');
 $check(isset($thMap['kund']['personnr']['field']) && $thMap['kund']['personnr']['field'] === 'person_orgnr', 'TH map fills person_orgnr');
-$check(!isset($thMap['verkstad']), 'TH map has no verkstad section (company fields not printed on PDF)');
-$check(!isset($thMap['verkstad']), 'TH map has no verkstad orgnr (company fields not printed on PDF)');
+$check(isset($thMap['verkstad']['foretagsnamn']['field']) && $thMap['verkstad']['foretagsnamn']['field'] === 'company_name', 'TH map fills company_name on Företagsnamn line');
+$check(isset($thMap['verkstad']['organisationsnummer']['field']) && $thMap['verkstad']['organisationsnummer']['field'] === 'company_orgnr', 'TH map fills company_orgnr on Organisationsnummer line');
 $check(isset($thMap['fordon']['regnr']['field']) && $thMap['fordon']['regnr']['field'] === 'regnr', 'TH map fills regnr');
 $check(isset($thMap['fordon']['skadenummer']['field']) && $thMap['fordon']['skadenummer']['field'] === 'skadenummer', 'TH map fills skadenummer');
 $check(!isset($thMap['avtal']) || !isset($thMap['avtal']['avtalsdatum']), 'TH map has no avtalsdatum (template has no date field)');
 $check(isset($thMap['signatur']['signature_png']) && ($thMap['signatur']['signature_png']['kind'] ?? '') === 'image', 'TH signature_png is an image');
-$check(isset($thMap['signatur']['signature_date']['field']) && $thMap['signatur']['signature_date']['field'] === 'signature_date', 'TH signature_date filled');
+$check(!isset($thMap['signatur']['signature_date']), 'TH map has no signature_date (template has no date field)');
 $thCoordsOk = true;
 foreach ($thMap as $section) {
     if (!is_array($section)) { $thCoordsOk = false; break; }
