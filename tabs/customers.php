@@ -835,6 +835,14 @@ $tc_actions_ready = $tc_data_ready && $tc_csrf_ready;
                 <input class="tc-search" id="tc-customer-search" type="search" placeholder="Sök kunder…" autocomplete="off" aria-controls="tc-customer-list">
             </label>
             <div class="pvn-host" data-voice-nav="customers"></div>
+            <details class="tc-voice-register">
+                <summary><?= ($portalLanguage ?? 'sv') === 'en' ? 'Add a customer with voice' : 'Lägg till kund med röst' ?></summary>
+                <div class="tc-voice-register-body">
+                    <p class="tc-panel-help"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Say a customer name, then say “referens” and the reference. Say “slut” to finish. The entry appears in the form below for review before saving.' : 'Säg ett kundnamn, säg sedan ”referens” och referensen. Säg ”slut” för att avsluta. Inmatningen dyker upp i formuläret nedan för granskning innan sparande.' ?></p>
+                    <p id="tc-voice-status" role="status" aria-live="polite"></p>
+                    <p id="tc-voice-offline-hint" class="tc-panel-help" hidden><?= ($portalLanguage ?? 'sv') === 'en' ? 'Voice input needs the network. Write the name and reference in the fields below instead.' : 'Röstinmatning kräver nätverk. Skriv namn och referens i fälten nedan istället.' ?></p>
+                </div>
+            </details>
         </div>
 
         <p class="tc-results-meta" aria-live="polite"><span id="tc-visible-count"><?= count($tc_customers) ?></span> av <?= count($tc_customers) ?> kunder visas</p>
@@ -1045,6 +1053,100 @@ $tc_actions_ready = $tc_data_ready && $tc_csrf_ready;
         });
 
         updateReferenceButtons();
+    }
+
+    // Del 2 #21: register a customer with voice. Dictation fills the name
+    // and reference fields for review before saving — nothing is saved
+    // automatically. The network check mirrors the invoice voice panel.
+    var tcVoicePanel = document.querySelector('.tc-voice-register');
+    var tcVoiceStatus = document.getElementById('tc-voice-status');
+    var tcVoiceOffline = document.getElementById('tc-voice-offline-hint');
+    var tcVoiceEnglish = <?= ($portalLanguage ?? 'sv') === 'en' ? 'true' : 'false' ?>;
+    var tcVoiceName = document.getElementById('tc-name');
+    var tcVoiceReferenceRow = document.querySelector('.tc-reference-row input[name="references[]"]');
+    if (tcVoicePanel && tcVoiceStatus) {
+        tcVoicePanel.addEventListener('toggle', function () {
+            if (!tcVoicePanel.open) { tcVoiceStatus.textContent = ''; if (tcVoiceOffline) tcVoiceOffline.hidden = true; return; }
+            tcVoiceStatus.textContent = '';
+            if (typeof navigator.onLine === 'boolean' && navigator.onLine === false) {
+                tcVoiceStatus.textContent = (tcVoiceEnglish)
+                    ? 'No network connection. Voice input needs the network, but you can write the name and reference in the fields below.'
+                    : 'Ingen nätverksanslutning. Röstinmatning kräver nätverk, men du kan skriva namnet och referensen i fälten nedan.';
+                if (tcVoiceOffline) tcVoiceOffline.hidden = false;
+                return;
+            }
+            if (typeof window.SpeechRecognition === 'undefined' && typeof window.webkitSpeechRecognition === 'undefined') {
+                tcVoiceStatus.textContent = (tcVoiceEnglish)
+                    ? 'Speech recognition is not supported here. Write the name and reference in the fields below instead.'
+                    : 'Röstigenkänning stöds inte här. Skriv namnet och referensen i fälten nedan istället.';
+                if (tcVoiceOffline) tcVoiceOffline.hidden = false;
+                return;
+            }
+            var VoiceEngine = window.SpeechRecognition || window.webkitSpeechRecognition;
+            if (typeof VoiceEngine !== 'function') return;
+            var recognition = new VoiceEngine();
+            recognition.lang = 'sv-SE';
+            recognition.interimResults = false;
+            recognition.maxAlternatives = 1;
+            var capturedName = '';
+            var capturingReference = false;
+            recognition.onresult = function (event) {
+                var heard = String(event.results[0][0].transcript || '').trim();
+                if (capturingReference) {
+                    if (tcVoiceReferenceRow) tcVoiceReferenceRow.value = heard;
+                    tcVoiceStatus.textContent = (tcVoiceEnglish)
+                        ? 'Reference added to the form. Say another reference, “slut” to finish, or save the customer.'
+                        : 'Referensen tillfördes formuläret. Säg ytterligare referens, ”slut” för att avsluta, eller spara kunden.';
+                    return;
+                }
+                capturedName = heard;
+                if (tcVoiceName) tcVoiceName.value = heard;
+                tcVoiceStatus.textContent = (tcVoiceEnglish)
+                    ? 'Name added. Say “referens” followed by the reference, or “slut” to finish.'
+                    : 'Namn tillfördes. Säg ”referens” och referensen, eller ”slut” för att avsluta.';
+            };
+            recognition.onerror = function () {
+                tcVoiceStatus.textContent = (tcVoiceEnglish)
+                    ? 'Voice input could not be started. Write the name and reference in the fields below.'
+                    : 'Röstinmatningen kunde inte startas. Skriv namnet och referensen i fälten nedan.';
+            };
+            recognition.onend = function () {
+                tcVoiceStatus.textContent = (tcVoiceEnglish)
+                    ? 'Listening stopped. Check the entries in the form and save the customer.'
+                    : 'Lyssningen avbröts. Kontrollera inmatningen i formuläret och spara kunden.';
+            };
+            var lower = ' ';
+            tcVoicePanel.addEventListener('toggle', function handleToggle() {
+                if (!tcVoicePanel.open) { recognition.stop(); tcVoicePanel.removeEventListener('toggle', handleToggle); return; }
+                try { recognition.start(); } catch (error) { /* already listening */ }
+            }, { once: false });
+            // Simple phrase detection: when the user says "referens" during
+            // listening, switch to reference capture on the next result.
+            var detectCommand = function (text) {
+                var normalized = String(text || '').toLocaleLowerCase('sv-SE');
+                if (/^referens(?:en|en\s|nummer)?\b/.test(normalized)) { capturingReference = true; return true; }
+                if (normalized === 'slut' || normalized === 'färdigt') { recognition.stop(); return true; }
+                return false;
+            };
+            recognition.onresult = (function (original) {
+                return function (event) {
+                    var heard = String(event.results[0][0].transcript || '').trim();
+                    if (detectCommand(heard)) {
+                        if (/^referens/.test(heard.toLocaleLowerCase('sv-SE'))) {
+                            tcVoiceStatus.textContent = (tcVoiceEnglish)
+                                ? 'Say the reference now.'
+                                : 'Säg nu referensen.';
+                        } else {
+                            tcVoiceStatus.textContent = (tcVoiceEnglish)
+                                ? 'Listening stopped. Check the entries and save the customer.'
+                                : 'Lyssningen avbröts. Kontrollera inmatningen och spara kunden.';
+                        }
+                        return;
+                    }
+                    original(event);
+                };
+            })(recognition.onresult);
+        });
     }
 })();
 </script>

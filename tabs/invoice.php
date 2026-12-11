@@ -767,6 +767,18 @@ $activeDiagnosticErrors = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPr
     .invoice-smtp-lock-panel { margin-top:14px; padding:13px 14px; border:1px solid #b9d9df; border-radius:11px; background:#eff8f9; }
     .invoice-smtp-lock-panel p { margin:5px 0 10px; color:var(--inv-muted); font-size:.88rem; }
     .invoice-smtp-lock-panel .invoice-smtp-pin { max-width:230px; }
+    .invoice-dashboard { margin-top:18px; padding:18px; border:1px solid #e0eaed; border-radius:14px; background:#fff; }
+    .invoice-dashboard h3 { margin:0 0 14px; font-size:1.05rem; }
+    .invoice-dashboard-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; }
+    .invoice-dashboard-card { min-width:0; padding:14px; border:1px solid #e0eaed; border-radius:12px; background:#f7fafb; display:flex; flex-direction:column; gap:4px; }
+    .invoice-dashboard-card.is-warning { border-color:#e5c37a; background:#fdf6e8; }
+    .invoice-dashboard-card.is-error { border-color:#d98a8a; background:#fdf0f0; }
+    .invoice-dashboard-label { color:var(--inv-muted); font-size:.78rem; font-weight:750; text-transform:uppercase; letter-spacing:.02em; }
+    .invoice-dashboard-value { font-size:1.7rem; line-height:1.1; }
+    .invoice-dashboard-hint { color:var(--inv-muted); font-size:.78rem; }
+    .invoice-dashboard-link { font-size:.82rem; color:var(--inv-brand-dark); }
+    .invoice-dashboard-alert { margin-top:14px; padding:12px 14px; border-radius:10px; background:#fdf6e8; border:1px solid #e5c37a; }
+    .invoice-dashboard-alert.is-ok { background:#edf8f1; border-color:#c7e5d6; }
     .invoice-debug-list { display:grid; gap:12px; margin-top:18px; }
     .invoice-debug-card { min-width:0; padding:15px; border:1px solid #e0eaed; border-radius:14px; background:#fff; }
     .invoice-debug-card h3 { margin:0; font-size:1rem; }
@@ -1086,6 +1098,14 @@ $activeDiagnosticErrors = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPr
     .invoice-review-item-calculation { color:var(--inv-muted); font-size:.86rem; line-height:1.4; }
     .invoice-review-item-total { grid-column:2; grid-row:1 / span 2; align-self:center; color:var(--inv-ink); font-size:.95rem; font-weight:800; white-space:nowrap; }
     .invoice-review-note { margin:12px 0 0; color:var(--inv-muted); font-size:.9rem; line-height:1.5; }
+    .invoice-checklist { margin-top:16px; padding:14px 16px; border:1px solid var(--inv-line); border-radius:12px; background:#fff; }
+    .invoice-checklist h4 { margin:0 0 10px; font-size:1rem; }
+    .invoice-checklist ul { display:grid; gap:8px; margin:0; padding:0; list-style:none; }
+    .invoice-checklist li { display:flex; align-items:center; gap:10px; font-size:.9rem; }
+    .invoice-checklist-dot { width:12px; height:12px; border-radius:50%; border:2px solid #c7d5db; flex:0 0 auto; }
+    .invoice-checklist li.is-done .invoice-checklist-dot { background:#3f9d6f; border-color:#3f9d6f; }
+    .invoice-checklist li.is-done { color:var(--inv-muted); }
+    .invoice-checklist li.is-missing .invoice-checklist-dot { background:#d98a8a; border-color:#d98a8a; }
     .invoice-review-validation { margin:12px 0 0; padding:11px 13px; border:1px solid #d9e5e3; border-radius:10px; background:#f0f8f4; color:#28564e; font-size:.85rem; font-weight:650; line-height:1.45; }
     .invoice-review-validation:empty { display:none; }
     .invoice-review-validation.is-warning { border-color:#f0d9a8; background:#fdf6e9; color:#7a5310; }
@@ -1552,6 +1572,8 @@ $activeDiagnosticErrors = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPr
                             <input id="voice-party-reference" maxlength="160" list="voice-party-references" autocomplete="off">
                             <datalist id="voice-party-references"></datalist>
                             <p id="voice-party-match" class="invoice-help" role="status" aria-live="polite"></p>
+                            <button type="button" class="btn btn-outline" id="voice-party-read" hidden><?= ($portalLanguage ?? 'sv') === 'en' ? 'Read the suggestions aloud' : 'Läs upp förslagen' ?></button>
+                            <p id="voice-party-confirm-hint" class="invoice-help" hidden><?= ($portalLanguage ?? 'sv') === 'en' ? 'Say the exact customer name to confirm, or choose it in the register list.' : 'Säg det exakta kundnamnet för att bekräfta, eller välj det i registret.' ?></p>
                         </section>
                         <div class="invoice-form-grid" id="voice-row-preview">
                             <label><?= ($portalLanguage ?? 'sv') === 'en' ? 'Description' : 'Beskrivning' ?> <input id="voice-name" maxlength="200" aria-describedby="voice-uncertainty" list="invoice-article-options"></label>
@@ -1585,6 +1607,7 @@ $activeDiagnosticErrors = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPr
                         <p class="invoice-help" id="voice-proposal-help"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Say “ändra antal till tre”, “ändra pris till 750” or “läs förslaget”, then finish with “slut” or “färdigt”. Corrections only change the unapplied proposal and require review. Fixed prices cannot be changed. Reading the proposal uses the device speech service; people nearby may hear it. Sound cues are quiet, can be switched off here and may be blocked by the device.' : 'Säg ”ändra antal till tre”, ”ändra pris till 750” eller ”läs förslaget” och avsluta med ”slut” eller ”färdigt”. Rättningar ändrar bara det oanvända förslaget och ska granskas. Fasta priser kan inte ändras. Uppläsning av förslaget använder enhetens taltjänst och kan höras av personer i närheten. Ljudsignalerna är svaga, kan stängas av här och kan blockeras av enheten.' ?></p>
                         <p class="invoice-help"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Read record aloud includes the customer, reference, assignment and entered lines, not an unapplied voice proposal. Anyone nearby may hear it. The device speech service may process the text.' : 'Läs upp underlaget omfattar kund, referens, uppdrag och inmatade rader, inte ett oanvänt röstförslag. Personer i närheten kan höra. Enhetens taltjänst kan behandla texten.' ?></p>
                         <p id="voice-status" role="status" aria-live="polite"></p>
+                        <p id="voice-offline-hint" class="invoice-help invoice-offline-hint" role="status" hidden><?= ($portalLanguage ?? 'sv') === 'en' ? 'Voice input needs the network. Write the text in the field below and choose Interpret text to continue without a connection.' : 'Röstinmatning kräver nätverk. Skriv texten i fältet nedan och välj Tolka text för att fortsätta utan anslutning.' ?></p>
                         <p id="voice-live-commands" class="invoice-help" hidden><?= ($portalLanguage ?? 'sv') === 'en' ? 'Finish recording by saying “slut” or “färdigt”. Other commands: ”kund” · ”text” · ”artikel” · ”nästa” · ”repetera” · ”ändra antal till tre” · ”ändra pris till 750” · ”läs förslaget” · ”ny rad” · ”rad 2” · ”läs upp underlaget” · ”ångra senaste” · ”rensa” · ”avbryt”.' : 'Avsluta inspelningen med ”slut” eller ”färdigt”. Andra kommandon: ”kund” · ”text” · ”artikel” · ”nästa” · ”repetera” · ”ändra antal till tre” · ”ändra pris till 750” · ”läs förslaget” · ”ny rad” · ”rad 2” · ”läs upp underlaget” · ”ångra senaste” · ”rensa” · ”avbryt”.' ?></p>
                     </div>
                 </details>
@@ -1818,6 +1841,17 @@ $activeDiagnosticErrors = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPr
                     <div class="invoice-review-lines">
                         <h4><?= ($portalLanguage ?? 'sv') === 'en' ? 'Work and materials' : 'Arbete och material' ?></h4>
                         <ul id="invoice-review-items"></ul>
+                    </div>
+                    <div class="invoice-checklist" aria-labelledby="invoice-checklist-heading">
+                        <h4 id="invoice-checklist-heading"><?= ($portalLanguage ?? 'sv') === 'en' ? "Today's checklist" : 'Dagens checklist' ?></h4>
+                        <ul id="invoice-checklist">
+                            <li data-checklist="customer"><span class="invoice-checklist-dot"></span><span class="invoice-checklist-text"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Customer and company entered' : 'Kund och företag angivna' ?></span></li>
+                            <li data-checklist="date"><span class="invoice-checklist-dot"></span><span class="invoice-checklist-text"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Record date set' : 'Underlagsdatum angett' ?></span></li>
+                            <li data-checklist="lines"><span class="invoice-checklist-dot"></span><span class="invoice-checklist-text"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Work and materials added' : 'Arbete och material tillagda' ?></span></li>
+                            <li data-checklist="price"><span class="invoice-checklist-dot"></span><span class="invoice-checklist-text"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Quantity and price on every line' : 'Antal och pris på varje rad' ?></span></li>
+                            <li data-checklist="description"><span class="invoice-checklist-dot"></span><span class="invoice-checklist-text"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Description reviewed' : 'Beskrivning granskad' ?></span></li>
+                            <li data-checklist="ready"><span class="invoice-checklist-dot"></span><span class="invoice-checklist-text"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Ready to save' : 'Redo att spara' ?></span></li>
+                        </ul>
                     </div>
                     <p class="invoice-review-validation" id="invoice-review-validation" role="status" aria-live="polite"></p>
                     <p class="invoice-review-note">Det här är fortfarande ett fakturaunderlag, inte en faktura. Det skickas inte till kunden.</p>
@@ -2326,8 +2360,53 @@ $activeDiagnosticErrors = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPr
                 </div>
                 <span class="invoice-admin-badge">Admin</span>
             </header>
+            <?php if (is_array($activeDiagnosticErrors) || is_array($diagnosticEntries)): ?>
+                <?php
+                $dashboardUnresolved = is_array($activeDiagnosticErrors) ? count($activeDiagnosticErrors) : 0;
+                $dashboardRecent = is_array($diagnosticEntries) ? count($diagnosticEntries) : 0;
+                $dashboardUnresolvedCritical = 0;
+                if (is_array($activeDiagnosticErrors)) {
+                    foreach ($activeDiagnosticErrors as $dashError) {
+                        if (in_array((string) ($dashError['type'] ?? ''), ['php_fatal', 'uncaught_exception'], true)) $dashboardUnresolvedCritical++;
+                    }
+                }
+                ?>
+                <section class="invoice-dashboard" aria-labelledby="invoice-dashboard-heading">
+                    <h3 id="invoice-dashboard-heading">Översikt</h3>
+                    <div class="invoice-dashboard-grid">
+                        <div class="invoice-dashboard-card<?= $dashboardUnresolved > 0 ? ' is-warning' : '' ?>">
+                            <span class="invoice-dashboard-label"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Unresolved errors' : 'Oåtgärdade fel' ?></span>
+                            <strong class="invoice-dashboard-value"><?= $dashboardUnresolved ?></strong>
+                            <a class="invoice-dashboard-link" href="?tab=invoice&amp;invoice_view=debug<?= $invoiceContextHtml ?>#invoice-debug-active"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Open the error log' : 'Öppna felloggen' ?></a>
+                        </div>
+                        <div class="invoice-dashboard-card<?= $dashboardUnresolvedCritical > 0 ? ' is-error' : '' ?>">
+                            <span class="invoice-dashboard-label"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Critical unresolved' : 'Kritiska oåtgärdade' ?></span>
+                            <strong class="invoice-dashboard-value"><?= $dashboardUnresolvedCritical ?></strong>
+                            <span class="invoice-dashboard-hint"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Fatal or uncaught errors' : 'Fatala eller ohanterade fel' ?></span>
+                        </div>
+                        <div class="invoice-dashboard-card">
+                            <span class="invoice-dashboard-label"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Logged in the last 30 days' : 'Loggade de senaste 30 dagarna' ?></span>
+                            <strong class="invoice-dashboard-value"><?= $dashboardRecent ?></strong>
+                            <span class="invoice-dashboard-hint"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Latest entries in the log' : 'Senaste poster i loggen' ?></span>
+                        </div>
+                    </div>
+                    <?php if ($dashboardUnresolved > 0): ?>
+                        <?php $dashAlertUnit = ($dashboardUnresolved === 1) ? (($portalLanguage ?? 'sv') === 'en' ? 'error is' : 'fel är') : (($portalLanguage ?? 'sv') === 'en' ? 'errors are' : 'fel är'); ?>
+                        <?php $dashAlertTail = (($portalLanguage ?? 'sv') === 'en') ? 'still open in the error log.' : 'öppna i felloggen.'; ?>
+                        <div class="invoice-dashboard-alert" role="alert">
+                            <strong><?= $dashboardUnresolvedCritical > 0 ? (($portalLanguage ?? 'sv') === 'en' ? 'Critical errors need attention' : 'Kritiska fel behöver åtgärd') : (($portalLanguage ?? 'sv') === 'en' ? 'Unresolved errors need attention' : 'Oåtgärdade fel behöver åtgärd') ?>:</strong>
+                            <span><?= $dashboardUnresolved . ' ' . $dashAlertUnit . ' ' . $dashAlertTail ?></span>
+                        </div>
+                    <?php else: ?>
+                        <div class="invoice-dashboard-alert is-ok">
+                            <strong><?= ($portalLanguage ?? 'sv') === 'en' ? 'All clear' : 'Allt klart' ?></strong>
+                            <span><?= ($portalLanguage ?? 'sv') === 'en' ? 'No unresolved errors in the log.' : 'Inga oåtgärdade fel i felloggen.' ?></span>
+                        </div>
+                    <?php endif; ?>
+                </section>
+            <?php endif; ?>
             <?php if (is_array($activeDiagnosticErrors)): ?>
-                <section class="invoice-debug-active" aria-label="Aktiva fel">
+                <section class="invoice-debug-active" aria-label="Aktiva fel" id="invoice-debug-active">
                     <h3>Aktiva fel</h3>
                     <?php if ($activeDiagnosticErrors === []): ?>
                         <p class="invoice-debug-empty">Inga aktiva fel. Nya fel dyker upp här automatiskt och tas bort när de markeras som åtgärdade.</p>
@@ -3177,7 +3256,41 @@ $activeDiagnosticErrors = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPr
             list.appendChild(empty);
         }
 
+        updateChecklist();
         updateInvoiceValidation();
+    }
+
+    // Del 1 #6: today's checklist — marks each step as done or missing so the
+    // user sees at a glance what is left before saving.
+    function updateChecklist() {
+        var checklist = document.getElementById('invoice-checklist');
+        if (!checklist) return;
+        var setState = function (key, done) {
+            var item = checklist.querySelector('[data-checklist="' + key + '"]');
+            if (!item) return;
+            item.classList.toggle('is-done', !!done);
+            item.classList.toggle('is-missing', !done);
+        };
+        var customerValue = (document.getElementById('invoice-customer') || {}).value || '';
+        var dateValue = (document.getElementById('invoice-date') || {}).value || '';
+        var descriptionValue = (document.getElementById('invoice-description') || {}).value || '';
+        setState('customer', customerValue.trim() !== '');
+        setState('date', dateValue.trim() !== '');
+        var lineStates = { hasLines: false, allPriced: true, hasAny: false };
+        Array.prototype.forEach.call(body.rows, function (row) {
+            var nameText = row.querySelector('.invoice-item-name').value.trim();
+            var qtyText = row.querySelector('.invoice-item-qty').value.trim();
+            var priceText = row.querySelector('.invoice-item-price').value.trim();
+            if (!nameText && !qtyText && !priceText) return;
+            lineStates.hasLines = true;
+            lineStates.hasAny = true;
+            if (!qtyText || !priceText) lineStates.allPriced = false;
+        });
+        setState('lines', lineStates.hasLines);
+        setState('price', lineStates.hasAny && lineStates.allPriced);
+        setState('description', true);
+        var ready = customerValue.trim() !== '' && lineStates.hasLines && lineStates.allPriced;
+        setState('ready', ready);
     }
 
     // Save-readiness summary: lists what is missing or inconsistent so the
@@ -3561,6 +3674,37 @@ $activeDiagnosticErrors = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPr
             if (resolved.reference !== partyReference.value.trim()) partyMatch.textContent += voiceMessage(' Referens som kommer att användas: ', ' Reference to apply: ') + resolved.reference;
         }
         [partyCustomer,partyReference].forEach(function (field) { field.addEventListener('input', function () { if (field === partyCustomer) partyCustomerChoice.value = ''; voiceSessionGeneration++; voiceObservation = null; stopReading(false); refreshPartyMatch(); }); });
+        var partyReadButton = document.getElementById('voice-party-read');
+        var partyConfirmHint = document.getElementById('voice-party-confirm-hint');
+        // Del 2 #5: when the customer match is ambiguous, read the suggestions
+        // aloud and let the user confirm the right one by voice.
+        function readPartySuggestions() {
+            var resolved = resolveParty(partyCustomer.value.trim(), partyReference.value.trim());
+            if (!resolved.ambiguous) return;
+            var register = document.getElementById('invoice-customer-select');
+            var names = register ? Array.prototype.filter.call(register.options, function (option) {
+                return option.value && partyMatchScore(partyKey(partyCustomer.value), partyKey(option.getAttribute('data-name'))) >= 0.5;
+            }).map(function (option) { return option.getAttribute('data-name'); }) : [];
+            if (!names.length) names = [resolved.customer];
+            var speak = function () {
+                if (!window.speechSynthesis || !window.SpeechSynthesisUtterance) { status.textContent = voiceMessage('Uppläsning stöds inte i den här webbläsaren. Välj kund i listan istället.', 'Reading aloud is not supported in this browser. Choose the customer in the list instead.'); return; }
+                stopReading(false);
+                var pieces = [voiceMessage('Fler kundträffar. Förslagen: ', 'Several customer matches. The suggestions are: ')];
+                names.forEach(function (name, index) { pieces.push(voiceMessage('Förslag ', 'Suggestion ') + (index + 1) + ': ' + name); });
+                pieces.push(voiceMessage(' Säg det exakta namnet för att bekräfta.', ' Say the exact name to confirm.'));
+                speakPieces(pieces, voiceMessage('Läser upp kundförslagen. Säg det exakta namnet för att bekräfta.', 'Reading the customer suggestions. Say the exact name to confirm.'), 'sv-SE');
+            };
+            speak();
+        }
+        if (partyReadButton) {
+            partyReadButton.addEventListener('click', readPartySuggestions);
+        }
+        if (partyConfirmHint) {
+            // Reveal the confirm hint whenever an ambiguous match is shown.
+            var originalRefresh = refreshPartyMatch;
+            refreshPartyMatch = function () { originalRefresh(); var resolved = resolveParty(partyCustomer.value.trim(), partyReference.value.trim()); partyReadButton.hidden = !resolved.ambiguous; partyConfirmHint.hidden = !resolved.ambiguous; };
+            refreshPartyMatch();
+        }
         partyCustomerChoice.addEventListener('change', function () {
             if (partyRegisterSource && partyCustomerChoice.value) {
                 var selected = Array.prototype.find.call(partyRegisterSource.options, function (option) { return option.value === partyCustomerChoice.value; });
@@ -4233,7 +4377,32 @@ $activeDiagnosticErrors = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPr
         }
         function acceptSpeech(text) {
             var normalized = text.trim().toLocaleLowerCase('sv-SE').replace(/[.!?,;:]+$/, '').trim();
+            // Del 2 #5: when the customer match is ambiguous, saying the exact
+            // registered customer name confirms that match by voice.
+            if (!partyPanel.hidden) {
+                var ambiguousResolved = resolveParty(partyCustomer.value.trim(), partyReference.value.trim());
+                if (ambiguousResolved.ambiguous && normalized.length > 1) {
+                    var register = document.getElementById('invoice-customer-select');
+                    var choice = register ? Array.prototype.find.call(register.options, function (option) {
+                        return option.value && partyKey(option.getAttribute('data-name')) === partyKey(normalized);
+                    }) : null;
+                    if (choice) {
+                        partyCustomerChoice.value = choice.value;
+                        partyCustomer.value = choice.getAttribute('data-name') || choice.textContent;
+                        voiceSessionGeneration++; voiceObservation = null; stopReading(false);
+                        refreshPartyMatch();
+                        status.textContent = voiceMessage('Kunden bekräftade med röst: ', 'Customer confirmed by voice: ') + partyCustomer.value + voiceMessage('. Granska förslaget och välj Använd förslaget.', '. Review the proposal and choose Apply suggestion.');
+                        return true;
+                    }
+                }
+            }
             if (normalized === 'läs förslaget') { document.getElementById('voice-read-proposal').click(); return true; }
+            // Del 2 #2: say "godkänn"/"approve"/"ja" to apply the reviewed voice proposal.
+            if (normalized === 'godkänn' || normalized === 'godkänn förslaget' || normalized === 'approve' || normalized === 'approve the proposal' || normalized === 'ja') {
+                if (!previewPending && !transcriptNeedsParsing) { status.textContent = voiceMessage('Inget förslag att godkänna. Diktera en rad eller välj ett fält först.', 'There is no proposal to approve. Dictate a row or choose a field first.'); return true; }
+                applyVoiceSuggestion(false);
+                return true;
+            }
             if (normalized === 'repetera') { runSectionCommand('repetera'); return true; }
             if (normalized === 'kund' || normalized === 'text' || normalized === 'artikel') { runSectionCommand(normalized); return true; }
             if (/^ändra\b/.test(normalized)) {
@@ -4386,6 +4555,16 @@ $activeDiagnosticErrors = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPr
         } else {
             start.addEventListener('click', function () {
                 if (recognition) return;
+                // Del 2 #1: voice recognition needs the network on most
+                // platforms. Offline, keep the typed-text path working and say
+                // so instead of failing silently.
+                if (typeof navigator.onLine === 'boolean' && navigator.onLine === false) {
+                    status.textContent = voiceMessage('Ingen nätverksanslutning. Röstinmatning kräver nätverk, men du kan skriva texten i röstfältet och tolka den som vanligt.', 'No network connection. Voice input needs the network, but you can type the text in the voice field and interpret it as usual.');
+                    if (voicePanel) voicePanel.open = true;
+                    var offlineHint = document.getElementById('voice-offline-hint');
+                    if (offlineHint) offlineHint.hidden = false;
+                    return;
+                }
                 if (voicePanel) voicePanel.open = true;
                 if (readStop && !readStop.hidden) { status.textContent = voiceMessage('Stoppa uppläsningen innan du startar mikrofonen.', 'Stop reading before starting the microphone.'); return; }
                 voiceSessionGeneration++;
@@ -4626,6 +4805,12 @@ $activeDiagnosticErrors = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPr
                 recalculate(); activeVoiceRow = row; destinationRow = null; refreshVoiceDestination(); previewPending = false; lastRowFingerprint = fingerprint; status.textContent = <?= json_encode(($portalLanguage ?? 'sv') === 'en' ? "The line was added. Review it before saving." : "Raden är tillagd. Granska den innan du sparar.", JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
                 if (isAuto) status.textContent = voiceMessage(invMsg('Raden lades till automatiskt. Kontrollera antal, enhet och pris före sparning.', 'The row was added automatically. Check quantity, unit and price before saving.'), 'The row was added automatically. Check quantity, unit and price before saving.');
                 if (advanceAfterApproval) { advanceAfterApproval = false; nextVoiceRow(); status.textContent = voiceMessage(invMsg('Raden är tillagd. ', 'The row was added. '), 'The row was added. ') + status.textContent; }
+                else if (mobileStepQuery && mobileStepQuery.matches) {
+                    // Del 1 #8: on mobile, auto-advance to the next row field after
+                    // approval so dictation continues without extra clicks.
+                    var nextRow = body.rows[Array.prototype.indexOf.call(body.rows, row) + 1] || addRow('', '', '', unit.value);
+                    if (nextRow) { activeVoiceRow = nextRow; destinationRow = nextRow; refreshVoiceDestination(); nextRow.querySelector('.invoice-item-name').focus({ preventScroll: true }); }
+                }
             } else if (target.value === 'catalog') {
                 var select = document.getElementById('invoice-catalog-article');
                 if (!select) { status.textContent = invMsg('Artikelkatalogen är tom.', 'The item catalogue is empty.'); return; }

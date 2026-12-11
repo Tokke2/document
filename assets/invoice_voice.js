@@ -290,10 +290,28 @@
      * "kund <name> referens <ref>" header is extracted as the customer party.
      */
     function splitRows(raw) {
+        // Split longer dictation sequences into one segment per row: comma and
+        // semicolon boundaries that do not cut through numbers, newline
+        // boundaries, and "och" when it introduces a new priced row.
         var out = [], current = '';
+        var priceAfter = function (index) {
+            return /(?:kr|kronor)\b|\d+\s*\d/.test(raw.slice(index, index + 160));
+        };
         for (var i = 0; i < raw.length; i++) {
             var ch = raw[i];
-            if ((ch === ',' || ch === ';') && !/\d/.test(raw[i - 1] || '') && !/\d/.test(raw[i + 1] || '')) {
+            var boundary = false;
+            // A comma/semicolon splits unless it is a decimal separator (the
+            // next character is a digit, e.g. "250,50"). A following space,
+            // letter or end always starts a new segment.
+            if ((ch === ',' || ch === ';') && !/\d/.test(raw[i + 1] || '')) {
+                boundary = true;
+            } else if (ch === '\n') {
+                boundary = true;
+            } else if (ch === ' ' && /och\b/i.test(raw.slice(i, i + 4))) {
+                // "och" introducing another priced row starts a new line.
+                if (priceAfter(i + 3)) boundary = true;
+            }
+            if (boundary) {
                 out.push(current);
                 current = '';
             } else {
@@ -301,7 +319,9 @@
             }
         }
         out.push(current);
-        return out.map(function (part) { return part.trim(); }).filter(function (part) { return part !== ''; });
+        return out.map(function (part) {
+            return part.replace(/^och\s+/i, '').trim();
+        }).filter(function (part) { return part !== ''; });
     }
 
     // Parse one multi-row segment: "name price kr", "name kostnad X kr",
