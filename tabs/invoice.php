@@ -678,8 +678,6 @@ $activeDiagnosticErrors = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPr
         line-height: 1.5;
     }
     .invoice-help-inline { color: var(--inv-muted); font-weight: 550; }
-    .invoice-help a.bitwarden-save-pin { color:#0b6e5a; font-weight:760; text-decoration:underline; text-underline-offset:2px; }
-    .invoice-help a.bitwarden-save-pin:hover { color:#075044; }
     .invoice-readonly-value {
         display: flex;
         min-height: 52px;
@@ -2641,9 +2639,6 @@ $activeDiagnosticErrors = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPr
                 <div class="invoice-admin-subheading">
                     <h3><?= ($portalLanguage ?? 'sv') === 'en' ? 'Create user account' : 'Skapa användarkonto' ?></h3>
                     <p>Välj en unik inloggning och en tillfällig eller överenskommen sexsiffrig PIN.</p>
-                    <?php if (function_exists('portal_pin_bitwarden_save_url')): ?>
-                        <p class="invoice-help"><a class="bitwarden-save-pin" href="<?= h(portal_pin_bitwarden_save_url('invoice-admin', $portalLanguage ?? 'sv')) ?>" rel="noopener noreferrer"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Save this PIN in Bitwarden' : 'Spara denna PIN i Bitwarden' ?></a> <?= ($portalLanguage ?? 'sv') === 'en' ? '— separate item, does not replace other PINs.' : '— separat item, ersätter inte andra PIN:er.' ?></p>
-                    <?php endif; ?>
                 </div>
                 <form method="post" action="?tab=invoice&amp;invoice_view=admin" class="invoice-admin-create-form">
                     <input type="hidden" name="action" value="invoice_admin_create_user">
@@ -2724,9 +2719,6 @@ $activeDiagnosticErrors = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPr
                 <div class="invoice-admin-subheading">
                     <h3><?= ($portalLanguage ?? 'sv') === 'en' ? 'Service report accounts' : 'Serviceprotokollkonton' ?></h3>
                     <p>Separata användarnamn och sexsiffriga PIN-koder för serviceprotokoll. Dessa konton och sessioner gäller inte Fakturaunderlaget.</p>
-                    <?php if (function_exists('portal_pin_bitwarden_save_url')): ?>
-                        <p class="invoice-help"><a class="bitwarden-save-pin" href="<?= h(portal_pin_bitwarden_save_url('protocol-admin', $portalLanguage ?? 'sv')) ?>" rel="noopener noreferrer"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Save this PIN in Bitwarden' : 'Spara denna PIN i Bitwarden' ?></a> <?= ($portalLanguage ?? 'sv') === 'en' ? '— separate item, does not replace other PINs.' : '— separat item, ersätter inte andra PIN:er.' ?></p>
-                    <?php endif; ?>
                 </div>
                 <form method="post" action="?tab=invoice&amp;invoice_view=admin" class="invoice-admin-create-form">
                     <input type="hidden" name="action" value="protocol_admin_create_user">

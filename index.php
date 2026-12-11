@@ -5596,9 +5596,6 @@ $languageLink = static function (string $language): string {
                     <button class="btn btn-main" type="submit" <?= !$csrfReady ? 'disabled' : '' ?>><?= ($portalLanguage ?? 'sv') === 'en' ? 'Create first administrator' : 'Skapa första admin' ?></button>
                 </form>
                     <p class="invoice-auth-help"><?= ($portalLanguage ?? 'sv') === 'en' ? 'This one-time step is shown only when the account list is empty. Protect the directory with Websupport password protection before making the portal available. Once the account is created, sign in with your new username and PIN.' : 'Det här engångssteget visas bara när kontolistan är tom. Skydda katalogen med Websupports lösenordsskydd innan portalen görs tillgänglig. Efter att kontot skapats loggar du in med ditt nya användarnamn och PIN.' ?></p>
-                    <?php if (function_exists('portal_pin_bitwarden_save_url')): ?>
-                        <p class="invoice-auth-help"><a class="bitwarden-save-pin" href="<?= h(portal_pin_bitwarden_save_url('invoice-admin', $portalLanguage ?? 'sv')) ?>" rel="noopener noreferrer"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Save this PIN in Bitwarden' : 'Spara denna PIN i Bitwarden' ?></a> <?= ($portalLanguage ?? 'sv') === 'en' ? '— opens Bitwarden with the item pre-filled; enter the PIN there. Saves as a separate item so it does not replace other PINs.' : '— öppnar Bitwarden med förinställd item; ange PIN:en där. Lagras som separat item så den inte ersätter andra PIN:er.' ?></p>
-                    <?php endif; ?>
             </section>
         <?php elseif ($activeTab === 'invoice' && $invoiceSetupState === 'error' && !is_array($invoiceAuthUser)): ?>
             <section class="invoice-auth-card" aria-labelledby="invoice-setup-error-title">
