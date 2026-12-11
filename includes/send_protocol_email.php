@@ -47,7 +47,7 @@ function portal_send_protocol_saved_email(array $protocol): array
         : '=?UTF-8?B?' . base64_encode($rawSubject) . '?=';
 
     $plainText = "Ett serviceprotokoll har sparats i Dokumentportalen.\n\n"
-        . "PDF-bilagan är avsedd som internt fakturaunderlag. Skapa fakturan manuellt i Fortnox.\n"
+        . "PDF-bilagan är avsedd som internt fakturaunderlag. Skapa fakturan manuellt.\n"
         . "Meddelandet skickas endast till portalens primära interna mottagare; ingen kundkopia har skickats.\n";
     if ($protocolNumber !== '') {
         $plainText .= "Protokollnummer: " . $protocolNumber . "\n";

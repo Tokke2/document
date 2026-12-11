@@ -61,4 +61,14 @@ $assert(str_contains($step1, 'följer med från kundfliken'), 'the customer help
 $assert(str_contains($invoice, 'heading.focus({ preventScroll: true })'), 'step heading focus must not autoscroll');
 $assert(str_contains($invoice, 'var moreFields = document.querySelector(\'.invoice-more-fields\');'), 'the “text” command must open the more-details panel before focusing');
 
+// Fortnox must not be branded in the app: fields are generic invoice number/date.
+$assert(!preg_match('/Fortnox fakturanummer|Fortnox-fakturanummer|Fortnox fakturadatum|i Fortnox|från Fortnox|i Fortnox\.|Fortnox-nr|Fortnox-nummer/', $invoice), 'invoice.php must not brand the invoice fields with Fortnox');
+$assert(preg_match('/>Fakturanummer<|' . preg_quote("'Fakturanummer'", '/') . '/', $invoice) === 1, 'the invoice number field must be labelled generically');
+$index = file_get_contents(__DIR__ . '/../../index.php');
+$assert(!str_contains($index, 'Fortnox-fakturanummer'), 'index.php notifications must not brand invoice fields with Fortnox');
+$search = file_get_contents(__DIR__ . '/../../includes/portal_search.php');
+$assert(!str_contains($search, "'Fortnox '"), 'global search must not brand invoice numbers with Fortnox');
+$email = file_get_contents(__DIR__ . '/../../includes/send_protocol_email.php');
+$assert(!str_contains($email, 'i Fortnox'), 'protocol email must not mention Fortnox');
+
 echo 'PASS: ' . $n . ' invoice voice section-command layout checks.' . PHP_EOL;

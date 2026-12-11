@@ -1312,7 +1312,7 @@ $activeDiagnosticErrors = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPr
         .invoice-record-table tbody tr { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:9px 11px; padding:13px; border:1px solid #dce7e4; border-radius:15px; background:#fff; box-shadow:0 7px 20px rgba(18,54,58,.055); }
         .invoice-record-table td { display:block; min-width:0; padding:0; border:0; overflow-wrap:anywhere; }
         .invoice-record-table td::before { display:block; margin:0 0 5px; color:#6a7c7d; content:attr(data-label); font-size:.62rem; font-weight:850; letter-spacing:.07em; text-transform:uppercase; }
-        .invoice-record-table td[data-label="Underlagsnr"],.invoice-record-table td[data-label="Kund och referens"],.invoice-record-table td[data-label="Intern e-postavisering"],.invoice-record-table td[data-label="Fakturadatum och Fortnox-nummer"],.invoice-record-table td[data-label="Åtgärder"] { grid-column:1/-1; }
+        .invoice-record-table td[data-label="Underlagsnr"],.invoice-record-table td[data-label="Kund och referens"],.invoice-record-table td[data-label="Intern e-postavisering"],.invoice-record-table td[data-label="Fakturadatum och nummer"],.invoice-record-table td[data-label="Åtgärder"] { grid-column:1/-1; }
         .invoice-record-table .invoice-record-email { min-width:0; }
         .invoice-record-form { min-width:0; grid-template-columns:1fr; }
         .invoice-record-form .btn,.invoice-record-email form .btn { width:100%; }
@@ -1475,7 +1475,7 @@ $activeDiagnosticErrors = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPr
                 <span><strong><?= ($portalLanguage ?? 'sv') === 'en' ? 'This is an invoice record, not an invoice.' : 'Det här är ett fakturaunderlag – inte en faktura.' ?></strong> <?= ($portalLanguage ?? 'sv') === 'en' ? 'It is saved in the portal and is not sent to the customer.' : 'Det sparas i portalen och skickas inte till kunden.' ?></span>
             </p>
             <?php if ($copyingInvoice): ?>
-                <div class="app-alert app-alert-warning" role="status">En ny arbetskopia har skapats. Datumet är satt till idag. Internt nummer, Fortnox-nummer och ändringshistorik kopieras inte. Granska uppgifterna och spara när du är klar.</div>
+                <div class="app-alert app-alert-warning" role="status">En ny arbetskopia har skapats. Datumet är satt till idag. Internt nummer, fakturanummer och ändringshistorik kopieras inte. Granska uppgifterna och spara när du är klar.</div>
             <?php elseif ($copyId !== '' && $editId === '' && $requestedDraftId === '' && !is_array($editInvoice)): ?>
                 <div class="app-alert app-alert-warning" role="status">Det valda fakturaunderlaget kunde inte kopieras. Du kan ändå börja ett nytt underlag.</div>
             <?php endif; ?>
@@ -1610,7 +1610,7 @@ $activeDiagnosticErrors = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPr
                         </div>
                     </div>
                     <details class="invoice-more-fields">
-                        <summary><?= ($portalLanguage ?? 'sv') === 'en' ? 'More details (dates, invoice text, photo, Fortnox)' : 'Mer uppgifter (datum, fakturatext, foto, Fortnox)' ?></summary>
+                        <summary><?= ($portalLanguage ?? 'sv') === 'en' ? 'More details (dates, invoice text, photo, invoice number)' : 'Mer uppgifter (datum, fakturatext, foto, fakturanummer)' ?></summary>
                         <div class="invoice-form-grid">
                             <div class="invoice-field">
                                 <label for="invoice-date"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Date' : 'Datum' ?></label>
@@ -1635,17 +1635,17 @@ $activeDiagnosticErrors = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPr
                                 <p class="invoice-help"><?= ($portalLanguage ?? 'sv') === 'en' ? 'JPG or PNG, max 10 MB. You can take the photo directly with your phone camera. The image is compressed and scaled down (max 1200 px) and stored with the record.' : 'JPG eller PNG, högst 10 MB. Du kan ta bilden direkt med mobilkameran. Bilden komprimeras och skalas ner (max 1200 px) och sparas med underlaget.' ?></p>
                             </div>
                             <div class="invoice-field invoice-field--wide invoice-fortnox-field">
-                                <label for="invoice-fortnox-number"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Fortnox invoice number' : 'Fortnox fakturanummer' ?></label>
+                                <label for="invoice-fortnox-number"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Invoice number' : 'Fakturanummer' ?></label>
                                 <?php if ($isInvoiceAdmin): ?>
-                                    <input id="invoice-fortnox-number" type="text" name="i[fortnox_invoice_number]" maxlength="80" autocomplete="off" placeholder="Fyll i Fortnox-numret när fakturan är skapad" value="<?= h($fortnoxInvoiceNumber) ?>">
-                                    <p class="invoice-help">Numret hör till fakturan i Fortnox och är separat från underlagets interna nummer. Det förs inte över automatiskt.</p>
-                                    <label for="invoice-fortnox-date"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Fortnox invoice date' : 'Fakturadatum i Fortnox' ?></label>
+                                    <input id="invoice-fortnox-number" type="text" name="i[fortnox_invoice_number]" maxlength="80" autocomplete="off" placeholder="Fyll i fakturanumret när fakturan är skapad" value="<?= h($fortnoxInvoiceNumber) ?>">
+                                    <p class="invoice-help">Numret på den faktura som skapats för underlaget. Det är separat från underlagets interna nummer och förs inte över automatiskt.</p>
+                                    <label for="invoice-fortnox-date"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Invoice date' : 'Fakturadatum' ?></label>
                                     <input id="invoice-fortnox-date" type="date" name="i[fortnox_invoice_date]" value="<?= h($fortnoxInvoiceDate) ?>" aria-describedby="invoice-fortnox-date-help">
-                                    <p class="invoice-help" id="invoice-fortnox-date-help">Ange fakturans datum i Fortnox. Det kan skilja sig från underlagsdatumet och krävs när Fortnox-numret anges.</p>
+                                    <p class="invoice-help" id="invoice-fortnox-date-help">Datum för den faktura som skapats. Det kan skilja sig från underlagsdatumet och krävs när fakturanumret anges.</p>
                                 <?php else: ?>
                                     <div class="invoice-readonly-value" id="invoice-fortnox-number" role="status"><strong><?= $fortnoxInvoiceNumber !== '' ? h($fortnoxInvoiceNumber) : 'Inte registrerat ännu' ?></strong></div>
-                                    <p class="invoice-help">Fortnox-numret visas här. Endast admin kan ändra det. Det är separat från underlagets interna nummer.</p>
-                                    <p class="invoice-help">Fakturadatum i Fortnox: <strong id="invoice-fortnox-date"><?= $fortnoxInvoiceDate !== '' ? h($fortnoxInvoiceDate) : 'Inte registrerat ännu' ?></strong></p>
+                                    <p class="invoice-help">Fakturanumret visas här. Endast admin kan ange det. Det är separat från underlagets interna nummer.</p>
+                                    <p class="invoice-help">Fakturadatum: <strong id="invoice-fortnox-date"><?= $fortnoxInvoiceDate !== '' ? h($fortnoxInvoiceDate) : 'Inte registrerat ännu' ?></strong></p>
                                 <?php endif; ?>
                             </div>
                         </div>
@@ -1696,7 +1696,7 @@ $activeDiagnosticErrors = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPr
                     </div>
 
                     <p class="invoice-help" style="margin:0 0 10px" id="invoice-vat-help"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Choose whether the line prices you enter exclude or include VAT. The selection is saved with the record; the portal does not calculate VAT.' : 'Välj om radpriserna du skriver in är exklusive eller inklusive moms. Momsvalet sparas med underlaget; portalen beräknar inte moms.' ?></p>
-                    <p class="invoice-help" id="invoice-line-field-help"><strong>Varje rad:</strong> beskrivningen identifierar arbete eller material; antal anger mängden; enhet visar hur mängden räknas; pris per enhet dokumenterar det angivna stycke-, tim- eller enhetspriset. Uppgifterna behövs för att administratören ska kunna skapa rätt faktura i Fortnox.</p>
+                    <p class="invoice-help" id="invoice-line-field-help"><strong>Varje rad:</strong> beskrivningen identifierar arbete eller material; antal anger mängden; enhet visar hur mängden räknas; pris per enhet dokumenterar det angivna stycke-, tim- eller enhetspriset. Uppgifterna behövs för att administratören ska kunna skapa rätt faktura.</p>
 
                     <details class="invoice-article-picker">
                         <summary>Välj artikel ur katalogen (valfritt)</summary>
@@ -1811,8 +1811,8 @@ $activeDiagnosticErrors = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPr
                         <div><dt><?= ($portalLanguage ?? 'sv') === 'en' ? 'Date' : 'Datum' ?></dt><dd id="invoice-review-date"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Not specified' : 'Inte angivet' ?></dd></div>
                         <div><dt><?= ($portalLanguage ?? 'sv') === 'en' ? 'Delivered date' : 'Levererat datum' ?></dt><dd id="invoice-review-delivery-date"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Not specified' : 'Inte angivet' ?></dd></div>
                         <div><dt><?= ($portalLanguage ?? 'sv') === 'en' ? 'Customer reference' : 'Kundens referens' ?></dt><dd id="invoice-review-reference"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Not specified' : 'Inte angivet' ?></dd></div>
-                        <div><dt><?= ($portalLanguage ?? 'sv') === 'en' ? 'Fortnox invoice number' : 'Fortnox fakturanummer' ?></dt><dd id="invoice-review-fortnox"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Not recorded yet' : 'Inte registrerat ännu' ?></dd></div>
-                        <div><dt><?= ($portalLanguage ?? 'sv') === 'en' ? 'Fortnox invoice date' : 'Fakturadatum i Fortnox' ?></dt><dd id="invoice-review-fortnox-date"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Not recorded yet' : 'Inte registrerat ännu' ?></dd></div>
+                        <div><dt><?= ($portalLanguage ?? 'sv') === 'en' ? 'Invoice number' : 'Fakturanummer' ?></dt><dd id="invoice-review-fortnox"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Not recorded yet' : 'Inte registrerat ännu' ?></dd></div>
+                        <div><dt><?= ($portalLanguage ?? 'sv') === 'en' ? 'Invoice date' : 'Fakturadatum' ?></dt><dd id="invoice-review-fortnox-date"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Not recorded yet' : 'Inte registrerat ännu' ?></dd></div>
                         <div class="invoice-review-wide"><dt><?= ($portalLanguage ?? 'sv') === 'en' ? 'What is the record for?' : 'Vad gäller underlaget?' ?></dt><dd id="invoice-review-description"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Not specified' : 'Inte angivet' ?></dd></div>
                     </dl>
                     <div class="invoice-review-lines">
@@ -1854,7 +1854,7 @@ $activeDiagnosticErrors = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPr
                 <div>
                     <p class="invoice-admin-eyebrow"><?= ($portalLanguage ?? 'sv') === 'en' ? 'IN PROGRESS' : 'UNDER BEHANDLING' ?></p>
                     <h2 id="invoice-processing-heading"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Saved records not yet invoiced' : 'Sparade underlag som inte har fakturerats' ?></h2>
-                    <p><?= ($portalLanguage ?? 'sv') === 'en' ? 'Records without a Fortnox invoice number appear here. An administrator enters the invoice date and number, moving the record to History.' : 'Här visas underlag som saknar Fortnox-fakturanummer. Admin anger fakturadatum och nummer; då flyttas underlaget till Historik.' ?></p>
+                    <p><?= ($portalLanguage ?? 'sv') === 'en' ? 'Records without an invoice number appear here. An administrator enters the invoice date and number, moving the record to History.' : 'Här visas underlag som saknar fakturanummer. Admin anger fakturadatum och nummer; då flyttas underlaget till Historik.' ?></p>
                 </div>
                 <span class="invoice-admin-badge"><?= count($invoiceProcessingRecords) ?> underlag</span>
             </header>
@@ -1866,8 +1866,8 @@ $activeDiagnosticErrors = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPr
                 </div>
                 <div class="invoice-record-table-wrap" role="region" aria-label="Underlag som väntar på fakturering" tabindex="0">
                     <table class="invoice-record-table" id="invoice-processing-table">
-                        <caption class="invoice-sr-only">Sparade fakturaunderlag som ännu saknar Fortnox-fakturanummer</caption>
-                        <thead><tr><th scope="col">Underlagsnr</th><th scope="col"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Record date' : 'Underlagsdatum' ?></th><th scope="col"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Customer and reference' : 'Kund och referens' ?></th><th scope="col"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Saved total' : 'Sparad summa' ?></th><th scope="col"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Internal email notification' : 'Intern e-postavisering' ?></th><th scope="col"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Invoice date and Fortnox number' : 'Fakturadatum och Fortnox-nummer' ?></th><th scope="col"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Actions' : 'Åtgärder' ?></th></tr></thead>
+                        <caption class="invoice-sr-only">Sparade fakturaunderlag som ännu saknar fakturanummer</caption>
+                        <thead><tr><th scope="col">Underlagsnr</th><th scope="col"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Record date' : 'Underlagsdatum' ?></th><th scope="col"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Customer and reference' : 'Kund och referens' ?></th><th scope="col"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Saved total' : 'Sparad summa' ?></th><th scope="col"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Internal email notification' : 'Intern e-postavisering' ?></th><th scope="col"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Invoice date and number' : 'Fakturadatum och nummer' ?></th><th scope="col"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Actions' : 'Åtgärder' ?></th></tr></thead>
                         <tbody>
                             <?php foreach ($invoiceProcessingRecords as $invoiceRecordIndex => $invoiceRecord): ?>
                                 <?php
@@ -1903,15 +1903,15 @@ $activeDiagnosticErrors = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPr
                                             </form>
                                         <?php endif; ?>
                                     </td>
-                                    <td data-label="Fakturadatum och Fortnox-nummer">
+                                    <td data-label="Fakturadatum och nummer">
                                         <?php if ($isInvoiceAdmin): ?>
                                             <form class="invoice-record-form" method="post" action="?tab=invoice&amp;invoice_view=processing">
                                                 <input type="hidden" name="action" value="invoice_admin_set_fortnox_number">
                                                 <input type="hidden" name="invoice_id" value="<?= h($invoiceRecordId) ?>">
                                                 <?= csrf_field() ?>
-                                                <label class="invoice-sr-only" for="invoice-fortnox-date-entry-<?= (int) $invoiceRecordIndex ?>">Fakturadatum i Fortnox för <?= h($invoiceRecordCustomer) ?></label>
+                                                <label class="invoice-sr-only" for="invoice-fortnox-date-entry-<?= (int) $invoiceRecordIndex ?>">Fakturadatum för <?= h($invoiceRecordCustomer) ?></label>
                                                 <input id="invoice-fortnox-date-entry-<?= (int) $invoiceRecordIndex ?>" name="fortnox_invoice_date" type="date" required>
-                                                <label class="invoice-sr-only" for="invoice-fortnox-entry-<?= (int) $invoiceRecordIndex ?>">Fortnox-fakturanummer för <?= h($invoiceRecordCustomer) ?></label>
+                                                <label class="invoice-sr-only" for="invoice-fortnox-entry-<?= (int) $invoiceRecordIndex ?>">Fakturanummer för <?= h($invoiceRecordCustomer) ?></label>
                                                 <input id="invoice-fortnox-entry-<?= (int) $invoiceRecordIndex ?>" name="fortnox_invoice_number" type="text" maxlength="80" autocomplete="off" placeholder="Ange fakturanummer" required>
                                                 <button class="btn btn-main" type="submit"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Save &amp; move' : 'Spara &amp; flytta' ?></button>
                                             </form>
@@ -1936,7 +1936,7 @@ $activeDiagnosticErrors = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPr
                 <div>
                     <p class="invoice-admin-eyebrow"><?= ($portalLanguage ?? 'sv') === 'en' ? 'HISTORY' : 'HISTORIK' ?></p>
                     <h2 id="invoice-history-heading"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Invoice history' : 'Fakturahistorik' ?></h2>
-                    <p><?= ($portalLanguage ?? 'sv') === 'en' ? 'Records with a Fortnox invoice number.' : 'Underlag med fakturanummer från Fortnox.' ?></p>
+                    <p><?= ($portalLanguage ?? 'sv') === 'en' ? 'Records with an invoice number.' : 'Underlag med fakturanummer.' ?></p>
                     <details class="portal-list-help"><summary><?= ($portalLanguage ?? 'sv') === 'en' ? 'About history' : 'Om historiken' ?></summary><p><?= ($portalLanguage ?? 'sv') === 'en' ? 'An administrator can change the invoice number and date via Open. Records without an invoice number are under In progress.' : 'Admin kan ändra fakturanummer och fakturadatum via Öppna. Underlag utan fakturanummer finns under Under behandling.' ?></p></details>
                 </div>
                 <div class="invoice-history-heading-actions"><span class="invoice-admin-badge"><?= count($invoiceHistoryRecords) ?> <?= ($portalLanguage ?? 'sv') === 'en' ? 'records' : 'underlag' ?></span><a class="btn btn-main" href="?tab=invoice" data-list-primary-action><?= ($portalLanguage ?? 'sv') === 'en' ? 'New record' : 'Nytt underlag' ?></a></div>
@@ -1949,8 +1949,8 @@ $activeDiagnosticErrors = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPr
                 </div>
                 <div class="invoice-record-table-wrap" role="region" aria-label="<?= ($portalLanguage ?? 'sv') === 'en' ? 'Invoice history' : 'Fakturahistorik' ?>" tabindex="0">
                     <table class="invoice-record-table" id="invoice-history-table" data-sortable data-sort-advanced data-group-keys="customer,month" data-default-sort="date" data-sort-lang="<?= h($portalLanguage ?? 'sv') ?>">
-                        <caption class="invoice-sr-only">Fakturerade underlag med Fortnox-fakturanummer</caption>
-                        <thead><tr><th scope="col" data-sort-key="number" data-sort-type="text" aria-sort="none"><button type="button" class="file-sort-button">Underlagsnr</button></th><th scope="col" data-sort-key="fortnox" data-sort-type="text" aria-sort="none"><button type="button" class="file-sort-button">Fortnox-nr</button></th><th scope="col" data-sort-key="date" data-sort-type="date" aria-sort="none"><button type="button" class="file-sort-button"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Record date' : 'Underlagsdatum' ?></button></th><th scope="col" data-sort-key="invoice-date" data-sort-type="date" aria-sort="none"><button type="button" class="file-sort-button"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Invoice date' : 'Fakturadatum' ?></button></th><th scope="col" data-sort-key="customer" data-sort-type="text" aria-sort="none"><button type="button" class="file-sort-button"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Customer and reference' : 'Kund och referens' ?></button></th><th scope="col" data-sort-key="total" data-sort-type="number" aria-sort="none"><button type="button" class="file-sort-button"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Total' : 'Summa' ?></button></th><th scope="col"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Internal email' : 'Internt mejl' ?></th><th scope="col"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Actions' : 'Åtgärder' ?></th></tr></thead>
+                        <caption class="invoice-sr-only">Fakturerade underlag med fakturanummer</caption>
+                        <thead><tr><th scope="col" data-sort-key="number" data-sort-type="text" aria-sort="none"><button type="button" class="file-sort-button">Underlagsnr</button></th><th scope="col" data-sort-key="fortnox" data-sort-type="text" aria-sort="none"><button type="button" class="file-sort-button">Fakturanr</button></th><th scope="col" data-sort-key="date" data-sort-type="date" aria-sort="none"><button type="button" class="file-sort-button"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Record date' : 'Underlagsdatum' ?></button></th><th scope="col" data-sort-key="invoice-date" data-sort-type="date" aria-sort="none"><button type="button" class="file-sort-button"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Invoice date' : 'Fakturadatum' ?></button></th><th scope="col" data-sort-key="customer" data-sort-type="text" aria-sort="none"><button type="button" class="file-sort-button"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Customer and reference' : 'Kund och referens' ?></button></th><th scope="col" data-sort-key="total" data-sort-type="number" aria-sort="none"><button type="button" class="file-sort-button"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Total' : 'Summa' ?></button></th><th scope="col"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Internal email' : 'Internt mejl' ?></th><th scope="col"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Actions' : 'Åtgärder' ?></th></tr></thead>
                         <tbody>
                             <?php foreach ($invoiceHistoryRecords as $invoiceRecord): ?>
                                 <?php
@@ -1979,7 +1979,7 @@ $activeDiagnosticErrors = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPr
                                 ?>
                                 <tr data-invoice-record-row data-search="<?= h($invoiceRecordSearch) ?>" data-customer="<?= h($invoiceRecordCustomer) ?>" data-number="<?= h($invoiceRecord['nummer'] ?? '') ?>" data-fortnox="<?= h($invoiceFortnoxNumber) ?>" data-date="<?= h($invoiceRecord['date'] ?? '') ?>" data-invoice-date="<?= h($invoiceFortnoxDate) ?>" data-total="<?= h((string) ($invoiceRecord['total_sum'] ?? 0)) ?>">
                                     <td data-label="Underlagsnr"><span class="invoice-record-primary"><?= h($invoiceRecord['nummer'] ?? '—') ?></span></td>
-                                    <td data-label="Fortnox-nr"><span class="invoice-record-primary"><?= h($invoiceFortnoxNumber) ?></span></td>
+                                    <td data-label="Fakturanr"><span class="invoice-record-primary"><?= h($invoiceFortnoxNumber) ?></span></td>
                                     <td data-label="Underlagsdatum"><?= h($invoiceRecord['date'] ?? '') ?><?php if (!empty($invoiceRecord['delivery_date'])): ?><span class="invoice-record-muted"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Delivered: ' : 'Levererat: ' ?><?= h($invoiceRecord['delivery_date']) ?></span><?php endif; ?></td>
                                     <td data-label="Fakturadatum"><?= h($invoiceFortnoxDate !== '' ? $invoiceFortnoxDate : '—') ?></td>
                                     <td data-label="Kund och referens"><span class="invoice-record-primary"><?= h($invoiceRecordCustomer !== '' ? $invoiceRecordCustomer : 'Kund saknas') ?></span><?php if ($invoiceRecordReference !== ''): ?><span class="invoice-record-muted">Ref: <?= h($invoiceRecordReference) ?></span><?php endif; ?></td>
@@ -2008,7 +2008,7 @@ $activeDiagnosticErrors = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPr
                 </div>
                 <p class="invoice-record-search-empty" data-invoice-search-empty-for="invoice-history-table" hidden><?= ($portalLanguage ?? 'sv') === 'en' ? 'No records match the search.' : 'Inga underlag matchar sökningen.' ?></p>
             <?php else: ?>
-                <div class="invoice-catalog-empty"><strong><?= ($portalLanguage ?? 'sv') === 'en' ? 'History is empty.' : 'Historiken är tom.' ?></strong><p>När admin sparar Fortnox-fakturanummer och fakturadatum under Under behandling visas underlaget här.</p></div>
+                <div class="invoice-catalog-empty"><strong><?= ($portalLanguage ?? 'sv') === 'en' ? 'History is empty.' : 'Historiken är tom.' ?></strong><p>När admin sparar fakturanummer och fakturadatum under Under behandling visas underlaget här.</p></div>
             <?php endif; ?>
         </section>
     <?php elseif ($invoiceView === 'articles'): ?>
@@ -4736,8 +4736,8 @@ $activeDiagnosticErrors = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPr
                 invMsg('Kund: ', 'Customer: ') + (value('invoice-customer') || invMsg('saknas', 'missing')) + '.',
                 invMsg('Referens: ', 'Reference: ') + (value('invoice-reference') || invMsg('saknas', 'missing')) + '.',
                 invMsg('Uppdrag: ', 'Assignment: ') + (value('invoice-description') || invMsg('saknas', 'missing')) + '.',
-                invMsg('Fortnox fakturanummer: ', 'Fortnox invoice number: ') + (value('invoice-fortnox-number') || invMsg('saknas', 'missing')) + '.',
-                invMsg('Fakturadatum i Fortnox: ', 'Invoice date in Fortnox: ') + (value('invoice-fortnox-date') || invMsg('saknas', 'missing')) + '.',
+                invMsg('Fakturanummer: ', 'Invoice number: ') + (value('invoice-fortnox-number') || invMsg('saknas', 'missing')) + '.',
+                invMsg('Fakturadatum: ', 'Invoice date: ') + (value('invoice-fortnox-date') || invMsg('saknas', 'missing')) + '.',
                 invMsg('Priserna är ', 'The prices are ') + (value('invoice-vat-mode') === 'inc' ? invMsg('inklusive', 'including') : invMsg('exklusive', 'excluding')) + invMsg(' moms.', ' VAT.')
             ];
             var count = 0, sum = 0, validSum = true;

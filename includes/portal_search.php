@@ -194,7 +194,7 @@ function portal_global_search_result(string $area, array $record): ?array
         }
         $fortnoxNumber = portal_global_search_clean_text($record['fortnox_invoice_number'] ?? '', 80);
         if ($fortnoxNumber !== '') {
-            $details[] = 'Fortnox ' . $fortnoxNumber;
+            $details[] = 'Fakturanummer ' . $fortnoxNumber;
         }
         return [
             'id' => $id,
