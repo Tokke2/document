@@ -1591,60 +1591,65 @@ $activeDiagnosticErrors = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPr
                 <section class="invoice-section" aria-labelledby="invoice-customer-heading" data-invoice-step="1">
                     <div class="invoice-section-heading">
                         <div>
-                            <h3 id="invoice-customer-heading" tabindex="-1"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Customer and assignment' : 'Kund och uppdrag' ?></h3>
-                            <p><?= ($portalLanguage ?? 'sv') === 'en' ? 'Enter the customer and, if needed, describe the work, materials or assignment in free text.' : 'Fyll i vem underlaget gäller och beskriv vid behov i fritext vad arbetet, materialet eller uppdraget avser.' ?></p>
+                            <h3 id="invoice-customer-heading" tabindex="-1"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Customer' : 'Kund' ?></h3>
+                            <p><?= ($portalLanguage ?? 'sv') === 'en' ? 'One row for the customer and one row for the reference. The other customer details follow from the customer tab.' : 'En rad för kund och en rad för referens. Övriga kunduppgifter följer med från kundfliken.' ?></p>
                         </div>
                     </div>
                     <div class="invoice-form-grid">
-                        <div class="invoice-field">
-                            <label for="invoice-date"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Date' : 'Datum' ?></label>
-                            <input id="invoice-date" type="date" name="i[date]" aria-describedby="invoice-date-help" value="<?= h($editInvoice['date'] ?? date('Y-m-d')) ?>">
-                            <p class="invoice-help" id="invoice-date-help">Visar vilket datum uppdraget eller underlaget gäller och hjälper till att sortera historiken.</p>
-                        </div>
-                        <div class="invoice-field">
-                            <label for="invoice-delivery-date"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Delivered date' : 'Levererat datum' ?></label>
-                            <input id="invoice-delivery-date" type="date" name="i[delivery_date]" aria-describedby="invoice-delivery-date-help" value="<?= h($editInvoice['delivery_date'] ?? '') ?>">
-                            <p class="invoice-help" id="invoice-delivery-date-help"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Date the work or goods were delivered. Optional; separate from the record and invoice dates.' : 'Datum då arbetet eller varan levererades. Frivilligt och separat från underlagsdatum och fakturadatum.' ?></p>
-                        </div>
                         <div class="invoice-field">
                             <label for="invoice-customer"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Customer / company' : 'Kund / företag' ?></label>
                             <input id="invoice-customer" name="i[customer]" maxlength="180" autocomplete="organization" placeholder="<?= ($portalLanguage ?? 'sv') === 'en' ? 'Company or customer name — suggestions from the register' : 'Företags- eller kundnamn – förslag från Kundregistret' ?>" aria-describedby="invoice-customer-help" value="<?= h($editInvoice['customer'] ?? '') ?>"<?= $invoiceCustomerOptions ? ' list="invoice-customer-options"' : '' ?>>
                             <?php if ($invoiceCustomerOptions): ?><datalist id="invoice-customer-options"><?php foreach ($invoiceCustomerOptions as $invoiceCustomerOption): ?><option value="<?= h($invoiceCustomerOption['name']) ?>"></option><?php endforeach; ?></datalist><?php endif; ?>
                             <?php if ($invoiceArticles): ?><datalist id="invoice-article-options"><?php foreach ($invoiceArticles as $invoiceArticle): ?><option value="<?= h($invoiceArticle['name']) ?>"></option><?php endforeach; ?></datalist><?php endif; ?>
-                            <p class="invoice-help" id="invoice-customer-help">Identifierar kunden som underlaget avser och som den manuella fakturan ska gälla.</p>
+                            <p class="invoice-help" id="invoice-customer-help">Identifierar kunden som underlaget avser och som den manuella fakturan ska gälla. Övriga kunduppgifter (adress, kontakt, referenser) finns i kundfliken och följer med.</p>
                         </div>
-                        <div class="invoice-field invoice-field--wide">
+                        <div class="invoice-field">
                             <label for="invoice-reference"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Customer reference' : 'Kundens referens' ?> <span class="invoice-help-inline"><?= ($portalLanguage ?? 'sv') === 'en' ? '(optional)' : '(valfritt)' ?></span></label>
                             <input id="invoice-reference" name="i[ref]" maxlength="160" placeholder="Namn, ordernummer eller märkning" aria-describedby="invoice-reference-help" value="<?= h($editInvoice['ref'] ?? '') ?>">
                             <p class="invoice-help" id="invoice-reference-help">Kopplar underlaget till kundens beställare, projekt eller ordernummer.</p>
                         </div>
-                        <div class="invoice-field invoice-field--wide">
-                            <label for="invoice-description"><?= ($portalLanguage ?? 'sv') === 'en' ? 'What is the record for?' : 'Vad gäller underlaget?' ?> <span class="invoice-help-inline">(fritext, valfritt)</span></label>
-                            <textarea id="invoice-description" name="i[description]" maxlength="5000" placeholder="Skriv kort vad arbetet, materialet eller uppdraget gäller…" aria-describedby="invoice-description-help"><?= h($editInvoice['description'] ?? '') ?></textarea>
-                            <p class="invoice-help" id="invoice-description-help">Förklarar omfattningen så administratören kan skapa rätt faktura; texten visas i granskningen, på utskriften och i den interna aviseringen.</p>
-                        </div>
-                        <div class="invoice-field invoice-field--wide invoice-photo-field">
-                            <label for="invoice-photo"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Photo of completed work' : 'Foto på utfört arbete' ?> <small><?= ($portalLanguage ?? 'sv') === 'en' ? '(optional)' : '(frivilligt)' ?></small></label>
-                            <input type="file" id="invoice-photo" accept="image/jpeg,image/png" capture="environment" data-photo-target="invoice-photo-value" data-photo-key="photo_work">
-                            <input type="hidden" name="i[photo_work]" id="invoice-photo-value" value="<?= h($editInvoice['photo_work'] ?? '') ?>">
-                            <div class="invoice-photo-preview" id="invoice-photo-preview" <?= empty($editInvoice['photo_work'] ?? '') ? 'hidden' : '' ?>><img alt="<?= h(($portalLanguage ?? 'sv') === 'en' ? 'Preview of the work photo' : 'Förhandsvisning av bilden på arbetet') ?>" src="<?= h($editInvoice['photo_work'] ?? '') ?>"><button class="btn btn-outline" type="button" data-photo-remove="invoice-photo"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Remove photo' : 'Ta bort bild' ?></button></div>
-                            <p class="invoice-help"><?= ($portalLanguage ?? 'sv') === 'en' ? 'JPG or PNG, max 10 MB. You can take the photo directly with your phone camera. The image is compressed and scaled down (max 1200 px) and stored with the record.' : 'JPG eller PNG, högst 10 MB. Du kan ta bilden direkt med mobilkameran. Bilden komprimeras och skalas ner (max 1200 px) och sparas med underlaget.' ?></p>
-                        </div>
-                        <div class="invoice-field invoice-field--wide invoice-fortnox-field">
-                            <label for="invoice-fortnox-number"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Fortnox invoice number' : 'Fortnox fakturanummer' ?></label>
-                            <?php if ($isInvoiceAdmin): ?>
-                                <input id="invoice-fortnox-number" type="text" name="i[fortnox_invoice_number]" maxlength="80" autocomplete="off" placeholder="Fyll i Fortnox-numret när fakturan är skapad" value="<?= h($fortnoxInvoiceNumber) ?>">
-                                <p class="invoice-help">Numret hör till fakturan i Fortnox och är separat från underlagets interna nummer. Det förs inte över automatiskt.</p>
-                                <label for="invoice-fortnox-date"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Fortnox invoice date' : 'Fakturadatum i Fortnox' ?></label>
-                                <input id="invoice-fortnox-date" type="date" name="i[fortnox_invoice_date]" value="<?= h($fortnoxInvoiceDate) ?>" aria-describedby="invoice-fortnox-date-help">
-                                <p class="invoice-help" id="invoice-fortnox-date-help">Ange fakturans datum i Fortnox. Det kan skilja sig från underlagsdatumet och krävs när Fortnox-numret anges.</p>
-                            <?php else: ?>
-                                <div class="invoice-readonly-value" id="invoice-fortnox-number" role="status"><strong><?= $fortnoxInvoiceNumber !== '' ? h($fortnoxInvoiceNumber) : 'Inte registrerat ännu' ?></strong></div>
-                                <p class="invoice-help">Fortnox-numret visas här. Endast admin kan ändra det. Det är separat från underlagets interna nummer.</p>
-                                <p class="invoice-help">Fakturadatum i Fortnox: <strong id="invoice-fortnox-date"><?= $fortnoxInvoiceDate !== '' ? h($fortnoxInvoiceDate) : 'Inte registrerat ännu' ?></strong></p>
-                            <?php endif; ?>
-                        </div>
                     </div>
+                    <details class="invoice-more-fields">
+                        <summary><?= ($portalLanguage ?? 'sv') === 'en' ? 'More details (dates, invoice text, photo, Fortnox)' : 'Mer uppgifter (datum, fakturatext, foto, Fortnox)' ?></summary>
+                        <div class="invoice-form-grid">
+                            <div class="invoice-field">
+                                <label for="invoice-date"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Date' : 'Datum' ?></label>
+                                <input id="invoice-date" type="date" name="i[date]" aria-describedby="invoice-date-help" value="<?= h($editInvoice['date'] ?? date('Y-m-d')) ?>">
+                                <p class="invoice-help" id="invoice-date-help">Visar vilket datum uppdraget eller underlaget gäller och hjälper till att sortera historiken.</p>
+                            </div>
+                            <div class="invoice-field">
+                                <label for="invoice-delivery-date"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Delivered date' : 'Levererat datum' ?></label>
+                                <input id="invoice-delivery-date" type="date" name="i[delivery_date]" aria-describedby="invoice-delivery-date-help" value="<?= h($editInvoice['delivery_date'] ?? '') ?>">
+                                <p class="invoice-help" id="invoice-delivery-date-help"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Date the work or goods were delivered. Optional; separate from the record and invoice dates.' : 'Datum då arbetet eller varan levererades. Frivilligt och separat från underlagsdatum och fakturadatum.' ?></p>
+                            </div>
+                            <div class="invoice-field invoice-field--wide">
+                                <label for="invoice-description"><?= ($portalLanguage ?? 'sv') === 'en' ? 'What is the record for?' : 'Vad gäller underlaget?' ?> <span class="invoice-help-inline">(fritext, valfritt)</span></label>
+                                <textarea id="invoice-description" name="i[description]" maxlength="5000" placeholder="Skriv kort vad arbetet, materialet eller uppdraget gäller…" aria-describedby="invoice-description-help"><?= h($editInvoice['description'] ?? '') ?></textarea>
+                                <p class="invoice-help" id="invoice-description-help">Förklarar omfattningen så administratören kan skapa rätt faktura; texten visas i granskningen, på utskriften och i den interna aviseringen.</p>
+                            </div>
+                            <div class="invoice-field invoice-field--wide invoice-photo-field">
+                                <label for="invoice-photo"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Photo of completed work' : 'Foto på utfört arbete' ?> <small><?= ($portalLanguage ?? 'sv') === 'en' ? '(optional)' : '(frivilligt)' ?></small></label>
+                                <input type="file" id="invoice-photo" accept="image/jpeg,image/png" capture="environment" data-photo-target="invoice-photo-value" data-photo-key="photo_work">
+                                <input type="hidden" name="i[photo_work]" id="invoice-photo-value" value="<?= h($editInvoice['photo_work'] ?? '') ?>">
+                                <div class="invoice-photo-preview" id="invoice-photo-preview" <?= empty($editInvoice['photo_work'] ?? '') ? 'hidden' : '' ?>><img alt="<?= h(($portalLanguage ?? 'sv') === 'en' ? 'Preview of the work photo' : 'Förhandsvisning av bilden på arbetet') ?>" src="<?= h($editInvoice['photo_work'] ?? '') ?>"><button class="btn btn-outline" type="button" data-photo-remove="invoice-photo"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Remove photo' : 'Ta bort bild' ?></button></div>
+                                <p class="invoice-help"><?= ($portalLanguage ?? 'sv') === 'en' ? 'JPG or PNG, max 10 MB. You can take the photo directly with your phone camera. The image is compressed and scaled down (max 1200 px) and stored with the record.' : 'JPG eller PNG, högst 10 MB. Du kan ta bilden direkt med mobilkameran. Bilden komprimeras och skalas ner (max 1200 px) och sparas med underlaget.' ?></p>
+                            </div>
+                            <div class="invoice-field invoice-field--wide invoice-fortnox-field">
+                                <label for="invoice-fortnox-number"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Fortnox invoice number' : 'Fortnox fakturanummer' ?></label>
+                                <?php if ($isInvoiceAdmin): ?>
+                                    <input id="invoice-fortnox-number" type="text" name="i[fortnox_invoice_number]" maxlength="80" autocomplete="off" placeholder="Fyll i Fortnox-numret när fakturan är skapad" value="<?= h($fortnoxInvoiceNumber) ?>">
+                                    <p class="invoice-help">Numret hör till fakturan i Fortnox och är separat från underlagets interna nummer. Det förs inte över automatiskt.</p>
+                                    <label for="invoice-fortnox-date"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Fortnox invoice date' : 'Fakturadatum i Fortnox' ?></label>
+                                    <input id="invoice-fortnox-date" type="date" name="i[fortnox_invoice_date]" value="<?= h($fortnoxInvoiceDate) ?>" aria-describedby="invoice-fortnox-date-help">
+                                    <p class="invoice-help" id="invoice-fortnox-date-help">Ange fakturans datum i Fortnox. Det kan skilja sig från underlagsdatumet och krävs när Fortnox-numret anges.</p>
+                                <?php else: ?>
+                                    <div class="invoice-readonly-value" id="invoice-fortnox-number" role="status"><strong><?= $fortnoxInvoiceNumber !== '' ? h($fortnoxInvoiceNumber) : 'Inte registrerat ännu' ?></strong></div>
+                                    <p class="invoice-help">Fortnox-numret visas här. Endast admin kan ändra det. Det är separat från underlagets interna nummer.</p>
+                                    <p class="invoice-help">Fakturadatum i Fortnox: <strong id="invoice-fortnox-date"><?= $fortnoxInvoiceDate !== '' ? h($fortnoxInvoiceDate) : 'Inte registrerat ännu' ?></strong></p>
+                                <?php endif; ?>
+                            </div>
+                        </div>
+                    </details>
 
                     <?php if ($invoiceCustomerOptions): ?>
                         <details class="invoice-register" open>
@@ -3242,7 +3247,7 @@ $activeDiagnosticErrors = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPr
         if (moveFocus) {
             var headingIds = ['invoice-customer-heading', 'invoice-lines-heading', 'invoice-mobile-review-heading'];
             var heading = document.getElementById(headingIds[currentStep - 1]);
-            if (heading) heading.focus();
+            if (heading) heading.focus({ preventScroll: true });
         }
     }
 
@@ -4141,6 +4146,10 @@ $activeDiagnosticErrors = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPr
             target.dispatchEvent(new Event('change'));
             if (mobileStepQuery && mobileStepQuery.matches) activateStep(command === 'artikel' ? 2 : 1, false);
             var focusTarget = command === 'kund' ? document.getElementById('invoice-customer') : command === 'text' ? document.getElementById('invoice-description') : null;
+            if (command === 'text') {
+                var moreFields = document.querySelector('.invoice-more-fields');
+                if (moreFields && !moreFields.open) moreFields.open = true;
+            }
             if (focusTarget) {
                 focusTarget.focus();
             } else {
