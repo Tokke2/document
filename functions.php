@@ -681,23 +681,38 @@ function save_json(string $filename, mixed $data): bool
 }
 
 /**
- * Build a Bitwarden "save new item" deep-link for the central admin PIN.
+ * Build a Bitwarden "save new item" deep-link for a portal PIN.
  *
- * The PIN itself is never placed in the URI (URLs can be logged by browsers and
- * servers). The link only pre-fills the item name and the portal URI, so the
- * administrator types the PIN into the Bitwarden dialog that opens. This keeps
- * the credential out of any log while still offering one-click saving.
+ * Each PIN type gets its own distinct item name so saving one never
+ * replaces another. The PIN itself is never placed in the URI (URLs can be
+ * logged by browsers and servers). The link only pre-fills the item name and
+ * the portal URI, so the administrator types the PIN into the Bitwarden dialog
+ * that opens. This keeps the credential out of any log while still offering
+ * one-click saving.
+ *
+ * @param string $pinType One of: 'invoice-admin', 'protocol-admin', 'central-admin'
  */
-function portal_admin_pin_bitwarden_save_url(string $language = 'sv'): string
+function portal_pin_bitwarden_save_url(string $pinType, string $language = 'sv'): string
 {
-    $name = $language === 'en'
-        ? 'Dokumentportalen — central admin PIN'
-        : 'Dokumentportalen — central admin-PIN';
+    $names = [
+        'invoice-admin'   => $language === 'en' ? 'Dokumentportalen — invoice admin PIN' : 'Dokumentportalen — fakturaadmin-PIN',
+        'protocol-admin'  => $language === 'en' ? 'Dokumentportalen — service report admin PIN' : 'Dokumentportalen — protokolladmin-PIN',
+        'central-admin'   => $language === 'en' ? 'Dokumentportalen — central admin PIN' : 'Dokumentportalen — central admin-PIN',
+    ];
+    $name = $names[$pinType] ?? $names['central-admin'];
     $host = $_SERVER['HTTP_HOST'] ?? 'localhost';
     $script = $_SERVER['SCRIPT_NAME'] ?? '/index.php';
     $uri = 'https://' . $host . rtrim(dirname($script), '/');
     return 'bitwarden://save-item?name=' . rawurlencode($name)
         . '&uri=' . rawurlencode($uri);
+}
+
+/**
+ * Backwards-compatible wrapper for the central admin PIN.
+ */
+function portal_admin_pin_bitwarden_save_url(string $language = 'sv'): string
+{
+    return portal_pin_bitwarden_save_url('central-admin', $language);
 }
 
 function load_customers(): array { return load_data(CUSTOMERS_FILE, []); }
