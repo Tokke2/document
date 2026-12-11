@@ -5278,7 +5278,7 @@ $languageLink = static function (string $language): string {
         ];
 ?>
 <!doctype html>
-<html lang="<?= h($portalLanguage) ?>"<?= $isSkadeCustomerMode ? ' class="skade-kiosk-root"' : '' ?>>
+<html lang="<?= h($portalLanguage) ?>"<?= $isSkadeCustomerMode ? ' class="skade-kiosk-root"' : '' ?><?= (!empty($isInvoiceAdmin) && empty($portalIsScopedPwa)) ? ' data-diagnostic-shortcut="1" data-diagnostic-url="?tab=invoice&amp;invoice_view=debug"' : '' ?>>
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">

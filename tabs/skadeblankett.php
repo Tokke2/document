@@ -338,7 +338,7 @@ if (!$skadeCustomerMode && $skadeMailStatus === 'failed' && $skadeEmailRecordId 
     .skade-calendar-trigger { position:relative; display:grid; flex:0 0 48px; width:48px; min-height:43px; place-items:center; border:1px solid #ccd8de; border-radius:10px; background:#fff; color:#0b7068; cursor:pointer; }
     .skade-calendar-trigger svg { pointer-events:none; }
     .skade-calendar-trigger:focus-within { outline:3px solid rgba(17,113,138,.2); outline-offset:2px; }
-    .skade-calendar-trigger .skade-calendar-input { position:absolute!important; inset:0!important; display:block; width:100%!important; height:100%!important; min-height:0!important; margin:0!important; padding:0!important; border:0!important; border-radius:10px!important; background:transparent!important; opacity:0; cursor:pointer; }
+    .skade-calendar-trigger .skade-calendar-input { position:absolute!important; inset:0!important; display:block; width:100%!important; height:100%!important; min-height:0!important; margin:0!important; padding:0!important; border:0!important; border-radius:10px!important; background:transparent!important; opacity:0.01; cursor:pointer; pointer-events:auto; }
     .skade-calendar-trigger .skade-calendar-input:focus { outline:0!important; box-shadow:none!important; }
     .skade-label { display:block; margin:0 0 6px; color:#344957; font-size:.8rem; font-weight:760; }
     .skade-label small { color:#87949d; font-size:.72rem; font-weight:500; }
@@ -1042,6 +1042,16 @@ if (!$skadeCustomerMode && $skadeMailStatus === 'failed' && $skadeEmailRecordId 
             skadeDateField.dispatchEvent(new Event('input', { bubbles:true }));
             skadeDateField.dispatchEvent(new Event('change', { bubbles:true }));
         });
+        var calendarTrigger = skadeDatePicker.closest('.skade-calendar-trigger');
+        if (calendarTrigger) {
+            calendarTrigger.addEventListener('click', function (event) {
+                if (event.target === skadeDatePicker) return;
+                skadeDatePicker.focus();
+                if (typeof skadeDatePicker.showPicker === 'function') {
+                    try { skadeDatePicker.showPicker(); } catch (e) {}
+                }
+            });
+        }
         syncSkadeDatePicker();
     }
     function normalizeRegnr(value) {

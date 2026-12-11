@@ -5284,3 +5284,30 @@ $activeDiagnosticErrors = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPr
     });
 })();
 </script>
+<script nonce="<?= h($cspNonce ?? '') ?>">
+(function () {
+    'use strict';
+    // Admin diagnostic shortcut: press 'l' five times anywhere on the page to
+    // open the error log (debug view). Only active for staff/admin sessions.
+    var diagnosticEnabled = document.documentElement.getAttribute('data-diagnostic-shortcut') === '1';
+    if (!diagnosticEnabled) return;
+    var diagnosticUrl = document.documentElement.getAttribute('data-diagnostic-url') || '';
+    if (!diagnosticUrl) return;
+    var lPressCount = 0;
+    var lResetTimer = null;
+    document.addEventListener('keydown', function (event) {
+        if (event.key !== 'l' && event.key !== 'L') return;
+        // Ignore when typing in form fields, contenteditable, or if modifier keys are pressed.
+        var target = event.target;
+        if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT' || target.isContentEditable)) return;
+        if (event.ctrlKey || event.altKey || event.metaKey) return;
+        lPressCount++;
+        if (lResetTimer) clearTimeout(lResetTimer);
+        lResetTimer = setTimeout(function () { lPressCount = 0; }, 2000);
+        if (lPressCount >= 5) {
+            lPressCount = 0;
+            window.location.href = diagnosticUrl;
+        }
+    });
+})();
+</script>
