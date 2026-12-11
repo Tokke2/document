@@ -734,13 +734,16 @@ if (!class_exists('TadegaPrivacyLogger', false)) {
                         @chmod($to, 0600);
                         return true;
                     };
-                    $level3 = $path . '.3';
-                    $level2 = $path . '.2';
-                    $level1 = $path . '.1';
-                    if (is_file($level3) && !@unlink($level3)) {
+                    // Yesterday's log is archived and kept for seven days:
+                    // rotate through .1–.7, then cleanupArchivedLogs(7)
+                    // deletes archives whose last write is older than 7 days.
+                    $level7 = $path . '.7';
+                    if (is_file($level7) && !@unlink($level7)) {
                         continue;
                     }
-                    if (!$shift($level2, $level3) || !$shift($level1, $level2) || !$shift($path, $level1)) {
+                    if (!$shift($path . '.6', $level7) || !$shift($path . '.5', $path . '.6') || !$shift($path . '.4', $path . '.5') ||
+                        !$shift($path . '.3', $path . '.4') || !$shift($path . '.2', $path . '.3') || !$shift($path . '.1', $path . '.2') ||
+                        !$shift($path, $path . '.1')) {
                         continue;
                     }
                     $rotated++;
