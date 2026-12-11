@@ -502,7 +502,7 @@ $rowCount = max(8, count($items));
     signatureCanvas.removeAttribute('aria-invalid');
    },
    onEnd:function(){
-    var signaturePng=signatureHasInk&&signaturePad?signaturePad.serializeCropped():'';
+    var signaturePng=signatureHasInk&&signaturePad?signaturePad.serializeScaled(1600,800):'';
     if(signaturePng&&signatureData){
      signatureData.value=signaturePng;
      if(signatureStatus)signatureStatus.textContent=<?= json_encode(($portalLanguage ?? 'sv') === 'en' ? "Signature drawn. It will be attached when the report is saved." : "Signaturen är ritad. Den bifogas när protokollet sparas.", JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
@@ -539,7 +539,7 @@ $rowCount = max(8, count($items));
 
   if(!signatureImage)return;
   if(signatureHasInk&&signatureCanvas){
-   var signaturePreviewData=signatureData&&signatureData.value?signatureData.value:(signaturePad?signaturePad.serializeCropped():'');
+   var signaturePreviewData=signatureData&&signatureData.value?signatureData.value:(signaturePad?signaturePad.serializeScaled(1600,800):'');
    if(signaturePreviewData)signatureImage.src=signaturePreviewData;
    signatureImage.hidden=false;
    if(signaturePlaceholder)signaturePlaceholder.hidden=true;

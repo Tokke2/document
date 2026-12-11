@@ -1605,57 +1605,27 @@ if (!$skadeCustomerMode && $skadeMailStatus === 'failed' && $skadeEmailRecordId 
                     updateProgress();
                     return;
                 }
-                var minX = canvas.width;
-                var minY = canvas.height;
-                var maxX = -1;
-                var maxY = -1;
-                for (var y = 0; y < canvas.height; y++) {
-                    for (var x = 0; x < canvas.width; x++) {
-                        var offset = (y * canvas.width + x) * 4;
-                        if (pixels[offset + 3] > 0 && (pixels[offset] < 245 || pixels[offset + 1] < 245 || pixels[offset + 2] < 245)) {
-                            if (x < minX) minX = x;
-                            if (x > maxX) maxX = x;
-                            if (y < minY) minY = y;
-                            if (y > maxY) maxY = y;
-                        }
-                    }
+                // Scale the full signature down to fit server PNG limits instead of
+                // cropping. The entire drawn signature is preserved and proportionally
+                // resized — no ink is cut off at the edges.
+                signatureClipped = false;
+                var targetWidth = Math.min(1600, Math.max(25, canvas.width));
+                var targetHeight = Math.min(800, Math.max(20, canvas.height));
+                var maxPixels = 1200000;
+                var currentPixels = canvas.width * canvas.height;
+                if (currentPixels > maxPixels) {
+                    var scale = Math.sqrt(maxPixels / currentPixels);
+                    targetWidth = Math.max(25, Math.round(targetWidth * scale));
+                    targetHeight = Math.max(20, Math.round(targetHeight * scale));
                 }
-                if (maxX < minX || maxY < minY) {
-                    signatureClipped = false;
+                var png = signaturePad.serializeScaled(targetWidth, targetHeight);
+                if (!png) {
                     signatureInput.value = '';
                     syncSignatureConfirmationRequirement();
-                    setSignatureStatus(<?= json_encode(($portalLanguage ?? 'sv') === 'en' ? "No signature yet" : "Ingen signatur ännu", JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>);
+                    setSignatureStatus(<?= json_encode(($portalLanguage ?? 'sv') === 'en' ? "The signature could not be read. Clear the area and try again." : "Signaturen kunde inte läsas. Rensa rutan och försök igen.", JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>, 'error');
                     updateProgress();
                     return;
                 }
-                // Pixels on the canvas boundary are already clipped: adding a margin
-                // cannot reconstruct them. Keep the drawing visible and ask to redraw.
-                signatureClipped = minX === 0 || minY === 0 || maxX === canvas.width - 1 || maxY === canvas.height - 1;
-                if (signatureClipped) {
-                    signatureInput.value = '';
-                    syncSignatureConfirmationRequirement();
-                    setSignatureStatus(clippedSignatureMessage, 'error');
-                    updateProgress();
-                    return;
-                }
-                var rect = canvas.getBoundingClientRect();
-                var padding = Math.max(13, Math.round(6 * Math.sqrt((canvas.width / Math.max(1, rect.width)) * (canvas.height / Math.max(1, rect.height)))));
-                var inkWidth = maxX - minX + 1;
-                var inkHeight = maxY - minY + 1;
-                var paddedWidth = inkWidth + 2 * padding;
-                var paddedHeight = inkHeight + 2 * padding;
-                // Stay within the server's PNG dimension/pixel limits on high-DPI tablets.
-                var factor = Math.min(1, 1600 / paddedWidth, 800 / paddedHeight, Math.sqrt(1200000 / (paddedWidth * paddedHeight)));
-                var output = document.createElement('canvas');
-                output.width = Math.max(1, Math.floor(paddedWidth * factor));
-                output.height = Math.max(1, Math.floor(paddedHeight * factor));
-                var outputContext = output.getContext('2d');
-                outputContext.imageSmoothingEnabled = true;
-                if ('imageSmoothingQuality' in outputContext) outputContext.imageSmoothingQuality = 'high';
-                outputContext.drawImage(canvas, minX, minY, inkWidth, inkHeight,
-                    padding * output.width / paddedWidth, padding * output.height / paddedHeight,
-                    inkWidth * output.width / paddedWidth, inkHeight * output.height / paddedHeight);
-                var png = output.toDataURL('image/png');
                 if (png.length > 550000) {
                     signatureInput.value = '';
                     syncSignatureConfirmationRequirement();

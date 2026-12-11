@@ -652,6 +652,48 @@
             }
         }
 
+        /**
+         * Scale the full signature down to fit a target aspect ratio without
+         * cropping. Unlike serializeCropped(), which trims empty edges to the
+         * ink bounding box, this keeps the entire drawn signature and scales
+         * it proportionally inside the target canvas. The result always uses
+         * the full target width (or height, whichever constrains first).
+         *
+         * @param {number} targetWidthPx  Target width in pixels (uses full width).
+         * @param {number} targetHeightPx Target height in pixels.
+         * @returns {string} PNG data URL of the scaled signature.
+         */
+        function serializeScaled(targetWidthPx, targetHeightPx) {
+            redraw();
+            if (!targetWidthPx || !targetHeightPx || targetWidthPx < 1 || targetHeightPx < 1) return '';
+            var sourceAspect = canvas.width / canvas.height;
+            var targetAspect = targetWidthPx / targetHeightPx;
+            var outWidth, outHeight;
+            if (sourceAspect > targetAspect) {
+                // Source is wider than target — width is the constraint.
+                outWidth = targetWidthPx;
+                outHeight = Math.max(1, Math.round(outWidth / sourceAspect));
+            } else {
+                // Source is taller than target — height is the constraint.
+                outHeight = targetHeightPx;
+                outWidth = Math.max(1, Math.round(outHeight * sourceAspect));
+            }
+            var output = document.createElement('canvas');
+            output.width = outWidth;
+            output.height = outHeight;
+            var outputContext = output.getContext('2d');
+            if (!outputContext) return '';
+            if (background !== null && background !== '') {
+                outputContext.fillStyle = background;
+                outputContext.fillRect(0, 0, outWidth, outHeight);
+            }
+            outputContext.imageSmoothingEnabled = true;
+            if ('imageSmoothingQuality' in outputContext) outputContext.imageSmoothingQuality = 'high';
+            outputContext.drawImage(canvas, 0, 0, canvas.width, canvas.height, 0, 0, outWidth, outHeight);
+            try { return output.toDataURL('image/png'); }
+            catch (ignore) { return ''; }
+        }
+
         function syncBackingStoreToDisplay() {
             var rect = canvas.getBoundingClientRect();
             var rectWidth = Number(rect.width) || 0;
@@ -707,6 +749,7 @@
             clear: clear,
             serialize: serialize,
             serializeCropped: serializeCropped,
+            serializeScaled: serializeScaled,
             setBaseImage: setBaseImage,
             getLastStrokeDiagnostics: function () { return lastStrokeDiagnostics; },
             getLastCropMetrics: function () { return lastCropMetrics; },

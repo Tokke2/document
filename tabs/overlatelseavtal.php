@@ -690,45 +690,26 @@ if (!$overlatelseCustomerMode && $overlatelseMailStatus === 'failed' && $overlat
     }
     function exportSignature() {
         if (!signaturePad || !signaturePad.context) return;
-        var context = signaturePad.context;
-        var pixels;
-        try {
-            pixels = context.getImageData(0, 0, canvas.width, canvas.height).data;
-        } catch (error) {
+        // Scale the full signature down to fit server PNG limits instead of
+        // cropping. The entire drawn signature is preserved and proportionally
+        // resized — no ink is cut off at the edges.
+        var targetWidth = Math.min(1600, Math.max(25, canvas.width));
+        var targetHeight = Math.min(800, Math.max(20, canvas.height));
+        var maxPixels = 1200000;
+        var currentPixels = canvas.width * canvas.height;
+        if (currentPixels > maxPixels) {
+            var scale = Math.sqrt(maxPixels / currentPixels);
+            targetWidth = Math.max(25, Math.round(targetWidth * scale));
+            targetHeight = Math.max(20, Math.round(targetHeight * scale));
+        }
+        var png = signaturePad.serializeScaled(targetWidth, targetHeight);
+        if (!png) {
             signatureInput.value = '';
             setSignatureStatus('Signaturen kunde inte läsas. Rensa rutan och försök igen.', 'error');
             updateProgress();
             return;
         }
-        var minX = canvas.width, minY = canvas.height, maxX = -1, maxY = -1;
-        for (var y = 0; y < canvas.height; y++) {
-            for (var x = 0; x < canvas.width; x++) {
-                var offset = (y * canvas.width + x) * 4;
-                if (pixels[offset + 3] > 0 && (pixels[offset] < 245 || pixels[offset + 1] < 245 || pixels[offset + 2] < 245)) {
-                    if (x < minX) minX = x;
-                    if (x > maxX) maxX = x;
-                    if (y < minY) minY = y;
-                    if (y > maxY) maxY = y;
-                }
-            }
-        }
-        if (maxX < 0 || maxY < 0) {
-            signatureInput.value = '';
-            setSignatureStatus('Ingen signatur ännu');
-            updateProgress();
-            return;
-        }
-        var pad = Math.max(2, Math.round(Math.min(canvas.width, canvas.height) * 0.03));
-        var cropX = Math.max(0, minX - pad);
-        var cropY = Math.max(0, minY - pad);
-        var cropW = Math.min(canvas.width - cropX, maxX - minX + (pad * 2));
-        var cropH = Math.min(canvas.height - cropY, maxY - minY + (pad * 2));
-        var cropped = document.createElement('canvas');
-        cropped.width = cropW;
-        cropped.height = cropH;
-        var cropContext = cropped.getContext('2d');
-        cropContext.drawImage(canvas, cropX, cropY, cropW, cropH, 0, 0, cropW, cropH);
-        signatureInput.value = cropped.toDataURL('image/png');
+        signatureInput.value = png;
         setSignatureStatus('Signerad');
         updateProgress();
     }
