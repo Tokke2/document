@@ -216,6 +216,16 @@ if (!$overlatelseCustomerMode && $overlatelseMailStatus === 'failed' && $overlat
     .oa-field input:focus, .oa-field select:focus, .oa-field textarea:focus { border-color:#38a0b7; outline:0; box-shadow:0 0 0 3px rgba(17,113,138,.12); }
     .oa-required { color:#b42318; }
     .oa-help { display:block; margin:6px 0 0; color:#75838c; font-size:.73rem; }
+    .oa-voice { margin:0 0 16px; border:1px solid #ccd8de; border-radius:12px; background:#f6fbfc; overflow:hidden; }
+    .oa-voice > summary { display:flex; align-items:center; gap:9px; padding:10px 14px; cursor:pointer; color:#0f6d84; font-weight:760; font-size:.92rem; user-select:none; }
+    .oa-voice > summary::after { content:""; width:8px; height:8px; margin-left:auto; border-right:2px solid currentColor; border-bottom:2px solid currentColor; transform:rotate(45deg) translateY(-2px); }
+    .oa-voice[open] > summary::after { transform:rotate(225deg) translateY(-2px); }
+    .oa-voice-icon { width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+    .oa-register-body { padding:12px 14px; display:block; }
+    .oa-register-body label { display:block; font-size:.78rem; font-weight:700; color:#3d5661; margin:8px 0 4px; }
+    .oa-register-body select, .oa-register-body textarea { display:block; width:100%; min-height:44px; padding:9px 11px; border:1px solid #ccd8de; border-radius:9px; background:#fff; font:inherit; font-size:.88rem; box-sizing:border-box; }
+    .oa-register-body textarea { min-height:80px; resize:vertical; }
+    .oa-register-body button { margin-top:6px; }
     .oa-field-error { display:block; margin:6px 0 0; color:#b42318; font-size:.74rem; font-weight:680; line-height:1.35; }
     .oa-field-error[hidden] { display:none!important; }
     .oa-label-row { display:flex; align-items:center; justify-content:space-between; gap:8px; margin:0 0 6px; }
@@ -482,6 +492,37 @@ if (!$overlatelseCustomerMode && $overlatelseMailStatus === 'failed' && $overlat
                 <?php if ($overlatelseTextFitConfirmationRequired): ?>
                     <input type="hidden" name="confirm_small_text" value="1">
                 <?php endif; ?>
+
+                <details class="oa-voice" id="oa-voice-panel">
+                    <summary><svg class="oa-voice-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M9 21h6"/></svg><?= ($portalLanguage ?? 'sv') === 'en' ? 'Voice input for form fields' : 'Röstinmatning för formulärfält' ?></summary>
+                    <div class="oa-register-body" style="display:block">
+                        <p class="oa-help"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Voice recognition requires microphone permission and browser support. Dictate in Swedish and finish with "slut" or "färdigt". The text is filled into the selected field. Review before saving.' : 'Röstigenkänning kräver mikrofontillstånd och stöd i webbläsaren. Diktera på svenska och avsluta med ”slut” eller ”färdigt”. Texten fylls i det valda fältet. Granska innan du sparar.' ?></p>
+                        <button type="button" class="btn btn-outline" id="oa-voice-sound-toggle" aria-pressed="true"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Sound cues on' : 'Ljudsignaler på' ?></button>
+                        <label for="oa-voice-target"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Which field should the voice text go into?' : 'Vilket fält ska rösttexten gå till?' ?></label>
+                        <select id="oa-voice-target">
+                            <option value="oa-namn"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Name and address' : 'Namn och adress' ?></option>
+                            <option value="oa-personnr"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Personal / company ID number' : 'Personnummer / org-nummer' ?></option>
+                            <option value="oa-telefon"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Phone number' : 'Telefonnummer' ?></option>
+                            <option value="oa-epost"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Email address' : 'E-postadress' ?></option>
+                            <option value="oa-regnr"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Registration number' : 'Registreringsnummer' ?></option>
+                            <option value="oa-modell"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Make and model' : 'Fabrikat och modell' ?></option>
+                            <option value="oa-skadenr"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Damage number' : 'Skadenummer' ?></option>
+                            <option value="oa-forsakringsnr"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Insurance number' : 'Försäkringsnummer' ?></option>
+                            <option value="oa-namnfortydligande"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Name clarification' : 'Namnförtydligande' ?></option>
+                        </select>
+                        <label for="oa-voice-transcript"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Recognized text (editable) · Ctrl+Enter applies it' : 'Uppfattad text (kan redigeras) · Ctrl+Enter använder det' ?></label>
+                        <textarea id="oa-voice-transcript" maxlength="1000" placeholder="<?= ($portalLanguage ?? 'sv') === 'en' ? 'Exempel: John Smith, Stokgatan 12, 123 45 Stockholm' : 'Exempel: John Smith, Stokgatan 12, 123 45 Stockholm' ?>"></textarea>
+                        <p id="oa-voice-heard" class="oa-help" aria-live="off" hidden></p>
+                        <p id="oa-voice-status" role="status" aria-live="polite" class="oa-help"></p>
+                        <button class="btn btn-outline" type="button" id="oa-voice-start"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Start voice input' : 'Starta röstinmatning' ?></button>
+                        <button class="btn btn-outline" type="button" id="oa-voice-stop" hidden><?= ($portalLanguage ?? 'sv') === 'en' ? 'Stop and review' : 'Stoppa och granska' ?></button>
+                        <button class="btn btn-outline" type="button" id="oa-voice-cancel" hidden><?= ($portalLanguage ?? 'sv') === 'en' ? 'Cancel recording' : 'Avbryt inspelning' ?></button>
+                        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
+                            <button type="button" class="btn btn-main" id="oa-voice-apply"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Apply to field' : 'Använd i fält' ?></button>
+                            <button type="button" class="btn btn-outline" id="oa-voice-clear"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Clear text' : 'Rensa text' ?></button>
+                        </div>
+                    </div>
+                </details>
 
                 <?php if (!$overlatelseCustomerMode): ?>
                 <section class="oa-card" aria-labelledby="oa-verkstad-heading">
@@ -758,5 +799,35 @@ if (!$overlatelseCustomerMode && $overlatelseMailStatus === 'failed' && $overlat
             }
         });
     }
+
+    // Voice input for form fields
+    if (window.SharedVoiceFields && document.getElementById('oa-voice-start')) {
+        window.__sharedVoiceLang = <?= json_encode(($portalLanguage ?? 'sv') === 'en' ? 'en' : 'sv', JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
+        var oaVoice = window.SharedVoiceFields.create({
+            startBtnId: 'oa-voice-start',
+            stopBtnId: 'oa-voice-stop',
+            cancelBtnId: 'oa-voice-cancel',
+            transcriptId: 'oa-voice-transcript',
+            statusId: 'oa-voice-status',
+            heardId: 'oa-voice-heard',
+            soundToggleId: 'oa-voice-sound-toggle',
+            applyBtnId: 'oa-voice-apply',
+            clearBtnId: 'oa-voice-clear',
+            targetSelectId: 'oa-voice-target',
+            fields: [
+                { id: 'oa-namn', label: '<?= ($portalLanguage ?? 'sv') === 'en' ? 'Name and address' : 'Namn och adress' ?>' },
+                { id: 'oa-personnr', label: '<?= ($portalLanguage ?? 'sv') === 'en' ? 'Personal / company ID' : 'Personnummer / org-nummer' ?>' },
+                { id: 'oa-telefon', label: '<?= ($portalLanguage ?? 'sv') === 'en' ? 'Phone' : 'Telefon' ?>' },
+                { id: 'oa-epost', label: '<?= ($portalLanguage ?? 'sv') === 'en' ? 'Email' : 'E-post' ?>' },
+                { id: 'oa-regnr', label: '<?= ($portalLanguage ?? 'sv') === 'en' ? 'Registration number' : 'Registreringsnummer' ?>' },
+                { id: 'oa-modell', label: '<?= ($portalLanguage ?? 'sv') === 'en' ? 'Make and model' : 'Fabrikat och modell' ?>' },
+                { id: 'oa-skadenr', label: '<?= ($portalLanguage ?? 'sv') === 'en' ? 'Damage number' : 'Skadenummer' ?>' },
+                { id: 'oa-forsakringsnr', label: '<?= ($portalLanguage ?? 'sv') === 'en' ? 'Insurance number' : 'Försäkringsnummer' ?>' },
+                { id: 'oa-namnfortydligande', label: '<?= ($portalLanguage ?? 'sv') === 'en' ? 'Name clarification' : 'Namnförtydligande' ?>' }
+            ]
+        });
+    }
 })();
 </script>
+<script src="<?= h($portalAssetEntry ?? './index.php') ?>?view_file=assets/invoice_voice.js&amp;v=<?= (string) (@filemtime(__DIR__ . '/../assets/invoice_voice.js') ?: '1') ?>"></script>
+<script src="<?= h($portalAssetEntry ?? './index.php') ?>?view_file=assets/shared_voice_fields.js&amp;v=<?= (string) (@filemtime(__DIR__ . '/../assets/shared_voice_fields.js') ?: '1') ?>"></script>

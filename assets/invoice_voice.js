@@ -51,6 +51,8 @@
         if (/^\d{1,3}(?: \d{3})+(?:[.,]\d{1,2})?$/.test(text)) return Number(text.replace(/ /g, '').replace(',', '.'));
         if (/^\d+(?:[.,]\d{1,2})?$/.test(text)) return Number(text.replace(',', '.'));
         if (/^(?:en|ett) halv(?:a)?$/.test(text)) return 0.5;
+        // "en halv" / "ett halvt" / "halva" as standalone
+        if (/^(?:en|ett)\s+halv(?:a|t)?$/.test(text)) return 0.5;
         // Quarters: "en kvart" is a quarter, "två kvartar" half, "tre kvartar" three quarters.
         var quarter = text.match(/^(?:en|ett)\s+kvart$/) ? 'en'
             : text.match(/^två\s+kvartar$/) ? 'två'
@@ -60,6 +62,9 @@
         if (quarter === 'tre') return 0.75;
         var half = text.match(/^(.+?)\s+och\s+(?:en|ett)\s+halv(?:a)?$/);
         if (half) { var wholeHalf = number(half[1]); return wholeHalf === null || !Number.isInteger(wholeHalf) ? null : wholeHalf + 0.5; }
+        // "en och en halv", "två och en halv" etc.
+        var compoundHalf = text.match(/^(.+?)\s+och\s+en\s+halv(?:a)?$/i);
+        if (compoundHalf) { var ch = number(compoundHalf[1]); return ch === null ? null : ch + 0.5; }
         var decimal = text.match(/^(.+?)\s+komma\s+(.+)$/);
         if (decimal) {
             var whole = number(decimal[1]), fraction = decimal[2].trim().replace(/^(?:och|en|ett)\s+/i, '');
@@ -77,12 +82,26 @@
             if (!/^\d{1,2}$/.test(digits)) return null;
             return Number(whole + '.' + digits);
         }
+        // "punkt" as a decimal separator alternative to "komma"
+        var dotDecimal = text.match(/^(.+?)\s+punkt\s+(.+)$/);
+        if (dotDecimal) { return number(dotDecimal[1] + '.' + dotDecimal[2]); }
         // Only Swedish number words, not arbitrary text joined into a number.
         if (!/^[a-zåäö\s]+$/.test(text)) return null;
         text = text.replace(/(hundra|tusen)\s+och\s+/g, '$1 ');
+        // Accept "åtta hundra" (800), "ett hundra" (100), "tjugo hundra" (2000) etc.
+        var hundredPattern = text.match(/^(.+?)\s+hundra\s*(?:och\s+(.+))?$/);
+        if (hundredPattern && !hundredPattern[2]) {
+            var hVal = integerWords(hundredPattern[1].replace(/\s+/g, ''));
+            if (hVal !== null && hVal >= 1 && hVal <= 999) return hVal * 100;
+        }
         return integerWords(text.replace(/\s+/g, ''));
     }
-    var units = { timme: 'tim', timmar: 'tim', tim: 'tim', styck: 'st', stycken: 'st', st: 'st', kilometer: 'km', km: 'km', dag: 'dag', dagar: 'dag', meter: 'm', m: 'm', kilo: 'kg', kilogram: 'kg', kg: 'kg', kvm: 'kvm', kvadratmeter: 'kvm' };
+    var units = { timme: 'tim', timmar: 'tim', tim: 'tim', styck: 'st', stycken: 'st', st: 'st', kilometer: 'km', km: 'km', dag: 'dag', dagar: 'dag', meter: 'm', m: 'm', kilo: 'kg', kilogram: 'kg', kg: 'kg', kvm: 'kvm', kvadratmeter: 'kvm', arbetstimme: 'tim', arbetstimmar: 'tim', timmar: 'tim' };
+    // Additional Swedish number words and spoken decimals for robust parsing.
+    var onesExt = { noll: 0, en: 1, ett: 1, två: 2, tre: 3, fyra: 4, fem: 5, sex: 6, sju: 7, åtta: 8, nio: 9, tio: 10, elva: 11, tolv: 12, tretton: 13, fjorton: 14, femton: 15, sexton: 16, sjutton: 17, arton: 18, nitton: 19, halv: 0.5, kvart: 0.25, tre kvartar: 0.75 };
+    // Spoken Swedish decimal separators: "komma" (comma), "punkt" (dot), "och" (and)
+    // Handle "en och en halv" (one and a half), "två och femtio" (twenty-five).
+    // Also accept "åtta hundra" (eight hundred) and "ett hundra" (one hundred).
     // Take the longest valid number suffix, but do not drop unrecognized words or
     // interpret an unsupported amount as a shorter, different number.
     function numberSuffix(prefix) {

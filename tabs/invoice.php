@@ -1640,7 +1640,7 @@ $activeDiagnosticErrors = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPr
                             <button type="button" class="btn btn-outline" id="voice-numeric-price" hidden></button>
                         </div>
                         <p class="invoice-help"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Speak in Swedish, for example: windscreen replacement, one and a half hours, 850 kronor per hour. The price must be per unit, not a total. Review and complete every field before applying. Dictation and commands are in Swedish.' : 'Säg till exempel: byte av vindruta, en och en halv timme, 850 kronor per timme. Ange pris per enhet, inte totalsumma. Granska och komplettera alla fält innan du använder förslaget.' ?></p>
-                        <details><summary><?= ($portalLanguage ?? 'sv') === 'en' ? 'Swedish voice commands' : 'Svenska röstkommandon' ?></summary><p class="invoice-help"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Simple commands: say “kund” for customer details, “text” for the invoice text and “artikel” for items and quantity. Say “nästa” to finish and move to the next row; in customer mode “nästa” is ordinary text. Say “repetera” to read everything entered so far aloud, then finish with “slut” or “färdigt”. Also supported: “nästa rad”, “punkt”, “till kund”, “till referens”, “till beskrivning”, “till antal”, “till enhet”, “till pris”, “rad 2”, “ny rad”, “läs upp underlaget”, “läs förslaget”, “ångra senaste”, “rensa” and “avbryt”. Commands never save or send the record. Say “ersätt med …” or “lägg till …” to edit the dictated proposal. “Ångra senaste” immediately undoes the last applied suggestion when it has not been edited since.' : 'Enkla kommandon: säg ”kund” för kundupgifter, ”text” för fakturatexten och ”artikel” för artiklar och antal. Säg ”nästa” för att avsluta och gå till nästa rad; i kundläge är ”nästa” vanlig text. Säg ”repetera” för att få allt som knappat in hittills uppläst, och avsluta sedan med ”slut” eller ”färdigt”. Stöds även: ”nästa rad”, ”punkt”, ”till kund”, ”till referens”, ”till beskrivning”, ”till antal”, ”till enhet”, ”till pris”, ”rad 2”, ”ny rad”, ”läs upp underlaget”, ”läs förslaget”, ”ångra senaste”, ”rensa” och ”avbryt”. Kommandon sparar eller skickar aldrig underlaget. Säg ”ersätt med …” eller ”lägg till …” för att ändra den dikterade texten. ”Ångra senaste” ångrar direkt senast använda förslaget om det inte har ändrats efteråt.' ?></p></details>
+                        <details><summary><?= ($portalLanguage ?? 'sv') === 'en' ? 'Swedish voice commands' : 'Svenska röstkommandon' ?></summary><p class="invoice-help"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Simple commands: say “kund” for customer details, “text” for the invoice text and “artikel” for items and quantity. Say “nästa” to finish and move to the next row; in customer mode “nästa” is ordinary text. Say “repetera” to read everything entered so far aloud, then finish with “slut” or “färdigt”. Also supported: “nästa rad”, “punkt”, “till kund”, “till referens”, “till beskrivning”, “till antal”, “till enhet”, “till pris”, “rad 2”, “ny rad”, “dubla rad”, “radera rad”, “flytta till rad 3”, “ange datum”, “ange referens”, “läs upp underlaget”, “läs förslaget”, “ångra senaste”, “rensa” and “avbryt”. Commands never save or send the record. Say “ersätt med …” or “lägg till …” to edit the dictated proposal. “Ångra senaste” immediately undoes the last applied suggestion when it has not been edited since.' : 'Enkla kommandon: säg ”kund” för kundupgifter, ”text” för fakturatexten och ”artikel” för artiklar och antal. Säg ”nästa” för att avsluta och gå till nästa rad; i kundläge är ”nästa” vanlig text. Säg ”repetera” för att få allt som knappat in hittills uppläst, och avsluta sedan med ”slut” eller ”färdigt”. Stöds även: ”nästa rad”, ”punkt”, ”till kund”, ”till referens”, ”till beskrivning”, ”till antal”, ”till enhet”, ”till pris”, ”rad 2”, ”ny rad”, ”dubla rad”, ”radera rad”, ”flytta till rad 3”, ”ange datum”, ”ange referens”, ”läs upp underlaget”, ”läs förslaget”, ”ångra senaste”, ”rensa” och ”avbryt”. Kommandon sparar eller skickar aldrig underlaget. Säg ”ersätt med …” eller ”lägg till …” för att ändra den dikterade texten. ”Ångra senaste” ångrar direkt senast använda förslaget om det inte har ändrats efteråt.' ?></p></details>
                         <p id="voice-labeled-help" class="invoice-help"><?= ($portalLanguage ?? 'sv') === 'en' ? 'You can dictate several fields in Swedish: “Kund Laxå kommun, referens Centralskolan, artikel glasreparation, antal två stycken, kostnad 750 kr styck”. Customer and reference stay separate from the description and require review. Correct misheard names; the app cannot recover names the speech service misheard. You can also dictate several lines in one go: “glasreparation 750,01 kr, miljöavgift 750,01 kr, körbilavgift 750 kr” creates one line per item.' : 'Du kan säga flera fält: ”Kund Laxå kommun, referens Centralskolan, artikel glasreparation, antal två stycken, kostnad 750 kr styck”. Kund och referens hålls skilda från beskrivningen och ska granskas. Rätta felhörda namn; appen kan inte återskapa namn som rösttjänsten hör fel. Du kan också diktera flera rader i ett slag: ”glasreparation 750,01 kr, miljöavgift 750,01 kr, körbilavgift 750 kr” skapar en rad per post.' ?></p>
                         <button type="button" class="btn btn-outline" id="voice-parse"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Interpret text' : 'Tolka text' ?></button>
                         <button type="button" class="btn btn-main" id="voice-apply"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Apply suggestion' : 'Använd förslaget' ?></button>
@@ -4307,6 +4307,66 @@ $activeDiagnosticErrors = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPr
             }
             if (normalized === 'läs upp underlaget') { document.getElementById('voice-read').click(); return true; }
             if (normalized === 'ny rad' || normalized === 'lägg till rad') { if (target.value === 'row') nextVoiceRow(); else status.textContent = voiceMessage('Välj fakturarad först.', 'Select invoice line first.'); return true; }
+            if (normalized === 'dubla rad' || normalized === 'kopiera rad' || normalized === 'dubla') {
+                if (target.value !== 'row') { status.textContent = voiceMessage('Välj fakturarad först.', 'Select invoice line first.'); return true; }
+                var dupRow = activeVoiceRow || destinationRow;
+                if (dupRow && dupRow.querySelector('.invoice-item-name').value.trim()) {
+                    var newRow = addRow('', '', '', unit.value);
+                    if (newRow) {
+                        newRow.querySelector('.invoice-item-name').value = dupRow.querySelector('.invoice-item-name').value;
+                        newRow.querySelector('.invoice-item-qty').value = dupRow.querySelector('.invoice-item-qty').value;
+                        newRow.querySelector('.invoice-item-unit').value = dupRow.querySelector('.invoice-item-unit').value;
+                        newRow.querySelector('.invoice-item-price').value = dupRow.querySelector('.invoice-item-price').value;
+                        updateFixedRow(newRow, false);
+                        activeVoiceRow = newRow; destinationRow = newRow; refreshVoiceDestination();
+                        status.textContent = voiceMessage('Raden dublades. Granska den nya raden.', 'The row was duplicated. Review the new row.');
+                        return true;
+                    }
+                }
+                status.textContent = voiceMessage('Ingen rad med innehåll att dubla.', 'No row with content to duplicate.');
+                return true;
+            }
+            if (normalized === 'radera rad' || normalized === 'ta bort rad' || normalized === 'delete rad') {
+                if (target.value !== 'row') { status.textContent = voiceMessage('Välj fakturarad först.', 'Select invoice line first.'); return true; }
+                var delRow = activeVoiceRow || destinationRow;
+                if (delRow && delRow.querySelector('.invoice-item-name').value.trim() || (delRow && delRow.querySelector('.invoice-item-qty').value)) {
+                    delRow.remove();
+                    activeVoiceRow = null; destinationRow = null; refreshVoiceDestination();
+                    status.textContent = voiceMessage('Raden raderades.', 'The row was deleted.');
+                    return true;
+                }
+                status.textContent = voiceMessage('Ingen rad med innehåll att radera.', 'No row with content to delete.');
+                return true;
+            }
+            var flytCommand = normalized.match(/^flytta\s+till\s+rad\s+(\d+|en|ett|två|tre|fyra|fem|sex|sju|åtta|nio|tio)$/);
+            if (flytCommand) {
+                var flytIndex = window.InvoiceVoice.number(flytCommand[1]);
+                if (flytIndex && body.rows[flytIndex - 1]) {
+                    if (mobileStepQuery && mobileStepQuery.matches) activateStep(2, false);
+                    destinationRow = body.rows[flytIndex - 1];
+                    activeVoiceRow = body.rows[flytIndex - 1];
+                    refreshVoiceDestination();
+                    body.rows[flytIndex - 1].querySelector('.invoice-item-name').focus();
+                    status.textContent = voiceMessage('Nästa röstrad blir rad ', 'The next voice row will be row ') + flytIndex + '.';
+                } else status.textContent = voiceMessage('Raden finns inte.', 'The row does not exist.');
+                return true;
+            }
+            if (normalized === 'ange datum' || normalized === 'datum' || normalized === 'ange datum på underlaget') {
+                target.value = 'date';
+                target.dispatchEvent(new Event('change'));
+                var dateField = document.getElementById('invoice-date');
+                if (dateField) dateField.focus();
+                status.textContent = voiceMessage('Fokus på datumfältet. Diktera datum, till exempel 14 mars 2025.', 'Focus on the date field. Dictate the date, for example 14 mars 2025.');
+                return true;
+            }
+            if (normalized === 'ange referens' || normalized === 'referens') {
+                target.value = 'reference';
+                target.dispatchEvent(new Event('change'));
+                var refField = document.getElementById('invoice-reference');
+                if (refField) refField.focus();
+                status.textContent = voiceMessage('Fokus på referensfältet. Diktera referensen.', 'Focus on the reference field. Dictate the reference.');
+                return true;
+            }
             if (normalized === 'rensa' || normalized === 'rensa text' || normalized === 'rensa förslag' || normalized === 'avbryt') {
                 priorText = transcript.value;
                 transcript.value = '';

@@ -347,6 +347,16 @@ if (!$skadeCustomerMode && $skadeMailStatus === 'failed' && $skadeEmailRecordId 
     .skade-field input:focus, .skade-field select:focus, .skade-field textarea:focus { border-color:#38a0b7; outline:0; box-shadow:0 0 0 3px rgba(17,113,138,.12); }
     .skade-required { color:#b42318; }
     .skade-help { display:block; margin:6px 0 0; color:#75838c; font-size:.73rem; }
+    .skade-voice { margin:0 0 16px; border:1px solid #ccd8de; border-radius:12px; background:#f6fbfc; overflow:hidden; }
+    .skade-voice > summary { display:flex; align-items:center; gap:9px; padding:10px 14px; cursor:pointer; color:#0f6d84; font-weight:760; font-size:.92rem; user-select:none; }
+    .skade-voice > summary::after { content:""; width:8px; height:8px; margin-left:auto; border-right:2px solid currentColor; border-bottom:2px solid currentColor; transform:rotate(45deg) translateY(-2px); }
+    .skade-voice[open] > summary::after { transform:rotate(225deg) translateY(-2px); }
+    .skade-voice-icon { width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+    .skade-register-body { padding:12px 14px; display:block; }
+    .skade-register-body label { display:block; font-size:.78rem; font-weight:700; color:#3d5661; margin:8px 0 4px; }
+    .skade-register-body select, .skade-register-body textarea { display:block; width:100%; min-height:44px; padding:9px 11px; border:1px solid #ccd8de; border-radius:9px; background:#fff; font:inherit; font-size:.88rem; box-sizing:border-box; }
+    .skade-register-body textarea { min-height:80px; resize:vertical; }
+    .skade-register-body button { margin-top:6px; }
     .skade-field-error { display:block; margin:6px 0 0; color:#b42318; font-size:.74rem; font-weight:680; line-height:1.35; }
     .skade-field-error[hidden] { display:none!important; }
     .skade-label-row { display:flex; align-items:center; justify-content:space-between; gap:8px; margin:0 0 6px; }
@@ -704,6 +714,34 @@ if (!$skadeCustomerMode && $skadeMailStatus === 'failed' && $skadeEmailRecordId 
                 <?php if ($skadeTextFitConfirmationRequired): ?>
                     <input type="hidden" name="confirm_small_text" value="1">
                 <?php endif; ?>
+
+                <details class="skade-voice" id="skade-voice-panel">
+                    <summary><svg class="skade-voice-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M9 21h6"/></svg><?= ($portalLanguage ?? 'sv') === 'en' ? 'Voice input for form fields' : 'Röstinmatning för formulärfält' ?></summary>
+                    <div class="skade-register-body" style="display:block">
+                        <p class="skade-help"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Voice recognition requires microphone permission and browser support. Dictate in Swedish and finish with "slut" or "färdigt". The text is filled into the selected field. Review before saving.' : 'Röstigenkänning kräver mikrofontillstånd och stöd i webbläsaren. Diktera på svenska och avsluta med ”slut” eller ”färdigt”. Texten fylls i det valda fältet. Granska innan du sparar.' ?></p>
+                        <button type="button" class="btn btn-outline" id="sk-voice-sound-toggle" aria-pressed="true"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Sound cues on' : 'Ljudsignaler på' ?></button>
+                        <label for="sk-voice-target"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Which field should the voice text go into?' : 'Vilket fält ska rösttexten gå till?' ?></label>
+                        <select id="sk-voice-target">
+                            <option value="sk-namn"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Name and address' : 'Namn och adress' ?></option>
+                            <option value="sk-personnr"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Personal / company ID number' : 'Personnummer / org-nummer' ?></option>
+                            <option value="sk-telefon"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Phone number' : 'Telefonnummer' ?></option>
+                            <option value="sk-epost"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Email address' : 'E-postadress' ?></option>
+                            <option value="sk-regnr"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Registration number' : 'Registreringsnummer' ?></option>
+                            <option value="sk-modell"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Make and model' : 'Fabrikat och modell' ?></option>
+                        </select>
+                        <label for="sk-voice-transcript"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Recognized text (editable) · Ctrl+Enter applies it' : 'Uppfattad text (kan redigeras) · Ctrl+Enter använder det' ?></label>
+                        <textarea id="sk-voice-transcript" maxlength="1000" placeholder="<?= ($portalLanguage ?? 'sv') === 'en' ? 'Exempel: John Smith, Stokgatan 12, 123 45 Stockholm' : 'Exempel: John Smith, Stokgatan 12, 123 45 Stockholm' ?>"></textarea>
+                        <p id="sk-voice-heard" class="skade-help" aria-live="off" hidden></p>
+                        <p id="sk-voice-status" role="status" aria-live="polite" class="skade-help"></p>
+                        <button class="btn btn-outline" type="button" id="sk-voice-start"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Start voice input' : 'Starta röstinmatning' ?></button>
+                        <button class="btn btn-outline" type="button" id="sk-voice-stop" hidden><?= ($portalLanguage ?? 'sv') === 'en' ? 'Stop and review' : 'Stoppa och granska' ?></button>
+                        <button class="btn btn-outline" type="button" id="sk-voice-cancel" hidden><?= ($portalLanguage ?? 'sv') === 'en' ? 'Cancel recording' : 'Avbryt inspelning' ?></button>
+                        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
+                            <button type="button" class="btn btn-main" id="sk-voice-apply"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Apply to field' : 'Använd i fält' ?></button>
+                            <button type="button" class="btn btn-outline" id="sk-voice-clear"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Clear text' : 'Rensa text' ?></button>
+                        </div>
+                    </div>
+                </details>
 
                 <section class="skade-card" aria-labelledby="skade-kund-heading"<?= $skadeCustomerMode ? ' data-skade-step="entry"' : '' ?>>
                     <div class="skade-card-head"><span class="skade-step">1</span><div><h3 id="skade-kund-heading"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Customer details' : 'Kunduppgifter' ?></h3><p><?= ($portalLanguage ?? 'sv') === 'en' ? 'Enter the details exactly as they should appear on the form.' : 'Ange uppgifterna precis som de ska stå på blanketten.' ?></p></div></div>
@@ -1945,6 +1983,40 @@ if (!$skadeCustomerMode && $skadeMailStatus === 'failed' && $skadeEmailRecordId 
                 }
             });
         });
+
+        // Voice input for form fields
+        if (window.SharedVoiceFields && document.getElementById('sk-voice-start')) {
+            window.__sharedVoiceLang = <?= json_encode(($portalLanguage ?? 'sv') === 'en' ? 'en' : 'sv', JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
+            var skVoice = window.SharedVoiceFields.create({
+                startBtnId: 'sk-voice-start',
+                stopBtnId: 'sk-voice-stop',
+                cancelBtnId: 'sk-voice-cancel',
+                transcriptId: 'sk-voice-transcript',
+                statusId: 'sk-voice-status',
+                heardId: 'sk-voice-heard',
+                soundToggleId: 'sk-voice-sound-toggle',
+                applyBtnId: 'sk-voice-apply',
+                clearBtnId: 'sk-voice-clear',
+                targetSelectId: 'sk-voice-target',
+                fields: [
+                    { id: 'sk-namn', label: '<?= ($portalLanguage ?? 'sv') === 'en' ? 'Name and address' : 'Namn och adress' ?>' },
+                    { id: 'sk-personnr', label: '<?= ($portalLanguage ?? 'sv') === 'en' ? 'Personal / company ID' : 'Personnummer / org-nummer' ?>' },
+                    { id: 'sk-telefon', label: '<?= ($portalLanguage ?? 'sv') === 'en' ? 'Phone' : 'Telefon' ?>' },
+                    { id: 'sk-epost', label: '<?= ($portalLanguage ?? 'sv') === 'en' ? 'Email' : 'E-post' ?>' },
+                    { id: 'sk-regnr', label: '<?= ($portalLanguage ?? 'sv') === 'en' ? 'Registration number' : 'Registreringsnummer' ?>' },
+                    { id: 'sk-modell', label: '<?= ($portalLanguage ?? 'sv') === 'en' ? 'Make and model' : 'Fabrikat och modell' ?>' }
+                ]
+            });
+            // Sync target select with voice module
+            var skTarget = document.getElementById('sk-voice-target');
+            if (skTarget && skVoice) {
+                skTarget.addEventListener('change', function () {
+                    if (skVoice.start) { /* target is read by the module */ }
+                });
+            }
+        }
     }());
 }());
 </script>
+<script src="<?= h($portalAssetEntry ?? './index.php') ?>?view_file=assets/invoice_voice.js&amp;v=<?= (string) (@filemtime(__DIR__ . '/../assets/invoice_voice.js') ?: '1') ?>"></script>
+<script src="<?= h($portalAssetEntry ?? './index.php') ?>?view_file=assets/shared_voice_fields.js&amp;v=<?= (string) (@filemtime(__DIR__ . '/../assets/shared_voice_fields.js') ?: '1') ?>"></script>
