@@ -402,7 +402,7 @@ $activeDiagnosticErrors = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPr
     .invoice-voice-party { margin:12px 0; padding:12px; border:1px solid var(--inv-line); border-radius:10px; }
     .invoice-voice-recovery { margin:12px 0; padding:12px; border:1px solid #b98c30; border-radius:10px; }
     .invoice-mobile-voice-shortcut { display:inline-flex; min-height:48px; margin:8px 0; }
-    .invoice-voice-commands { display:flex; flex-wrap:wrap; gap:8px; margin:12px 0; }
+    .invoice-voice-commands { display:flex; flex-wrap:wrap; gap:8px; margin:12px 0; align-items:center; }
     .invoice-voice-chip {
         min-height:44px;
         padding:9px 15px;
@@ -417,6 +417,39 @@ $activeDiagnosticErrors = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPr
         touch-action:manipulation;
     }
     .invoice-voice-chip:hover { border-color:#78b3bf; background:#e4f4f0; }
+    .invoice-voice-info-btn {
+        min-height:44px;
+        width:44px;
+        padding:0;
+        border:1px solid var(--inv-line);
+        border-radius:999px;
+        background:var(--inv-soft);
+        color:var(--inv-brand-dark);
+        font:inherit;
+        font-size:1.25rem;
+        font-weight:800;
+        cursor:pointer;
+        touch-action:manipulation;
+        display:inline-flex;
+        align-items:center;
+        justify-content:center;
+        flex-shrink:0;
+    }
+    .invoice-voice-info-btn:hover, .invoice-voice-info-btn[aria-expanded="true"] { border-color:#78b3bf; background:#e4f4f0; }
+    .invoice-voice-instructions {
+        width:100%;
+        margin:0 0 12px;
+        padding:14px 16px;
+        border:1px solid #78b3bf;
+        border-radius:12px;
+        background:#f0f9f7;
+        display:none;
+    }
+    .invoice-voice-instructions.open { display:block; }
+    .invoice-voice-instructions h3 { margin:0 0 8px; font-size:1rem; color:var(--inv-brand-dark); }
+    .invoice-voice-instructions ul { margin:0; padding-left:20px; }
+    .invoice-voice-instructions li { font-size:.88rem; line-height:1.55; margin-bottom:4px; }
+    .invoice-voice-instructions .invoice-help { font-size:.82rem; margin:8px 0 0; }
     @media (max-width: 720px) {
         .invoice-mobile-voice-shortcut { display:inline-flex; min-height:48px; width:100%; justify-content:center; margin:8px 0; }
         .invoice-voice button { min-height:44px; }
@@ -1543,6 +1576,22 @@ $activeDiagnosticErrors = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPr
                             <button type="button" class="invoice-voice-chip" data-voice-command="artikel"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Artikel' : 'Artikel' ?></button>
                             <button type="button" class="invoice-voice-chip" data-voice-command="nästa"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Nästa rad' : 'Nästa rad' ?></button>
                             <button type="button" class="invoice-voice-chip" data-voice-command="repetera"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Repetera' : 'Repetera' ?></button>
+                            <button type="button" class="invoice-voice-info-btn" id="voice-instructions-btn" aria-expanded="false" aria-controls="voice-instructions-panel" title="<?= ($portalLanguage ?? 'sv') === 'en' ? 'Voice instructions' : 'Instruktioner för röststyrning' ?>" aria-label="<?= ($portalLanguage ?? 'sv') === 'en' ? 'Voice instructions' : 'Instruktioner för röststyrning' ?>">i</button>
+                        </div>
+                        <div class="invoice-voice-instructions" id="voice-instructions-panel" role="region" aria-label="<?= ($portalLanguage ?? 'sv') === 'en' ? 'Voice instructions' : 'Instruktioner för röststyrning' ?>">
+                            <h3><?= ($portalLanguage ?? 'sv') === 'en' ? 'How to use voice input' : 'Så använder du röstinmatning' ?></h3>
+                            <ul>
+                                <li><?= ($portalLanguage ?? 'sv') === 'en' ? 'Press Start voice input once, then dictate in Swedish.' : 'Tryck på Starta röstinmatning en gång, sedan dikterar du på svenska.' ?></li>
+                                <li><?= ($portalLanguage ?? 'sv') === 'en' ? 'Finish by saying “slut” or “färdigt”. The word is removed from the text.' : 'Avsluta med att säga ”slut” eller ”färdigt”. Ordet tas bort från texten.' ?></li>
+                                <li><?= ($portalLanguage ?? 'sv') === 'en' ? 'Say “kund”, “text” or “artikel” to switch section. Say “nästa” to finish a row and move to the next.' : 'Säg ”kund”, ”text” eller ”artikel” för att byta sektion. Säg ”nästa” för att avsluta en rad och gå till nästa.' ?></li>
+                                <li><?= ($portalLanguage ?? 'sv') === 'en' ? 'Say “repetera” to hear everything entered so far read aloud.' : 'Säg ”repetera” för att höra allt som knappat in hittills uppläst.' ?></li>
+                                <li><?= ($portalLanguage ?? 'sv') === 'en' ? 'You can also use the quick-command chips above to switch sections without speaking.' : 'Du kan också använda snabbkommandona ovan för att byta sektion utan att tala.' ?></li>
+                                <li><?= ($portalLanguage ?? 'sv') === 'en' ? 'Say “ändra antal till tre” or “ändra pris till 750” to adjust the proposed row.' : 'Säg ”ändra antal till tre” eller ”ändra pris till 750” för att justera den förslagna raden.' ?></li>
+                                <li><?= ($portalLanguage ?? 'sv') === 'en' ? 'Say “ny rad” or “rad 2” to add or jump to a row. Say “rensa” to clear the current row.' : 'Säg ”ny rad” eller ”rad 2” för att lägga till eller hoppa till en rad. Säg ”rensa” för att rensa den aktuella raden.' ?></li>
+                                <li><?= ($portalLanguage ?? 'sv') === 'en' ? 'Say “ångra senaste” to undo the last applied suggestion.' : 'Säg ”ångra senaste” för att ångra det senast använda förslaget.' ?></li>
+                                <li><?= ($portalLanguage ?? 'sv') === 'en' ? 'Always review the result before applying it. Voice works in Swedish only.' : 'Granska alltid resultatet innan du använder det. Rösten fungerar bara på svenska.' ?></li>
+                            </ul>
+                            <p class="invoice-help"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Requires microphone permission and a browser with speech recognition support.' : 'Kräver mikrofontillstånd och en webbläsare med stöd för röstigenkänning.' ?></p>
                         </div>
                         <button class="btn btn-outline" type="button" id="voice-start"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Start voice input' : 'Starta röstinmatning' ?></button>
                         <button class="btn btn-outline" type="button" id="voice-stop" hidden><?= ($portalLanguage ?? 'sv') === 'en' ? 'Stop and review' : 'Stoppa och granska' ?></button>
@@ -4108,6 +4157,14 @@ $activeDiagnosticErrors = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPr
         Array.prototype.forEach.call(document.querySelectorAll('[data-voice-command]'), function (chip) {
             chip.addEventListener('click', function () { runSectionCommand(chip.getAttribute('data-voice-command')); });
         });
+        var voiceInstructionsBtn = document.getElementById('voice-instructions-btn');
+        var voiceInstructionsPanel = document.getElementById('voice-instructions-panel');
+        if (voiceInstructionsBtn && voiceInstructionsPanel) {
+            voiceInstructionsBtn.addEventListener('click', function () {
+                var isOpen = voiceInstructionsPanel.classList.toggle('open');
+                voiceInstructionsBtn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+            });
+        }
         function undoApplied() {
             if (!lastApplied) return false;
             if (!lastApplied.undo()) { status.textContent = <?= json_encode(($portalLanguage ?? 'sv') === 'en' ? "The change cannot be undone because the content has since changed." : "Ändringen kan inte ångras eftersom innehållet har ändrats efteråt.", JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>; return true; }
