@@ -357,6 +357,11 @@ if (!$skadeCustomerMode && $skadeMailStatus === 'failed' && $skadeEmailRecordId 
     .skade-register-body select, .skade-register-body textarea { display:block; width:100%; min-height:44px; padding:9px 11px; border:1px solid #ccd8de; border-radius:9px; background:#fff; font:inherit; font-size:.88rem; box-sizing:border-box; }
     .skade-register-body textarea { min-height:80px; resize:vertical; }
     .skade-register-body button { margin-top:6px; }
+    .skade-voice-cmd-group { margin:0 0 8px; padding:6px 10px; border-left:3px solid #0f6d84; background:rgba(15,109,132,.07); border-radius:0 6px 6px 0; }
+    .skade-voice-cmd-group strong { display:block; font-size:.78rem; color:#0f6d84; margin-bottom:2px; }
+    .skade-voice-cmd-group .skade-help { margin:0; }
+    .skade-mobile-voice-shortcut { display:inline-flex; min-height:48px; margin:8px 0; }
+    @media (max-width:680px) { .skade-mobile-voice-shortcut { display:inline-flex; min-height:48px; width:100%; justify-content:center; margin:8px 0; } }
     .skade-field-error { display:block; margin:6px 0 0; color:#b42318; font-size:.74rem; font-weight:680; line-height:1.35; }
     .skade-field-error[hidden] { display:none!important; }
     .skade-label-row { display:flex; align-items:center; justify-content:space-between; gap:8px; margin:0 0 6px; }
@@ -702,6 +707,8 @@ if (!$skadeCustomerMode && $skadeMailStatus === 'failed' && $skadeEmailRecordId 
                 <?php if ($skadeCustomerMode): ?><small class="skade-help"><?= ($portalLanguage ?? 'sv') === 'en' ? '100% means required fields are filled in; the form is not sent until you press Send.' : '100 % betyder att de obligatoriska fälten är ifyllda. Blanketten skickas först när du trycker på Skicka.' ?></small><?php endif; ?>
             </div>
 
+            <button type="button" class="btn btn-outline skade-mobile-voice-shortcut" id="skade-open-voice" aria-controls="skade-voice-panel" aria-expanded="false"><svg class="skade-voice-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M9 21h6"/></svg><?= ($portalLanguage ?? 'sv') === 'en' ? 'Voice input' : 'Röstinmatning' ?></button>
+
             <form id="skade-form" data-validation-error="<?= $skadeValidationError ? '1' : '0' ?>" data-invalid-photos="<?= h(implode(' ', $portalSkadeInvalidPhotos ?? [])) ?>" data-signature-required="<?= $skadeCustomerMode || $skadeAwaitingSignature ? '1' : '0' ?>" method="post" action="<?= h($skadeCustomerMode ? './skadeblankett-kund.php' : '?tab=skadeblankett') ?>" autocomplete="<?= $skadeCustomerMode ? 'off' : 'on' ?>">
                 <input type="hidden" name="action" value="generate_skadeblankett">
                 <input type="hidden" name="form_version" value="skade-customer-v4-photos">
@@ -718,7 +725,11 @@ if (!$skadeCustomerMode && $skadeMailStatus === 'failed' && $skadeEmailRecordId 
                 <details class="skade-voice" id="skade-voice-panel">
                     <summary><svg class="skade-voice-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M9 21h6"/></svg><?= ($portalLanguage ?? 'sv') === 'en' ? 'Voice input for form fields' : 'Röstinmatning för formulärfält' ?></summary>
                     <div class="skade-register-body" style="display:block">
-                        <p class="skade-help"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Voice recognition requires microphone permission and browser support. Dictate in Swedish and finish with "slut" or "färdigt". The text is filled into the selected field. Review before saving.' : 'Röstigenkänning kräver mikrofontillstånd och stöd i webbläsaren. Diktera på svenska och avsluta med ”slut” eller ”färdigt”. Texten fylls i det valda fältet. Granska innan du sparar.' ?></p>
+                        <p class="skade-help"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Dictate in Swedish, finish with “slut” or “färdigt”. Text fills the selected field.' : 'Diktera på svenska, avsluta med ”slut” eller ”färdigt”. Texten fylls i det valda fältet.' ?></p>
+                        <div class="skade-voice-cmd-group">
+                            <strong><?= ($portalLanguage ?? 'sv') === 'en' ? 'Commands' : 'Kommandon' ?></strong>
+                            <p class="skade-help"><?= ($portalLanguage ?? 'sv') === 'en' ? '“slut” / “färdigt” finish · “rensa” clear · “avbryt” cancel' : '”slut” / ”färdigt” avsluta · ”rensa” rensa · ”avbryt” avbryt' ?></p>
+                        </div>
                         <button type="button" class="btn btn-outline" id="sk-voice-sound-toggle" aria-pressed="true"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Sound cues on' : 'Ljudsignaler på' ?></button>
                         <label for="sk-voice-target"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Which field should the voice text go into?' : 'Vilket fält ska rösttexten gå till?' ?></label>
                         <select id="sk-voice-target">
@@ -1986,6 +1997,21 @@ if (!$skadeCustomerMode && $skadeMailStatus === 'failed' && $skadeEmailRecordId 
 
         // Voice input for form fields
         if (window.SharedVoiceFields && document.getElementById('sk-voice-start')) {
+            // Mobile voice shortcut: open the panel and start dictation in one tap.
+            var skadeOpenVoice = document.getElementById('skade-open-voice');
+            var skadeVoicePanel = document.getElementById('skade-voice-panel');
+            if (skadeOpenVoice && skadeVoicePanel) {
+                skadeOpenVoice.addEventListener('click', function () {
+                    skadeVoicePanel.open = true;
+                    skadeOpenVoice.setAttribute('aria-expanded', 'true');
+                    var startBtn = document.getElementById('sk-voice-start');
+                    if (startBtn && !startBtn.hidden && !startBtn.disabled) startBtn.click();
+                    if (skadeVoicePanel.scrollIntoView) skadeVoicePanel.scrollIntoView({ block: 'start' });
+                });
+                skadeVoicePanel.addEventListener('toggle', function () {
+                    skadeOpenVoice.setAttribute('aria-expanded', skadeVoicePanel.open ? 'true' : 'false');
+                });
+            }
             window.__sharedVoiceLang = <?= json_encode(($portalLanguage ?? 'sv') === 'en' ? 'en' : 'sv', JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
             var skVoice = window.SharedVoiceFields.create({
                 startBtnId: 'sk-voice-start',

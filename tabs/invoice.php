@@ -449,6 +449,9 @@ $activeDiagnosticErrors = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPr
     .invoice-voice-instructions h3 { margin:0 0 8px; font-size:1rem; color:var(--inv-brand-dark); }
     .invoice-voice-instructions ul { margin:0; padding-left:20px; }
     .invoice-voice-instructions li { font-size:.88rem; line-height:1.55; margin-bottom:4px; }
+    .invoice-voice-instructions .invoice-voice-cmd-group { margin:0 0 8px; padding:6px 10px; border-left:3px solid #78b3bf; background:rgba(120,179,191,.08); border-radius:0 6px 6px 0; }
+    .invoice-voice-instructions .invoice-voice-cmd-group strong { display:block; font-size:.82rem; color:var(--inv-brand-dark); margin-bottom:2px; }
+    .invoice-voice-instructions .invoice-voice-cmd-group .invoice-help { margin:0; font-size:.82rem; }
     .invoice-voice-instructions .invoice-help { font-size:.82rem; margin:8px 0 0; }
     @media (max-width: 720px) {
         .invoice-mobile-voice-shortcut { display:inline-flex; min-height:48px; width:100%; justify-content:center; margin:8px 0; }
@@ -1579,20 +1582,29 @@ $activeDiagnosticErrors = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPr
                             <button type="button" class="invoice-voice-info-btn" id="voice-instructions-btn" aria-expanded="false" aria-controls="voice-instructions-panel" title="<?= ($portalLanguage ?? 'sv') === 'en' ? 'Voice instructions' : 'Instruktioner för röststyrning' ?>" aria-label="<?= ($portalLanguage ?? 'sv') === 'en' ? 'Voice instructions' : 'Instruktioner för röststyrning' ?>">i</button>
                         </div>
                         <div class="invoice-voice-instructions" id="voice-instructions-panel" role="region" aria-label="<?= ($portalLanguage ?? 'sv') === 'en' ? 'Voice instructions' : 'Instruktioner för röststyrning' ?>">
-                            <h3><?= ($portalLanguage ?? 'sv') === 'en' ? 'How to use voice input' : 'Så använder du röstinmatning' ?></h3>
-                            <ul>
-                                <li><?= ($portalLanguage ?? 'sv') === 'en' ? 'Press Start voice input once, then dictate in Swedish.' : 'Tryck på Starta röstinmatning en gång, sedan dikterar du på svenska.' ?></li>
-                                <li><?= ($portalLanguage ?? 'sv') === 'en' ? 'Finish by saying “slut” or “färdigt”. The word is removed from the text.' : 'Avsluta med att säga ”slut” eller ”färdigt”. Ordet tas bort från texten.' ?></li>
-                                <li><?= ($portalLanguage ?? 'sv') === 'en' ? 'Say “kund”, “text” or “artikel” to switch section. Say “nästa” to finish a row and move to the next.' : 'Säg ”kund”, ”text” eller ”artikel” för att byta sektion. Säg ”nästa” för att avsluta en rad och gå till nästa.' ?></li>
-                                <li><?= ($portalLanguage ?? 'sv') === 'en' ? 'Say “repetera” to hear everything entered so far read aloud.' : 'Säg ”repetera” för att höra allt som knappat in hittills uppläst.' ?></li>
-                                <li><?= ($portalLanguage ?? 'sv') === 'en' ? 'You can also use the quick-command chips above to switch sections without speaking.' : 'Du kan också använda snabbkommandona ovan för att byta sektion utan att tala.' ?></li>
-                                <li><?= ($portalLanguage ?? 'sv') === 'en' ? 'Say “ändra antal till tre” or “ändra pris till 750” to adjust the proposed row.' : 'Säg ”ändra antal till tre” eller ”ändra pris till 750” för att justera den förslagna raden.' ?></li>
-                                <li><?= ($portalLanguage ?? 'sv') === 'en' ? 'Say “ny rad” or “rad 2” to add or jump to a row. Say “rensa” to clear the current row.' : 'Säg ”ny rad” eller ”rad 2” för att lägga till eller hoppa till en rad. Säg ”rensa” för att rensa den aktuella raden.' ?></li>
-                                <li><?= ($portalLanguage ?? 'sv') === 'en' ? 'Say “ångra senaste” to undo the last applied suggestion.' : 'Säg ”ångra senaste” för att ångra det senast använda förslaget.' ?></li>
-                                <li><?= ($portalLanguage ?? 'sv') === 'en' ? 'The system learns from every use: suggestions you keep raise confidence, and rows you correct lower it. The more you use voice, the better it matches your speech.' : 'Systemet lär sig av varje användning: förslag du behåller höjer förtroendet, och rader du justerar sänker det. Ju mer du använder rösten, desto bättre matchar den din talstil.' ?></li>
-                                <li><?= ($portalLanguage ?? 'sv') === 'en' ? 'Always review the result before applying it. Voice works in Swedish only.' : 'Granska alltid resultatet innan du använder det. Rösten fungerar bara på svenska.' ?></li>
-                            </ul>
-                            <p class="invoice-help"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Requires microphone permission and a browser with speech recognition support.' : 'Kräver mikrofontillstånd och en webbläsare med stöd för röstigenkänning.' ?></p>
+                            <h3><?= ($portalLanguage ?? 'sv') === 'en' ? 'Voice commands — quick guide' : 'Röstkommandon — snabbguide' ?></h3>
+                            <p class="invoice-help"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Press Start, then speak Swedish. Finish with “slut” or “färdigt”.' : 'Tryck Starta, sedan tala svenska. Avsluta med ”slut” eller ”färdigt”.' ?></p>
+                            <div class="invoice-voice-cmd-group">
+                                <strong><?= ($portalLanguage ?? 'sv') === 'en' ? 'Sections' : 'Sektioner' ?></strong>
+                                <p class="invoice-help"><?= ($portalLanguage ?? 'sv') === 'en' ? '“kund” · “text” · “artikel” — switch section' : '”kund” · ”text” · ”artikel” — byt sektion' ?></p>
+                            </div>
+                            <div class="invoice-voice-cmd-group">
+                                <strong><?= ($portalLanguage ?? 'sv') === 'en' ? 'Rows' : 'Rader' ?></strong>
+                                <p class="invoice-help"><?= ($portalLanguage ?? 'sv') === 'en' ? '“nästa” · “ny rad” · “rad 2” · “flytta till rad 3” · “dubla rad” · “radera rad”' : '”nästa” · ”ny rad” · ”rad 2” · ”flytta till rad 3” · ”dubla rad” · ”radera rad”' ?></p>
+                            </div>
+                            <div class="invoice-voice-cmd-group">
+                                <strong><?= ($portalLanguage ?? 'sv') === 'en' ? 'Fields' : 'Fält' ?></strong>
+                                <p class="invoice-help"><?= ($portalLanguage ?? 'sv') === 'en' ? '“ange datum” · “ange referens” · “till beskrivning” · “till antal” · “till pris”' : '”ange datum” · ”ange referens” · ”till beskrivning” · ”till antal” · ”till pris”' ?></p>
+                            </div>
+                            <div class="invoice-voice-cmd-group">
+                                <strong><?= ($portalLanguage ?? 'sv') === 'en' ? 'Actions' : 'Åtgärder' ?></strong>
+                                <p class="invoice-help"><?= ($portalLanguage ?? 'sv') === 'en' ? '“repetera” · “läs förslaget” · “ångra senaste” · “rensa” · “avbryt”' : '”repetera” · ”läs förslaget” · ”ångra senaste” · ”rensa” · ”avbryt”' ?></p>
+                            </div>
+                            <div class="invoice-voice-cmd-group">
+                                <strong><?= ($portalLanguage ?? 'sv') === 'en' ? 'Adjust' : 'Justera' ?></strong>
+                                <p class="invoice-help"><?= ($portalLanguage ?? 'sv') === 'en' ? '“ändra antal till tre” · “ändra pris till 750”' : '”ändra antal till tre” · ”ändra pris till 750”' ?></p>
+                            </div>
+                            <p class="invoice-help"><?= ($portalLanguage ?? 'sv') === 'en' ? 'The system learns from every use — suggestions you keep raise confidence, corrections lower it. Always review before applying.' : 'Systemet lär sig av varje användning — förslag du behåller höjer förtroendet, rättningar sänker det. Granska alltid innan du använder.' ?></p>
                         </div>
                         <button class="btn btn-outline" type="button" id="voice-start"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Start voice input' : 'Starta röstinmatning' ?></button>
                         <button class="btn btn-outline" type="button" id="voice-stop" hidden><?= ($portalLanguage ?? 'sv') === 'en' ? 'Stop and review' : 'Stoppa och granska' ?></button>

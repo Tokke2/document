@@ -226,6 +226,11 @@ if (!$overlatelseCustomerMode && $overlatelseMailStatus === 'failed' && $overlat
     .oa-register-body select, .oa-register-body textarea { display:block; width:100%; min-height:44px; padding:9px 11px; border:1px solid #ccd8de; border-radius:9px; background:#fff; font:inherit; font-size:.88rem; box-sizing:border-box; }
     .oa-register-body textarea { min-height:80px; resize:vertical; }
     .oa-register-body button { margin-top:6px; }
+    .oa-voice-cmd-group { margin:0 0 8px; padding:6px 10px; border-left:3px solid #0f6d84; background:rgba(15,109,132,.07); border-radius:0 6px 6px 0; }
+    .oa-voice-cmd-group strong { display:block; font-size:.78rem; color:#0f6d84; margin-bottom:2px; }
+    .oa-voice-cmd-group .oa-help { margin:0; }
+    .oa-mobile-voice-shortcut { display:inline-flex; min-height:48px; margin:8px 0; }
+    @media (max-width:680px) { .oa-mobile-voice-shortcut { display:inline-flex; min-height:48px; width:100%; justify-content:center; margin:8px 0; } }
     .oa-field-error { display:block; margin:6px 0 0; color:#b42318; font-size:.74rem; font-weight:680; line-height:1.35; }
     .oa-field-error[hidden] { display:none!important; }
     .oa-label-row { display:flex; align-items:center; justify-content:space-between; gap:8px; margin:0 0 6px; }
@@ -468,6 +473,7 @@ if (!$overlatelseCustomerMode && $overlatelseMailStatus === 'failed' && $overlat
     <?php if (!$overlatelseCustomerDone): ?>
     <div class="oa-layout">
         <div class="oa-main">
+            <button type="button" class="btn btn-outline oa-mobile-voice-shortcut" id="oa-open-voice" aria-controls="oa-voice-panel" aria-expanded="false"><svg class="oa-voice-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M9 21h6"/></svg><?= ($portalLanguage ?? 'sv') === 'en' ? 'Voice input' : 'Röstinmatning' ?></button>
             <?php if ($overlatelseTextFitConfirmationRequired): ?>
                 <div class="oa-text-fit-warning" role="alert" aria-live="assertive">
                     <strong><?= ($portalLanguage ?? 'sv') === 'en' ? 'Confirm before creating or sending the PDF' : 'Bekräfta innan PDF skapas eller skickas' ?></strong>
@@ -496,7 +502,11 @@ if (!$overlatelseCustomerMode && $overlatelseMailStatus === 'failed' && $overlat
                 <details class="oa-voice" id="oa-voice-panel">
                     <summary><svg class="oa-voice-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M9 21h6"/></svg><?= ($portalLanguage ?? 'sv') === 'en' ? 'Voice input for form fields' : 'Röstinmatning för formulärfält' ?></summary>
                     <div class="oa-register-body" style="display:block">
-                        <p class="oa-help"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Voice recognition requires microphone permission and browser support. Dictate in Swedish and finish with "slut" or "färdigt". The text is filled into the selected field. Review before saving.' : 'Röstigenkänning kräver mikrofontillstånd och stöd i webbläsaren. Diktera på svenska och avsluta med ”slut” eller ”färdigt”. Texten fylls i det valda fältet. Granska innan du sparar.' ?></p>
+                        <p class="oa-help"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Dictate in Swedish, finish with “slut” or “färdigt”. Text fills the selected field.' : 'Diktera på svenska, avsluta med ”slut” eller ”färdigt”. Texten fylls i det valda fältet.' ?></p>
+                        <div class="oa-voice-cmd-group">
+                            <strong><?= ($portalLanguage ?? 'sv') === 'en' ? 'Commands' : 'Kommandon' ?></strong>
+                            <p class="oa-help"><?= ($portalLanguage ?? 'sv') === 'en' ? '“slut” / “färdigt” finish · “rensa” clear · “avbryt” cancel' : '”slut” / ”färdigt” avsluta · ”rensa” rensa · ”avbryt” avbryt' ?></p>
+                        </div>
                         <button type="button" class="btn btn-outline" id="oa-voice-sound-toggle" aria-pressed="true"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Sound cues on' : 'Ljudsignaler på' ?></button>
                         <label for="oa-voice-target"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Which field should the voice text go into?' : 'Vilket fält ska rösttexten gå till?' ?></label>
                         <select id="oa-voice-target">
@@ -802,6 +812,21 @@ if (!$overlatelseCustomerMode && $overlatelseMailStatus === 'failed' && $overlat
 
     // Voice input for form fields
     if (window.SharedVoiceFields && document.getElementById('oa-voice-start')) {
+        // Mobile voice shortcut: open the panel and start dictation in one tap.
+        var oaOpenVoice = document.getElementById('oa-open-voice');
+        var oaVoicePanel = document.getElementById('oa-voice-panel');
+        if (oaOpenVoice && oaVoicePanel) {
+            oaOpenVoice.addEventListener('click', function () {
+                oaVoicePanel.open = true;
+                oaOpenVoice.setAttribute('aria-expanded', 'true');
+                var startBtn = document.getElementById('oa-voice-start');
+                if (startBtn && !startBtn.hidden && !startBtn.disabled) startBtn.click();
+                if (oaVoicePanel.scrollIntoView) oaVoicePanel.scrollIntoView({ block: 'start' });
+            });
+            oaVoicePanel.addEventListener('toggle', function () {
+                oaOpenVoice.setAttribute('aria-expanded', oaVoicePanel.open ? 'true' : 'false');
+            });
+        }
         window.__sharedVoiceLang = <?= json_encode(($portalLanguage ?? 'sv') === 'en' ? 'en' : 'sv', JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
         var oaVoice = window.SharedVoiceFields.create({
             startBtnId: 'oa-voice-start',
