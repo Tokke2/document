@@ -1589,6 +1589,7 @@ $activeDiagnosticErrors = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPr
                                 <li><?= ($portalLanguage ?? 'sv') === 'en' ? 'Say “ändra antal till tre” or “ändra pris till 750” to adjust the proposed row.' : 'Säg ”ändra antal till tre” eller ”ändra pris till 750” för att justera den förslagna raden.' ?></li>
                                 <li><?= ($portalLanguage ?? 'sv') === 'en' ? 'Say “ny rad” or “rad 2” to add or jump to a row. Say “rensa” to clear the current row.' : 'Säg ”ny rad” eller ”rad 2” för att lägga till eller hoppa till en rad. Säg ”rensa” för att rensa den aktuella raden.' ?></li>
                                 <li><?= ($portalLanguage ?? 'sv') === 'en' ? 'Say “ångra senaste” to undo the last applied suggestion.' : 'Säg ”ångra senaste” för att ångra det senast använda förslaget.' ?></li>
+                                <li><?= ($portalLanguage ?? 'sv') === 'en' ? 'The system learns from every use: suggestions you keep raise confidence, and rows you correct lower it. The more you use voice, the better it matches your speech.' : 'Systemet lär sig av varje användning: förslag du behåller höjer förtroendet, och rader du justerar sänker det. Ju mer du använder rösten, desto bättre matchar den din talstil.' ?></li>
                                 <li><?= ($portalLanguage ?? 'sv') === 'en' ? 'Always review the result before applying it. Voice works in Swedish only.' : 'Granska alltid resultatet innan du använder det. Rösten fungerar bara på svenska.' ?></li>
                             </ul>
                             <p class="invoice-help"><?= ($portalLanguage ?? 'sv') === 'en' ? 'Requires microphone permission and a browser with speech recognition support.' : 'Kräver mikrofontillstånd och en webbläsare med stöd för röstigenkänning.' ?></p>
@@ -3701,7 +3702,11 @@ $activeDiagnosticErrors = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPr
             } else if (!voiceProfile) {
                 learningState.textContent = voiceMessage(invMsg('Personligt lärande kunde inte läsas. Automatiken är avstängd.', 'Personal learning could not be read. The automation is switched off.'), 'Personal learning could not be loaded. Automatic entry is disabled.');
             } else {
-                learningState.textContent = (voiceProfile.learning ? voiceMessage(invMsg('Lärande på', 'Learning on'), 'Learning on') : voiceMessage(invMsg('Lärande av', 'Learning off'), 'Learning off')) + ' · ' + voiceProfile.reviewed + '/50 ' + voiceMessage('manuellt granskade röstrader', 'manually reviewed voice rows') + ' · ' + (voiceProfile.auto ? voiceMessage('automatisk inmatning på', 'automatic entry on') : voiceMessage('automatisk inmatning av', 'automatic entry off')) + '.';
+                var stats = voiceProfile.stats || { applied: 0, confirmed: 0, corrected: 0 };
+                var learnText = (voiceProfile.learning ? voiceMessage(invMsg('Lärande på', 'Learning on'), 'Learning on') : voiceMessage(invMsg('Lärande av', 'Learning off'), 'Learning off')) + ' · ' + voiceProfile.reviewed + '/50 ' + voiceMessage('manuellt granskade röstrader', 'manually reviewed voice rows');
+                var autoText = (voiceProfile.auto ? voiceMessage('automatisk inmatning på', 'automatic entry on') : voiceMessage('automatisk inmatning av', 'automatic entry off'));
+                var confText = voiceMessage(invMsg('applicerade', 'applied'), 'applied') + ' ' + stats.applied + ' · ' + voiceMessage(invMsg('bekräftelser', 'confirmations'), 'confirmations') + ' ' + stats.confirmed + ' · ' + voiceMessage(invMsg('rättningar', 'corrections'), 'corrections') + ' ' + stats.corrected;
+                learningState.textContent = learnText + ' · ' + autoText + ' · ' + confText + '.';
             }
             if (learningToggle) { learningToggle.disabled = learningBusy || !voiceProfile || !canLearnVoice; learningToggle.textContent = voiceProfile && voiceProfile.learning ? voiceMessage(invMsg('Pausa lärande', 'Pause learning'), 'Pause learning') : voiceMessage(invMsg('Starta lärande', 'Start learning'), 'Start learning'); }
             if (shareToggle) { shareToggle.disabled = learningBusy || !voiceProfile || !voiceProfile.learning || !canLearnVoice; shareToggle.textContent = voiceProfile && voiceProfile.share_learning ? voiceMessage('Sluta dela rättningar', 'Stop sharing corrections') : voiceMessage('Dela rättningar för admingranskning', 'Share corrections for administrator review'); }
@@ -3722,6 +3727,8 @@ $activeDiagnosticErrors = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPr
             }).then(function (data) {
                 var p = data && data.ok === true && data.profile;
                 if (!p || typeof p.learning !== 'boolean' || typeof p.auto !== 'boolean' || typeof p.numeric_learning !== 'boolean' || typeof p.share_learning !== 'boolean' || !Array.isArray(p.numeric_corrections) || !Number.isInteger(p.reviewed) || p.reviewed < 0 || p.reviewed > 50 || !Array.isArray(p.corrections) || (p.auto && (!p.learning || p.reviewed < 50))) throw new Error('invalid_profile');
+                voiceProfile.confirmations = Array.isArray(p.confirmations) ? p.confirmations : [];
+                voiceProfile.stats = (p.stats && typeof p.stats === 'object' && Number.isInteger(p.stats.applied) && Number.isInteger(p.stats.confirmed) && Number.isInteger(p.stats.corrected)) ? p.stats : { applied: 0, confirmed: 0, corrected: 0 };
                 if (typeof data.token === 'string') p._token = data.token;
                 voiceProfile = p; showLearningState(); return p;
             });
@@ -3749,12 +3756,24 @@ $activeDiagnosticErrors = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPr
             try { window.crypto.getRandomValues(bytes); } catch (error) { return ''; }
             return Array.prototype.map.call(bytes, function (x) { return x.toString(16).padStart(2, '0'); }).join('');
         }
+        function normalizeKey(value) {
+            return String(value || '').trim().replace(/\s+/g, ' ').toLocaleLowerCase('sv-SE').normalize('NFD').replace(/[̀-ͯ]/g, '');
+        }
         function learnedDescription(raw) {
             if (!voiceProfile || !voiceProfile.learning || !Array.isArray(voiceProfile.corrections)) return raw;
-            var key = raw.trim().replace(/\s+/g, ' ').toLocaleLowerCase('sv-SE');
-            var found = voiceProfile.corrections.filter(function (item) { return item && typeof item.heard === 'string' && typeof item.approved === 'string' && item.heard.trim().replace(/\s+/g, ' ').toLocaleLowerCase('sv-SE') === key; });
+            var key = normalizeKey(raw);
+            if (!key) return raw;
+            // Exact match first, then accent-normalized fuzzy match.
+            var found = voiceProfile.corrections.filter(function (item) { return item && typeof item.heard === 'string' && typeof item.approved === 'string' && normalizeKey(item.heard) === key; });
             // Conflicting corrections are never guessed.
-            return found.length === 1 ? found[0].approved : raw;
+            if (found.length === 1) return found[0].approved;
+            // Use the highest-confidence match only if it is clearly dominant.
+            if (found.length > 1) {
+                var scored = found.map(function (item) { return { item: item, conf: Number(item.confidence) || 1 }; });
+                scored.sort(function (a, b) { return b.conf - a.conf; });
+                if (scored[0].conf >= 5 && scored[0].conf > scored[1].conf) return scored[0].item.approved;
+            }
+            return raw;
         }
         function recordLearning(operation, observation, approved) {
             if (!voiceProfile || !voiceProfile.learning || !observation || !approved) return;
@@ -4638,11 +4657,22 @@ $activeDiagnosticErrors = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPr
                 if (usedObservation && voiceProfile && voiceProfile.learning) {
                     if (!isAuto) recordLearning('review', usedObservation, after[0]);
                     if (!isAuto) autoRowObservations.set(row, usedObservation);
+                    // Implicit confirmation: the applied suggestion was kept as-is.
+                    // If the user later edits the description, the change handler
+                    // below sends a 'correction' which replaces this with a lower
+                    // confidence. This raises confidence for consistent matches.
+                    if (!isAuto && voiceProfile.stats) {
+                        profileRequest('confirm', { heard: usedObservation.heard, approved: after[0] }).catch(function () { /* Non-blocking */ });
+                    }
                     // A subsequent explicit description edit is correction feedback,
                     // never another manually reviewed voice observation.
                     var descriptionField = row.querySelector('.invoice-item-name');
                     descriptionField.addEventListener('change', function () {
-                        if (row.isConnected && autoRowObservations.get(row) === usedObservation && descriptionField.value.trim()) recordLearning('correction', usedObservation, descriptionField.value.trim());
+                        if (row.isConnected && autoRowObservations.get(row) === usedObservation && descriptionField.value.trim()) {
+                            recordLearning('correction', usedObservation, descriptionField.value.trim());
+                            // Implicit decline: the user changed what was applied.
+                            profileRequest('decline', { heard: usedObservation.heard, approved: after[0] }).catch(function () { /* Non-blocking */ });
+                        }
                     });
                 }
                 if (party) { writeParty(party); customerContextChanged = false; transcriptNeedsParsing = false; }

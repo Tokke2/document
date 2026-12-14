@@ -8,7 +8,7 @@ function portal_voice_learning_id_valid(mixed $id): bool
 }
 function portal_voice_learning_empty(): array
 {
-    return ['version'=>1, 'learning'=>false, 'auto'=>false, 'numeric_learning'=>false, 'share_learning'=>false, 'reviewed'=>0, 'observation_ids'=>[], 'corrections'=>[], 'numeric_corrections'=>[]];
+    return ['version'=>2, 'learning'=>false, 'auto'=>false, 'numeric_learning'=>false, 'share_learning'=>false, 'reviewed'=>0, 'observation_ids'=>[], 'corrections'=>[], 'numeric_corrections'=>[], 'confirmations'=>[], 'stats'=>['applied'=>0,'confirmed'=>0,'corrected'=>0]];
 }
 function portal_voice_learning_text(mixed $value): ?string
 {
@@ -53,7 +53,7 @@ function portal_voice_learning_read(string $id): ?array
     $raw = @file_get_contents($path);
     if (!is_string($raw)) return null;
     try { $data = json_decode($raw, true, 512, JSON_THROW_ON_ERROR); } catch (JsonException) { return null; }
-    if (!is_array($data) || ($data['version'] ?? null) !== 1 || !is_bool($data['learning'] ?? null) || !is_bool($data['auto'] ?? null) || !is_int($data['reviewed'] ?? null) || $data['reviewed'] < 0 || $data['reviewed'] > 50 || !is_array($data['observation_ids'] ?? null) || !array_is_list($data['observation_ids']) || count($data['observation_ids']) > 500 || !is_array($data['corrections'] ?? null) || !array_is_list($data['corrections']) || count($data['corrections']) > 200 || ($data['auto'] && (!$data['learning'] || $data['reviewed'] < 50))) return null;
+    if (!is_array($data) || (($data['version'] ?? null) !== 1 && ($data['version'] ?? null) !== 2) || !is_bool($data['learning'] ?? null) || !is_bool($data['auto'] ?? null) || !is_int($data['reviewed'] ?? null) || $data['reviewed'] < 0 || $data['reviewed'] > 50 || !is_array($data['observation_ids'] ?? null) || !array_is_list($data['observation_ids']) || count($data['observation_ids']) > 500 || !is_array($data['corrections'] ?? null) || !array_is_list($data['corrections']) || count($data['corrections']) > 200 || ($data['auto'] && (!$data['learning'] || $data['reviewed'] < 50))) return null;
     // Profiles created before numeric learning remain opted out.
     $data += ['numeric_learning'=>false, 'numeric_corrections'=>[], 'share_learning'=>false];
     if (!is_bool($data['share_learning']) || !is_bool($data['numeric_learning']) || !is_array($data['numeric_corrections']) || !array_is_list($data['numeric_corrections']) || count($data['numeric_corrections']) > 200) return null;
@@ -63,11 +63,23 @@ function portal_voice_learning_read(string $id): ?array
     if (isset($data['provenance_key']) && (!is_string($data['provenance_key']) || preg_match('/\A[a-f0-9]{64}\z/D', $data['provenance_key']) !== 1)) return null;
     foreach ($data['observation_ids'] as $observation) if (!portal_voice_learning_id_valid($observation)) return null;
     foreach ($data['corrections'] as $entry) if (!is_array($entry) || !is_string($entry['heard'] ?? null) || !is_string($entry['approved'] ?? null) || portal_voice_learning_text($entry['heard']) !== $entry['heard'] || portal_voice_learning_text($entry['approved']) !== $entry['approved'] || $entry['heard'] === '' || $entry['approved'] === '') return null;
+    // v2: confidence scores, confirmations and stats. Migrate missing fields.
+    $data += ['confirmations'=>[], 'stats'=>['applied'=>0,'confirmed'=>0,'corrected'=>0]];
+    if (!is_array($data['confirmations']) || !array_is_list($data['confirmations']) || count($data['confirmations']) > 500) return null;
+    if (!is_array($data['stats']) || !is_int($data['stats']['applied'] ?? null) || !is_int($data['stats']['confirmed'] ?? null) || !is_int($data['stats']['corrected'] ?? null)) return null;
+    foreach ($data['corrections'] as $entry) {
+        // Migrate old corrections: add confidence field if missing.
+        if (!isset($entry['confidence'])) $entry['confidence'] = 1;
+        if (!is_numeric($entry['confidence']) || $entry['confidence'] < 0 || $entry['confidence'] > 10) $entry['confidence'] = 1;
+    }
+    foreach ($data['confirmations'] as $entry) {
+        if (!is_array($entry) || !is_string($entry['heard'] ?? null) || !is_string($entry['approved'] ?? null) || portal_voice_learning_text($entry['heard']) !== $entry['heard'] || portal_voice_learning_text($entry['approved']) !== $entry['approved'] || $entry['heard'] === '' || $entry['approved'] === '') return null;
+    }
     return $data;
 }
 function portal_voice_learning_public(array $data): array
 {
-    return ['learning'=>$data['learning'], 'auto'=>$data['auto'], 'reviewed'=>$data['reviewed'], 'corrections'=>$data['corrections'], 'numeric_learning'=>$data['numeric_learning'], 'share_learning'=>$data['share_learning'], 'numeric_corrections'=>$data['numeric_corrections']];
+    return ['learning'=>$data['learning'], 'auto'=>$data['auto'], 'reviewed'=>$data['reviewed'], 'corrections'=>$data['corrections'], 'numeric_learning'=>$data['numeric_learning'], 'share_learning'=>$data['share_learning'], 'numeric_corrections'=>$data['numeric_corrections'], 'confirmations'=>$data['confirmations'], 'stats'=>$data['stats']];
 }
 /** Do not let edits by a different account become the speaker's feedback. */
 function portal_voice_learning_filter_shared_tokens(array $items, array $old, string $actorId): array
@@ -172,8 +184,47 @@ function portal_voice_learning_update(string $id, string $op, array $post): arra
                     if ($qty === null || (isset($post['numeric_price']) && $price === null) || !portal_voice_learning_unit($unit)) return ['ok'=>false,'code'=>'invalid'];
                     $numeric = ['unit'=>$unit, 'from_qty'=>$qty, 'baseline_qty'=>$qty, 'from_price'=>$price, 'baseline_price'=>$price];
                 }
+                // Auto-tracked rows start with moderate confidence. Implicit
+                // confirmations will raise it; later corrections will lower it.
+                $profile['corrections'] = array_values(array_filter($profile['corrections'], static fn($item) => $item['heard'] !== $heard));
+                if ($heard !== $approved) $profile['corrections'][] = ['heard'=>$heard, 'approved'=>$approved, 'confidence'=>3];
+                $profile['corrections'] = array_slice($profile['corrections'], -200);
+                $profile['stats']['applied'] = ($profile['stats']['applied'] ?? 0) + 1;
                 $token = portal_voice_learning_seal($id, $profile['provenance_key'], $heard, $approved, $numeric);
                 if ($token === null) return ['ok'=>false,'code'=>'storage_error'];
+                break;
+            case 'confirm':
+                // Implicit confirmation: a voice-applied row was kept as-is.
+                if (!$profile['learning']) return ['ok'=>false,'code'=>'learning_disabled'];
+                $heard = portal_voice_learning_text($post['heard'] ?? null);
+                $approved = portal_voice_learning_text($post['approved'] ?? null);
+                if ($heard === null || $approved === null || $heard === '' || $approved === '') return ['ok'=>false,'code'=>'invalid'];
+                $profile['stats']['confirmed'] = ($profile['stats']['confirmed'] ?? 0) + 1;
+                $profile['stats']['applied'] = ($profile['stats']['applied'] ?? 0) + 1;
+                // Record the confirmation for audit; raise confidence if a matching correction exists.
+                $profile['confirmations'][] = ['heard'=>$heard, 'approved'=>$approved];
+                $profile['confirmations'] = array_slice($profile['confirmations'], -500);
+                foreach ($profile['corrections'] as $i => $item) {
+                    if ($item['heard'] === $heard) {
+                        $item['confidence'] = min(10, ($item['confidence'] ?? 1) + 1);
+                        $profile['corrections'][$i] = $item;
+                    }
+                }
+                break;
+            case 'decline':
+                // Implicit decline: a voice-applied row was changed after application.
+                if (!$profile['learning']) return ['ok'=>false,'code'=>'learning_disabled'];
+                $heard = portal_voice_learning_text($post['heard'] ?? null);
+                $approved = portal_voice_learning_text($post['approved'] ?? null);
+                if ($heard === null || $approved === null || $heard === '' || $approved === '') return ['ok'=>false,'code'=>'invalid'];
+                $profile['stats']['corrected'] = ($profile['stats']['corrected'] ?? 0) + 1;
+                $profile['stats']['applied'] = ($profile['stats']['applied'] ?? 0) + 1;
+                foreach ($profile['corrections'] as $i => $item) {
+                    if ($item['heard'] === $heard) {
+                        $item['confidence'] = max(0, ($item['confidence'] ?? 1) - 2);
+                        $profile['corrections'][$i] = $item;
+                    }
+                }
                 break;
             case 'sync_auto':
                 if (!$profile['learning']) return ['ok'=>false,'code'=>'learning_disabled'];
@@ -186,8 +237,17 @@ function portal_voice_learning_update(string $id, string $op, array $post): arra
                 $changed = $approved !== $provenance['baseline'];
                 if ($changed) {
                     $profile['corrections'] = array_values(array_filter($profile['corrections'], static fn($item) => $item['heard'] !== $heard));
-                    if ($heard !== $approved) $profile['corrections'][] = ['heard'=>$heard, 'approved'=>$approved];
+                    if ($heard !== $approved) $profile['corrections'][] = ['heard'=>$heard, 'approved'=>$approved, 'confidence'=>2];
                     $profile['corrections'] = array_slice($profile['corrections'], -200);
+                    $profile['stats']['corrected'] = ($profile['stats']['corrected'] ?? 0) + 1;
+                } else {
+                    $profile['stats']['confirmed'] = ($profile['stats']['confirmed'] ?? 0) + 1;
+                    foreach ($profile['corrections'] as $i => $item) {
+                        if ($item['heard'] === $heard) {
+                            $item['confidence'] = min(10, ($item['confidence'] ?? 1) + 1);
+                            $profile['corrections'][$i] = $item;
+                        }
+                    }
                 }
                 // Do not retroactively learn edits made while numeric learning
                 // was paused: detach this row's numeric provenance on sync.
@@ -251,7 +311,9 @@ function portal_voice_learning_update(string $id, string $op, array $post): arra
                 // Text mappings are separate from the advisory numeric examples.
                 if ($heard !== '') {
                     $profile['corrections'] = array_values(array_filter($profile['corrections'], static fn($item) => $item['heard'] !== $heard));
-                    if ($heard !== $approved) $profile['corrections'][] = ['heard'=>$heard, 'approved'=>$approved];
+                    // Manual review starts at moderate confidence; implicit
+                    // confirmations raise it over time.
+                    if ($heard !== $approved) $profile['corrections'][] = ['heard'=>$heard, 'approved'=>$approved, 'confidence'=>2];
                     $profile['corrections'] = array_slice($profile['corrections'], -200);
                 }
                 break;
