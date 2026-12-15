@@ -835,6 +835,7 @@ $activeDiagnosticErrors = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPr
     .invoice-debug-active-item form { flex:0 0 auto; }
     .invoice-debug-actions { display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; margin-top:12px; }
     .invoice-debug-copy-status { color:var(--inv-muted); font-size:.84rem; }
+    .invoice-debug-toolbar { display:flex; align-items:center; gap:10px; margin:0 0 14px; padding:10px 14px; border:1px solid #b5d8e0; border-radius:10px; background:#f0f8fa; }
     .invoice-debug-guidance { margin-top:12px; padding:11px 13px; border:1px solid #d5e5e9; border-radius:11px; background:#f5fafb; color:#344957; }
     .invoice-debug-guidance summary { min-height:32px; cursor:pointer; color:#145f73; font-size:.88rem; font-weight:750; }
     .invoice-debug-guidance > div { margin-top:8px; font-size:.84rem; line-height:1.5; }
@@ -2558,7 +2559,52 @@ $activeDiagnosticErrors = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPr
                     'register.backup_failed' => ['meaning' => 'Dagens privata säkerhetskopia av kund- och artikelregister misslyckades.', 'next' => 'Kontrollera storage/register-backups, ledigt utrymme, filrättigheter och schemalagt CLI-jobb. Ändra eller nollställ aldrig registren för att lösa backupfelet.'],
                     'skade.unclassified_failure' => ['meaning' => 'Ett oväntat skadeblankettfel saknar en mer specifik klassificering.', 'next' => 'Sök på förfrågnings-ID och granska de sanerade tekniska uppgifterna; lägg sedan till en specifik allowlistad felkod.'],
                 ];
+                // Build a single plain-text block of every log entry for one-click copy.
+                $diagnosticAllText = '';
+                if (is_array($diagnosticEntries) && $diagnosticEntries) {
+                    foreach ($diagnosticEntries as $diagnosticEntry) {
+                        $diagnosticTimestamp = is_string($diagnosticEntry['timestamp_utc'] ?? null) ? $diagnosticEntry['timestamp_utc'] : '';
+                        $diagnosticEpoch = $diagnosticTimestamp !== '' ? strtotime($diagnosticTimestamp) : false;
+                        $diagnosticType = (string) ($diagnosticEntry['type'] ?? '');
+                        $diagnosticTitle = $diagnosticTypeLabels[$diagnosticType] ?? 'Tekniskt fel';
+                        $diagnosticCode = is_string($diagnosticEntry['code'] ?? null) ? (string) $diagnosticEntry['code'] : '';
+                        $diagnosticFieldKeys = is_array($diagnosticEntry['fields'] ?? null)
+                            ? array_values(array_filter($diagnosticEntry['fields'], 'is_string'))
+                            : [];
+                        $diagnosticFile = (string) ($diagnosticEntry['file'] ?? 'unknown');
+                        $diagnosticLine = (int) ($diagnosticEntry['line'] ?? 0);
+                        $diagnosticLocation = $diagnosticType === 'app_error'
+                            ? ($diagnosticCode === 'skade.client_validation_failed' ? 'Skadeblankettens webbläsarvalidering' : 'Skadeblankettens servervalidering/PDF')
+                            : $diagnosticFile . ':' . $diagnosticLine;
+                        $diagnosticPage = (string) ($diagnosticEntry['page'] ?? 'portal');
+                        $diagnosticPageLabel = $diagnosticPageLabels[$diagnosticPage] ?? 'Portal';
+                        $diagnosticRole = (string) ($diagnosticEntry['actor_role'] ?? '');
+                        $diagnosticRelease = is_string($diagnosticEntry['release'] ?? null) ? (string) $diagnosticEntry['release'] : 'unknown';
+                        $diagnosticBuildId = is_string($diagnosticEntry['build_id'] ?? null) ? (string) $diagnosticEntry['build_id'] : 'unknown';
+                        $diagnosticUtcLabel = $diagnosticEpoch === false ? 'Okänd tid' : gmdate('Y-m-d H:i:s', $diagnosticEpoch) . ' UTC';
+                        $diagnosticAllText .= implode("\n", [
+                            '==========================================',
+                            'Dokumentportalen — teknisk felsökningslogg',
+                            'Feltyp: ' . $diagnosticTitle,
+                            'Felkod: ' . ($diagnosticCode !== '' ? $diagnosticCode : '—'),
+                            'Fältidentifierare: ' . ($diagnosticFieldKeys ? implode(', ', $diagnosticFieldKeys) : '—'),
+                            'Tid: ' . $diagnosticUtcLabel,
+                            'Release: ' . $diagnosticRelease,
+                            'Kodfingeravtryck (Build-ID): ' . $diagnosticBuildId,
+                            'Portalområde: ' . $diagnosticPageLabel,
+                            'Plats: ' . $diagnosticLocation,
+                            'Felklass: ' . ((string) ($diagnosticEntry['exception_class'] ?? '') ?: '—'),
+                            'Teknisk nivå: ' . ((string) ($diagnosticEntry['severity'] ?? '') ?: '—'),
+                            'Förfrågnings-ID: ' . ((string) ($diagnosticEntry['request_id'] ?? '') ?: '—'),
+                            '',
+                        ]) . "\n";
+                    }
+                }
                 ?>
+                <div class="invoice-debug-toolbar">
+                    <button class="btn btn-outline" type="button" id="invoice-debug-copy-all" <?= $diagnosticAllText !== '' ? '' : 'disabled' ?>><?= ($portalLanguage ?? 'sv') === 'en' ? 'Copy all log text' : 'Kopiera all logtext' ?></button>
+                    <span class="invoice-debug-copy-status" id="invoice-debug-copy-all-status" role="status" aria-live="polite"></span>
+                </div>
                 <div class="invoice-debug-list" role="list" aria-label="Senaste tekniska fel">
                     <?php foreach ($diagnosticEntries as $diagnosticEntry): ?>
                         <?php
@@ -2677,6 +2723,59 @@ $activeDiagnosticErrors = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPr
                         } catch (error) {}
                         showResult(copyFallback());
                     });
+
+                    // Copy all log text in one click.
+                    var copyAllBtn = document.getElementById('invoice-debug-copy-all');
+                    if (copyAllBtn) {
+                        copyAllBtn.addEventListener('click', function () {
+                            // Build the full text from all log cards on the page.
+                            var cards = document.querySelectorAll('.invoice-debug-card');
+                            var parts = [];
+                            for (var i = 0; i < cards.length; i++) {
+                                var card = cards[i];
+                                var titleEl = card.querySelector('h3');
+                                var timeEl = card.querySelector('time');
+                                var dl = card.querySelector('.invoice-debug-grid');
+                                var lines = [];
+                                if (titleEl) lines.push('Feltyp: ' + (titleEl.textContent || '').trim());
+                                if (timeEl) lines.push('Tid: ' + (timeEl.textContent || '').trim());
+                                if (dl) {
+                                    var rows = dl.querySelectorAll('div');
+                                    for (var j = 0; j < rows.length; j++) {
+                                        var dt = rows[j].querySelector('dt');
+                                        var dd = rows[j].querySelector('dd');
+                                        if (dt && dd) lines.push((dt.textContent || '').trim() + ': ' + (dd.textContent || '').trim());
+                                    }
+                                }
+                                parts.push(lines.join('\n'));
+                            }
+                            var allText = 'Dokumentportalen — teknisk felsökningslogg\n' + '==========================================\n\n' + parts.join('\n\n' + '='.repeat(48) + '\n\n');
+                            var statusEl = document.getElementById('invoice-debug-copy-all-status');
+                            var showAllResult = function (copied) {
+                                if (statusEl) statusEl.textContent = copied ? 'All logtext kopierades.' : invMsg('Kopieringen misslyckades. Markera och kopiera texten manuellt.', 'Copying failed. Select and copy the text manually.');
+                            };
+                            var copyFallbackAll = function () {
+                                var textarea = document.createElement('textarea');
+                                textarea.value = allText;
+                                textarea.setAttribute('readonly', 'readonly');
+                                textarea.style.position = 'fixed';
+                                textarea.style.opacity = '0';
+                                document.body.appendChild(textarea);
+                                textarea.select();
+                                var copied = false;
+                                try { copied = document.execCommand('copy') === true; } catch (error) { copied = false; }
+                                document.body.removeChild(textarea);
+                                return copied;
+                            };
+                            try {
+                                if (navigator.clipboard && window.isSecureContext && typeof navigator.clipboard.writeText === 'function') {
+                                    navigator.clipboard.writeText(allText).then(function () { showAllResult(true); }, function () { showAllResult(copyFallbackAll()); });
+                                    return;
+                                }
+                            } catch (error) {}
+                            showAllResult(copyFallbackAll());
+                        });
+                    }
                 })();
                 </script>
             <?php endif; ?>
