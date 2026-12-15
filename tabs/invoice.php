@@ -637,7 +637,7 @@ $activeDiagnosticErrors = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPr
         font-size: .8rem;
         font-weight: 900;
     }
-    .invoice-section { margin-top: 26px; }
+    .invoice-section { margin-top: 34px; }
     .invoice-section:first-of-type { margin-top: 0; }
     .invoice-section-heading {
         display: flex;
@@ -660,7 +660,7 @@ $activeDiagnosticErrors = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPr
     .invoice-form-grid {
         display: grid;
         grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 15px 16px;
+        gap: 20px 20px;
     }
     .invoice-field { min-width: 0; }
     .invoice-field--wide { grid-column: 1 / -1; }
@@ -670,9 +670,9 @@ $activeDiagnosticErrors = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPr
     .invoice-photo-preview[hidden] { display:none; }
     .invoice-field label {
         display: block;
-        margin: 0 0 8px;
+        margin: 0 0 9px;
         color: #334f5b;
-        font-size: .94rem;
+        font-size: .95rem;
         font-weight: 760;
         line-height: 1.4;
     }
@@ -683,10 +683,10 @@ $activeDiagnosticErrors = $isInvoiceAdmin && $invoiceView === 'debug' ? TadegaPr
     .invoice-smtp-settings .invoice-field select {
         display: block;
         width: 100%;
-        min-height: 52px;
-        padding: 12px 14px;
+        min-height: 56px;
+        padding: 14px 16px;
         border: 1px solid #cfdee3;
-        border-radius: 10px;
+        border-radius: 12px;
         background: #fff;
         color: var(--inv-ink);
         font: inherit;

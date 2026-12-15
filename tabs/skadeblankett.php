@@ -322,14 +322,14 @@ if (!$skadeCustomerMode && $skadeMailStatus === 'failed' && $skadeEmailRecordId 
     .skade-device-instructions { display:block; max-width:730px; margin:8px 0 0; color:#657985; font-size:.75rem; line-height:1.5; }
     .skade-hero-actions { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:9px; min-width:190px; }
     .skade-hero-actions .btn { min-height:42px; }
-    .skade-layout { display:grid; grid-template-columns:minmax(0,1fr); align-items:start; gap:20px; }
+    .skade-layout { display:grid; grid-template-columns:minmax(0,1fr); align-items:start; gap:28px; }
     .skade-main { min-width:0; }
-    .skade-card { margin:0 0 16px; padding:21px; border:1px solid var(--sk-line); border-radius:16px; background:#fff; box-shadow:0 7px 22px rgba(16,57,73,.045); }
-    .skade-card-head { display:flex; align-items:flex-start; gap:13px; margin:0 0 18px; }
+    .skade-card { margin:0 0 20px; padding:26px 28px; border:1px solid var(--sk-line); border-radius:18px; background:#fff; box-shadow:0 7px 22px rgba(16,57,73,.045); }
+    .skade-card-head { display:flex; align-items:flex-start; gap:14px; margin:0 0 24px; }
     .skade-step { display:grid; flex:0 0 34px; width:34px; height:34px; place-items:center; border-radius:11px; background:#eaf6f8; color:#0d6a80; font-size:.84rem; font-weight:850; }
-    .skade-card-head h3 { margin:0; color:#183645; font-size:1.03rem; letter-spacing:-.015em; }
-    .skade-card-head p { margin:3px 0 0; color:var(--sk-muted); font-size:.81rem; }
-    .skade-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px 16px; }
+    .skade-card-head h3 { margin:0; color:#183645; font-size:1.05rem; letter-spacing:-.015em; }
+    .skade-card-head p { margin:4px 0 0; color:var(--sk-muted); font-size:.82rem; }
+    .skade-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:20px 20px; }
     .skade-grid-three { grid-template-columns:repeat(3,minmax(0,1fr)); }
     .skade-field { min-width:0; }
     .skade-field-wide { grid-column:1/-1; }
@@ -342,11 +342,11 @@ if (!$skadeCustomerMode && $skadeMailStatus === 'failed' && $skadeEmailRecordId 
     .skade-calendar-trigger .skade-calendar-input:focus { outline:0!important; box-shadow:none!important; }
     .skade-label { display:block; margin:0 0 6px; color:#344957; font-size:.8rem; font-weight:760; }
     .skade-label small { color:#87949d; font-size:.72rem; font-weight:500; }
-    .skade-field input:not([type=checkbox]):not([type=radio]), .skade-field select, .skade-field textarea { display:block; width:100%; min-height:43px; padding:10px 12px; border:1px solid #ccd8de; border-radius:10px; background:#fff; color:#172d3a; font:inherit; font-size:.9rem; box-shadow:inset 0 1px 1px rgba(16,57,73,.025); transition:border-color .15s,box-shadow .15s; }
-    .skade-field textarea { min-height:92px; resize:vertical; line-height:1.45; }
+    .skade-field input:not([type=checkbox]):not([type=radio]), .skade-field select, .skade-field textarea { display:block; width:100%; min-height:48px; padding:13px 15px; border:1px solid #ccd8de; border-radius:12px; background:#fff; color:#172d3a; font:inherit; font-size:.92rem; box-shadow:inset 0 1px 1px rgba(16,57,73,.025); transition:border-color .15s,box-shadow .15s; }
+    .skade-field textarea { min-height:104px; resize:vertical; line-height:1.55; }
     .skade-field input:focus, .skade-field select:focus, .skade-field textarea:focus { border-color:#38a0b7; outline:0; box-shadow:0 0 0 3px rgba(17,113,138,.12); }
     .skade-required { color:#b42318; }
-    .skade-help { display:block; margin:6px 0 0; color:#75838c; font-size:.73rem; }
+    .skade-help { display:block; margin:7px 0 0; color:#75838c; font-size:.75rem; }
     .skade-voice { margin:0 0 16px; border:1px solid #ccd8de; border-radius:12px; background:#f6fbfc; overflow:hidden; }
     .skade-voice > summary { display:flex; align-items:center; gap:9px; padding:10px 14px; cursor:pointer; color:#0f6d84; font-weight:760; font-size:.92rem; user-select:none; }
     .skade-voice > summary::after { content:""; width:8px; height:8px; margin-left:auto; border-right:2px solid currentColor; border-bottom:2px solid currentColor; transform:rotate(45deg) translateY(-2px); }
@@ -400,8 +400,8 @@ if (!$skadeCustomerMode && $skadeMailStatus === 'failed' && $skadeEmailRecordId 
     .skade-inline { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; margin-top:13px; }
     .skade-inline .skade-field input { min-height:39px; }
     .skade-payment-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:9px; }
-    .skade-progress { margin:0 0 15px; padding:12px 15px; border:1px solid #dce7eb; border-radius:12px; background:#fff; }
-    .skade-progress-row { display:flex; justify-content:space-between; gap:12px; margin-bottom:8px; color:#526774; font-size:.75rem; font-weight:700; }
+    .skade-progress { margin:0 0 20px; padding:15px 18px; border:1px solid #dce7eb; border-radius:14px; background:#fff; }
+    .skade-progress-row { display:flex; justify-content:space-between; gap:12px; margin-bottom:9px; color:#526774; font-size:.78rem; font-weight:700; }
     .skade-progress-track { height:6px; overflow:hidden; border-radius:99px; background:#edf2f4; }
     .skade-progress-bar { width:0; height:100%; border-radius:inherit; background:linear-gradient(90deg,#16728a,#39a2b5); transition:width .18s; }
     .skade-consent { margin-top:17px; padding:14px; border:1px solid #d6e8ec; border-radius:12px; background:#f4fafb; }
@@ -428,8 +428,8 @@ if (!$skadeCustomerMode && $skadeMailStatus === 'failed' && $skadeEmailRecordId 
     .skade-signature-confirm { margin-top:14px; }
     .skade-signature-disclaimer { display:block; margin:10px 0 0 26px; color:#6e7d86; font-size:.72rem; }
     .skade-sign-note { margin:9px 0 0 26px; color:#6e7d86; font-size:.75rem; }
-    .skade-form-actions { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px; margin:18px 0 0; }
-    .skade-form-actions p { margin:0; color:#71818a; font-size:.75rem; }
+    .skade-form-actions { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:16px; margin:24px 0 0; }
+    .skade-form-actions p { margin:0; color:#71818a; font-size:.78rem; }
     .skade-submit { min-height:48px; padding:12px 19px; border-radius:12px; background:#11718a; font-size:.9rem; box-shadow:0 7px 16px rgba(17,113,138,.17); }
     .skade-preview { position:sticky; top:82px; min-width:0; overflow:hidden; border:1px solid #dce5e9; border-radius:16px; background:#fff; box-shadow:0 7px 22px rgba(16,57,73,.045); }
     .skade-preview-details { min-width:0; }
